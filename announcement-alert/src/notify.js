@@ -155,10 +155,13 @@ function renderCategorySection(categoryName, items) {
 }
 
 function renderFooter(signatureImageUrl, footerConfig) {
+  const bustedUrl = signatureImageUrl
+    ? `${signatureImageUrl}${signatureImageUrl.includes("?") ? "&" : "?"}v=${Date.now()}`
+    : "";
   const signature = signatureImageUrl
     ? `
       <hr style="border:none;border-top:1px solid #ddd;margin:32px 0 16px;"/>
-      <img src="${escapeHtml(signatureImageUrl)}" alt="" style="max-width:100%;display:block;"/>`
+      <img src="${escapeHtml(bustedUrl)}" alt="" style="max-width:100%;display:block;"/>`
     : "";
 
   if (!footerConfig) return signature;
