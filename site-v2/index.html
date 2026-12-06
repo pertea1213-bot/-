@@ -466,7 +466,7 @@ function renderHome(){
   $('#yn').textContent = RECORDS.length;
   { const rs = [...RECORDS].sort((a, b) => startYear(b) - startYear(a)), ys = yearsOf(rs);
     $('#yrecs').innerHTML = ys.map(y => `<div class="yg"><h3>${y}</h3><ul class="rl compact">${rs.filter(r => spans(r).includes(y)).map(r =>
-      `<li><time>${String(r[1]).trim() === String(startYear(r)) ? '' : esc(r[1])}</time><span class="t">${esc(r[2])}${yTags(r, y)}</span><span class="cl">${esc(clientFor(r, y))}</span></li>`).join('')}</ul></div>`).join(''); }
+      `<li><time>${String(r[1]).trim() === String(startYear(r)) ? '' : esc(r[1])}</time><span class="t">${esc(r[2])}${yTags(r, y)}</span></li>`).join('')}</ul></div>`).join(''); }
   // marquee
   const os = [...new Set(RECORDS.flatMap(orgs))];
   $('#mq').innerHTML = os.concat(os).map((o, i) => `<li${i >= os.length ? ' aria-hidden="true"' : ''}>${esc(o)}</li>`).join('');
@@ -607,7 +607,7 @@ function renderRecords(){
   const ys = yearsOf(rs);
   $('#rgroups').innerHTML = rs.length ? ys.map(y => `<div class="yg"><h3>${y}</h3><ul class="rl">${rs.filter(r => spans(r).includes(y)).map(r => {
       const p = progFor(r);
-      return `<li><time>${esc(r[1])}</time><span class="t">${esc(r[2])}${yTags(r, y)}${p ? `<a class="pref" href="#${p.id}">사업 안내</a>` : ''}</span><span class="cl">${esc(clientFor(r, y))}</span><a class="dom" href="#${r[5]}" style="--c:${COLOR[r[5]]}">${esc(DNAME[r[5]])}</a></li>`; }).join('')}</ul></div>`).join('')
+      return `<li><time>${esc(r[1])}</time><span class="t">${esc(r[2])}${yTags(r, y)}${p ? `<a class="pref" href="#${p.id}">사업 안내</a>` : ''}</span><a class="dom" href="#${r[5]}" style="--c:${COLOR[r[5]]}">${esc(DNAME[r[5]])}</a></li>`; }).join('')}</ul></div>`).join('')
     : '<p class="empty">조건에 맞는 실적이 없습니다. 다른 조건을 골라 보세요.</p>';
 }
 function bindRecords(){
