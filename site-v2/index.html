@@ -2,14 +2,16 @@
 <html lang="ko">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="viewport" content="width=device-width,initial-scale=1">
 <title>콤파스컨설팅그룹</title>
-<meta name="theme-color" content="#d3d9e1">
+<meta name="theme-color" content="#ffffff">
 <meta name="description" content="콤파스컨설팅그룹: 중소기업과 소상공인의 창업에서 폐업까지, 경영·기술 진단지도와 AX-NEON, 정부지원사업을 수행하는 경영지도 전문 회사">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@500;600&family=Noto+Sans+KR:wght@500;600&family=Noto+Serif+KR:wght@400;500&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<link rel="stylesheet" href="fonts/pretendard.css">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&display=swap">
 <link rel="stylesheet" href="style.css">
+<script>document.documentElement.classList.add("js");</script>
 </head>
 <body>
 <a class="skip" href="#main" id="skip">본문 바로가기</a>
@@ -48,14 +50,27 @@
 <div class="view" id="home">
 
   <section class="slide stage" id="s7" aria-labelledby="s7-t">
-    <canvas id="net" aria-hidden="true"></canvas>
-    <div class="wrap">
-      <h1 class="n-mark" id="s7-t" aria-label="AX-NEON"><span class="a" aria-hidden="true">AX</span><span class="d" aria-hidden="true">-</span><span class="n" aria-hidden="true">NEON</span></h1>
-      <p class="n-lead">온톨로지로 현장 업무를 구조화하고,<br>현장에 들어가 AI를 일하게 만드는 <b>2세대 AX Engineer</b></p>
-      <div class="n-row">
-        <span class="launch">2026년 12월 14일 론칭 <b id="dday">D-</b></span>
-        <a class="btn pri" href="#ax">AX-NEON 알아보기</a>
-        <a class="btn" href="#slide6">상담 신청</a>
+    <div class="wrap stage-wrap">
+      <div class="stage-grid">
+        <div class="stage-copy">
+          <h1 class="n-mark" id="s7-t" aria-label="AX-NEON"><span class="a" aria-hidden="true">AX</span><span class="d" aria-hidden="true">-</span><span class="n" aria-hidden="true">NEON</span></h1>
+          <p class="n-lead">온톨로지로 현장 업무를 구조화하고,<br>현장에 들어가 AI를 일하게 만드는 <b>2세대 AX Engineer</b></p>
+          <div class="n-row">
+            <span class="launch">2026년 12월 14일 론칭 <b id="dday">D-</b></span>
+            <a class="btn pri" href="#ax">AX-NEON 알아보기</a>
+            <a class="btn" href="#slide6">상담 신청</a>
+          </div>
+        </div>
+        <svg class="orbit" viewBox="0 0 520 520" role="img" aria-label="온톨로지를 중심으로 현장 업무, AI, AX Engineer가 연결된 구조도">
+          <circle class="ring" cx="260" cy="260" r="96"/><circle class="ring" cx="260" cy="260" r="168"/><circle class="ring" cx="260" cy="260" r="240"/>
+          <g class="edges"><line x1="260" y1="260" x2="112" y2="206"/><line x1="260" y1="260" x2="438" y2="110"/><line x1="260" y1="260" x2="288" y2="420"/><line x1="112" y1="206" x2="60" y2="330"/><line x1="438" y1="110" x2="470" y2="300"/><line x1="288" y1="420" x2="400" y2="450"/><line x1="112" y1="206" x2="190" y2="70"/></g>
+          <g class="orbit-dots"><circle cx="60" cy="330" r="5"/><circle cx="470" cy="300" r="5"/><circle cx="400" cy="450" r="5"/><circle cx="190" cy="70" r="5"/></g>
+          <circle class="hub-glow" cx="260" cy="260" r="62"/>
+          <circle class="hub" cx="260" cy="260" r="48"/><text class="hub-t" x="260" y="266" text-anchor="middle">온톨로지</text>
+          <g class="node"><rect x="62" y="188" width="100" height="36" rx="8"/><text x="112" y="211" text-anchor="middle">현장 업무</text></g>
+          <g class="node"><rect x="408" y="92" width="60" height="36" rx="8"/><text x="438" y="115" text-anchor="middle">AI</text></g>
+          <g class="node"><rect x="228" y="402" width="120" height="36" rx="8"/><text x="288" y="425" text-anchor="middle">AX Engineer</text></g>
+        </svg>
       </div>
       <ul class="trio">
         <li><a href="#book"><small>도서</small><b>「2세대 AX전문가 : AX Engineer」</b><span>출간 준비</span></a></li>
@@ -607,41 +622,12 @@ function neon(){
   const dd = $('#dday'), launch = new Date('2026-12-14T00:00:00+09:00');
   const days = Math.ceil((launch - new Date()) / 86400000);
   dd.textContent = days > 0 ? 'D-' + days : (days === 0 ? 'D-DAY' : '론칭 완료');
-  const cv = $('#net'), ctx = cv.getContext('2d'), host = $('#s7');
-  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const css = getComputedStyle(document.documentElement);
-  const LINE = css.getPropertyValue('--net-line').trim() || '#fff', HUB = css.getPropertyValue('--net-hub').trim() || '#ff0';
-  let W = 0, H = 0, pts = [], m = {x:-9999, y:-9999}, run = false, raf = 0;
-  function size(){
-    const r = cv.getBoundingClientRect(), dpr = Math.min(2, devicePixelRatio || 1);
-    W = r.width; H = r.height; cv.width = W * dpr; cv.height = H * dpr; ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    const n = Math.round(Math.min(90, Math.max(32, W * H / 16000)));
-    pts = Array.from({length:n}, () => ({x:Math.random()*W, y:Math.random()*H, vx:(Math.random()-.5)*.3, vy:(Math.random()-.5)*.3, r:1.5+Math.random()*1.5, hub:Math.random() < .1}));
-  }
-  function draw(){
-    ctx.clearRect(0, 0, W, H);
-    const L = Math.min(170, W / 6);
-    ctx.strokeStyle = LINE; ctx.lineWidth = 1;
-    for (let i = 0; i < pts.length; i++) for (let j = i + 1; j < pts.length; j++){
-      const a = pts[i], b = pts[j], d = Math.hypot(a.x - b.x, a.y - b.y);
-      if (d < L){ ctx.globalAlpha = (1 - d / L) * .45; ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke(); }
-    }
-    ctx.globalAlpha = 1;
-    for (const p of pts){ ctx.fillStyle = p.hub ? HUB : LINE; ctx.beginPath(); ctx.arc(p.x, p.y, p.hub ? p.r * 2.2 : p.r, 0, 7); ctx.fill(); }
-  }
-  function step(){
-    for (const p of pts){ const dx = m.x - p.x, dy = m.y - p.y, d = Math.hypot(dx, dy);
-      if (d < 180 && d > 1){ p.vx += dx / d * .01; p.vy += dy / d * .01; }
-      p.vx *= .995; p.vy *= .995; p.x += p.vx; p.y += p.vy;
-      if (p.x < 0 || p.x > W) p.vx *= -1; if (p.y < 0 || p.y > H) p.vy *= -1; }
-    draw(); if (run) raf = requestAnimationFrame(step);
-  }
-  size(); draw();
-  addEventListener('resize', () => { size(); draw(); });
-  if (reduce) return;
-  host.addEventListener('pointermove', e => { const r = cv.getBoundingClientRect(); m.x = e.clientX - r.left; m.y = e.clientY - r.top; });
-  host.addEventListener('pointerleave', () => { m.x = m.y = -9999; });
-  new IntersectionObserver(es => es.forEach(e => { run = e.isIntersecting; cancelAnimationFrame(raf); if (run) raf = requestAnimationFrame(step); })).observe(cv);
+}
+/* scroll reveal: visible without script, calm under reduced motion */
+function reveal(){
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches || !('IntersectionObserver' in window)) return;
+  const io2 = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting){ e.target.classList.add('is-in'); io2.unobserve(e.target); } }), {rootMargin:'0px 0px -8% 0px'});
+  document.querySelectorAll('#home .slide:not(.stage) .wrap > *').forEach((el, i) => { el.setAttribute('data-reveal', ''); io2.observe(el); });
 }
 
 /* ================= router ================= */
@@ -711,7 +697,7 @@ const io = new IntersectionObserver(es => es.forEach(e => { if (!e.isIntersectin
 
 /* boot */
 document.documentElement.lang = 'ko';
-renderHome(); neon(); countUp(document);
+renderHome(); neon(); countUp(document); reveal();
 document.querySelectorAll('#home .slide').forEach(s => io.observe(s));
 go();
 
