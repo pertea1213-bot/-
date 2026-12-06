@@ -35,8 +35,8 @@
 </header>
 
 <nav class="dots view" id="dots" aria-label="장면 이동">
-  <a href="#slide1" data-t="s1"><span>콤파스컨설팅그룹</span><i></i></a>
   <a href="#slide7" data-t="s7"><span>프로그램 론칭</span><i></i></a>
+  <a href="#slide1" data-t="s1"><span>콤파스컨설팅그룹</span><i></i></a>
   <a href="#slide2" data-t="s2"><span>회사 개요</span><i></i></a>
   <a href="#slide3" data-t="s3"><span>사업 영역</span><i></i></a>
   <a href="#slide4" data-t="s4"><span>프로그램 구성</span><i></i></a>
@@ -47,10 +47,29 @@
 <main id="main">
 <div class="view" id="home">
 
-  <section class="slide hero" id="s1" aria-labelledby="s1-t">
+  <section class="slide stage" id="s7" aria-labelledby="s7-t">
+    <canvas id="net" aria-hidden="true"></canvas>
+    <div class="wrap">
+      <h1 class="n-mark" id="s7-t" aria-label="AX-NEON"><span class="a" aria-hidden="true">AX</span><span class="d" aria-hidden="true">-</span><span class="n" aria-hidden="true">NEON</span></h1>
+      <p class="n-lead">온톨로지로 현장 업무를 구조화하고,<br>현장에 들어가 AI를 일하게 만드는 <b>2세대 AX Engineer</b></p>
+      <div class="n-row">
+        <span class="launch">2026년 12월 14일 론칭 <b id="dday">D-</b></span>
+        <a class="btn pri" href="#ax">AX-NEON 알아보기</a>
+        <a class="btn" href="#slide6">상담 신청</a>
+      </div>
+      <ul class="trio">
+        <li><a href="#book"><small>도서</small><b>「2세대 AX전문가 : AX Engineer」</b><span>출간 준비</span></a></li>
+        <li><a href="#platform"><small>플랫폼</small><b>AX-FDE 플랫폼</b><span>구축 완료</span></a></li>
+        <li><a href="#course"><small>교육</small><b>AX Engineer 양성과정</b><span>개설 준비</span></a></li>
+      </ul>
+    </div>
+    <a class="cue" href="#slide1">아래로<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></a>
+  </section>
+
+  <section class="slide intro" id="s1" aria-labelledby="s1-t">
     <div class="wrap hero-grid">
       <div class="hero-copy">
-        <h1 id="s1-t">창업에서 폐업까지,<br>기업의 방향을 함께 잡습니다</h1>
+        <h2 class="s-title" id="s1-t">창업에서 폐업까지,<br>기업의 방향을 함께 잡습니다</h2>
         <p class="lead">경영지도사가 중소기업과 소상공인의 전 주기를 진단하고 지도합니다.</p>
         <div class="n-row">
           <a class="btn pri" href="#slide6">상담 신청</a>
@@ -59,19 +78,8 @@
       </div>
       <div class="co-mark"><img src="compass-mark.png" width="1450" height="792" decoding="async" alt="나침반 심볼과 Goal, Strategy, Performance"></div>
     </div>
-    <a class="cue" href="#slide7">아래로<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></a>
   </section>
 
-  <section class="slide promo" id="s7" aria-labelledby="s7-t">
-    <div class="wrap">
-      <h2 class="n-mark" id="s7-t" aria-label="AX-NEON"><span class="a" aria-hidden="true">AX</span><span class="d" aria-hidden="true">-</span><span class="n" aria-hidden="true">NEON</span></h2>
-      <p class="n-lead">온톨로지로 현장 업무를 구조화하고,<br>현장에 들어가 AI를 일하게 만드는 <b>2세대 AX Engineer</b></p>
-      <div class="n-row">
-        <span class="launch">2026년 12월 14일 론칭 <b id="dday">D-</b></span>
-        <a class="btn pri" href="#ax">AX-NEON 알아보기</a>
-      </div>
-    </div>
-  </section>
 
   <section class="slide co" id="s2" aria-labelledby="s2-t">
     <div class="wrap co-grid co-solo">
@@ -599,6 +607,41 @@ function neon(){
   const dd = $('#dday'), launch = new Date('2026-12-14T00:00:00+09:00');
   const days = Math.ceil((launch - new Date()) / 86400000);
   dd.textContent = days > 0 ? 'D-' + days : (days === 0 ? 'D-DAY' : '론칭 완료');
+  const cv = $('#net'), ctx = cv.getContext('2d'), host = $('#s7');
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const css = getComputedStyle(document.documentElement);
+  const LINE = css.getPropertyValue('--net-line').trim() || '#fff', HUB = css.getPropertyValue('--net-hub').trim() || '#ff0';
+  let W = 0, H = 0, pts = [], m = {x:-9999, y:-9999}, run = false, raf = 0;
+  function size(){
+    const r = cv.getBoundingClientRect(), dpr = Math.min(2, devicePixelRatio || 1);
+    W = r.width; H = r.height; cv.width = W * dpr; cv.height = H * dpr; ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    const n = Math.round(Math.min(90, Math.max(32, W * H / 16000)));
+    pts = Array.from({length:n}, () => ({x:Math.random()*W, y:Math.random()*H, vx:(Math.random()-.5)*.3, vy:(Math.random()-.5)*.3, r:1.5+Math.random()*1.5, hub:Math.random() < .1}));
+  }
+  function draw(){
+    ctx.clearRect(0, 0, W, H);
+    const L = Math.min(170, W / 6);
+    ctx.strokeStyle = LINE; ctx.lineWidth = 1;
+    for (let i = 0; i < pts.length; i++) for (let j = i + 1; j < pts.length; j++){
+      const a = pts[i], b = pts[j], d = Math.hypot(a.x - b.x, a.y - b.y);
+      if (d < L){ ctx.globalAlpha = (1 - d / L) * .45; ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke(); }
+    }
+    ctx.globalAlpha = 1;
+    for (const p of pts){ ctx.fillStyle = p.hub ? HUB : LINE; ctx.beginPath(); ctx.arc(p.x, p.y, p.hub ? p.r * 2.2 : p.r, 0, 7); ctx.fill(); }
+  }
+  function step(){
+    for (const p of pts){ const dx = m.x - p.x, dy = m.y - p.y, d = Math.hypot(dx, dy);
+      if (d < 180 && d > 1){ p.vx += dx / d * .01; p.vy += dy / d * .01; }
+      p.vx *= .995; p.vy *= .995; p.x += p.vx; p.y += p.vy;
+      if (p.x < 0 || p.x > W) p.vx *= -1; if (p.y < 0 || p.y > H) p.vy *= -1; }
+    draw(); if (run) raf = requestAnimationFrame(step);
+  }
+  size(); draw();
+  addEventListener('resize', () => { size(); draw(); });
+  if (reduce) return;
+  host.addEventListener('pointermove', e => { const r = cv.getBoundingClientRect(); m.x = e.clientX - r.left; m.y = e.clientY - r.top; });
+  host.addEventListener('pointerleave', () => { m.x = m.y = -9999; });
+  new IntersectionObserver(es => es.forEach(e => { run = e.isIntersecting; cancelAnimationFrame(raf); if (run) raf = requestAnimationFrame(step); })).observe(cv);
 }
 
 /* ================= router ================= */
