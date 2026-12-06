@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>콤피스컨설팅그룹</title>
+<meta name="description" content="콤피스컨설팅그룹 공식 홈페이지">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@500;600&family=Noto+Sans+KR:wght@500;600&family=Noto+Serif+KR:wght@400;500&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="nav">
+  <div class="nav__pill">
+    <a class="nav__name" href="#top">콤피스컨설팅그룹</a>
+    <nav class="nav__links" aria-label="주요 메뉴">
+      <a href="#work">하는 일</a>
+      <a class="btn" href="#contact">문의</a>
+    </nav>
+  </div>
+</header>
+
+<main id="top">
+  <section class="hero">
+    <div class="container">
+      <hr class="hero__rule">
+      <p class="hero__name">콤피스컨설팅그룹</p>
+      <h1>기업의 다음 선택을 함께 설계합니다.</h1>
+      <p class="lead">진단에서 실행까지, 결정에 필요한 근거를 함께 만듭니다.</p>
+      <div class="hero__actions">
+        <a class="btn" href="#contact">문의하기</a>
+        <a class="btn btn--quiet" href="#work">하는 일 보기</a>
+      </div>
+    </div>
+  </section>
+
+  <section class="section" id="work">
+    <div class="container section__grid">
+      <h2>하는 일</h2>
+      <ol class="list">
+        <li><span class="num">01</span><div><h3>진단</h3><p>현재 상태와 과제를 정리합니다.</p></div></li>
+        <li><span class="num">02</span><div><h3>설계</h3><p>선택지를 비교하고 실행 계획을 세웁니다.</p></div></li>
+        <li><span class="num">03</span><div><h3>실행 지원</h3><p>계획이 현장에서 움직이도록 함께합니다.</p></div></li>
+      </ol>
+    </div>
+  </section>
+
+  <section class="band" id="contact">
+    <div class="container">
+      <h2>프로젝트가 있다면 먼저 말씀해 주세요.</h2>
+      <p>이메일 <span class="fill">주소 확정 전</span> 전화 <span class="fill">번호 확정 전</span></p>
+    </div>
+  </section>
+
+  <section class="section">
+    <div class="container section__grid">
+      <h2>문의 남기기</h2>
+      <form class="signup" data-endpoint="" novalidate>
+        <label for="email">답변받을 이메일</label>
+        <div class="signup__row">
+          <input id="email" name="email" type="email" autocomplete="email" required aria-describedby="email-help">
+          <button class="btn" type="submit">문의 보내기</button>
+        </div>
+        <p class="signup__help" id="email-help" aria-live="polite"></p>
+      </form>
+    </div>
+  </section>
+</main>
+
+<footer class="foot">
+  <div class="container">
+    <p class="foot__name">콤피스컨설팅그룹</p>
+    <p class="foot__meta">© 2026 콤피스컨설팅그룹</p>
+  </div>
+</footer>
+
+<script>
+document.querySelectorAll('form[data-endpoint]').forEach((form) => {
+  const input = form.querySelector('input'), help = form.querySelector('[aria-live]');
+  form.addEventListener('submit', (e) => {
+    e.preventDefault();
+    const ok = input.checkValidity();
+    input.toggleAttribute('aria-invalid', !ok);
+    if (!ok) { help.textContent = '이메일 주소가 올바르지 않습니다. name@example.com 형식으로 적어 주세요.'; input.focus(); return; }
+    if (!form.dataset.endpoint) { help.textContent = '아직 전송되지 않았습니다. 이 양식은 연결 전입니다.'; return; }
+    fetch(form.dataset.endpoint, { method: 'POST', body: new FormData(form) })
+      .then((r) => { help.textContent = r.ok ? '접수했습니다. ' + input.value.trim() + ' 로 답변드리겠습니다.' : '전송하지 못했습니다. 잠시 후 다시 시도해 주세요.'; })
+      .catch(() => { help.textContent = '전송하지 못했습니다. 잠시 후 다시 시도해 주세요.'; });
+  });
+});
+</script>
+</body>
+</html>
