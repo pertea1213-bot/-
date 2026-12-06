@@ -35,8 +35,9 @@
 </header>
 
 <nav class="dots view" id="dots" aria-label="장면 이동">
-  <a href="#slide1" data-t="s1"><span>프로그램 론칭</span><i></i></a>
-  <a href="#slide2" data-t="s2"><span>콤파스컨설팅그룹</span><i></i></a>
+  <a href="#slide1" data-t="s1"><span>콤파스컨설팅그룹</span><i></i></a>
+  <a href="#slide7" data-t="s7"><span>프로그램 론칭</span><i></i></a>
+  <a href="#slide2" data-t="s2"><span>회사 개요</span><i></i></a>
   <a href="#slide3" data-t="s3"><span>사업 영역</span><i></i></a>
   <a href="#slide4" data-t="s4"><span>프로그램 구성</span><i></i></a>
   <a href="#slide5" data-t="s5"><span>수행 실적</span><i></i></a>
@@ -46,23 +47,36 @@
 <main id="main">
 <div class="view" id="home">
 
-  <section class="slide neon" id="s1" aria-label="AX-NEON">
+  <section class="slide hero" id="s1" aria-labelledby="s1-t">
+    <div class="wrap hero-grid">
+      <div class="hero-copy">
+        <h1 id="s1-t">창업에서 폐업까지,<br>기업의 방향을 함께 잡습니다</h1>
+        <p class="lead">경영지도사가 중소기업과 소상공인의 전 주기를 진단하고 지도합니다.</p>
+        <div class="n-row">
+          <a class="btn pri" href="#slide6">상담 신청</a>
+          <a class="btn" href="#slide3">사업 영역 보기</a>
+        </div>
+      </div>
+      <div class="co-mark"><img src="compass-mark.png" width="1450" height="792" decoding="async" alt="나침반 심볼과 Goal, Strategy, Performance"></div>
+    </div>
+    <a class="cue" href="#slide7">아래로<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></a>
+  </section>
+
+  <section class="slide promo" id="s7" aria-labelledby="s7-t">
     <div class="wrap">
-      <h1 class="n-mark" aria-label="AX-NEON"><span class="a" aria-hidden="true">AX</span><span class="d" aria-hidden="true">-</span><span class="n" aria-hidden="true">NEON</span></h1>
+      <h2 class="n-mark" id="s7-t" aria-label="AX-NEON"><span class="a" aria-hidden="true">AX</span><span class="d" aria-hidden="true">-</span><span class="n" aria-hidden="true">NEON</span></h2>
       <p class="n-lead">온톨로지로 현장 업무를 구조화하고,<br>현장에 들어가 AI를 일하게 만드는 <b>2세대 AX Engineer</b></p>
       <div class="n-row">
         <span class="launch">2026년 12월 14일 론칭 <b id="dday">D-</b></span>
         <a class="btn pri" href="#ax">AX-NEON 알아보기</a>
       </div>
     </div>
-    <a class="cue" href="#slide2">아래로<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></a>
   </section>
 
   <section class="slide co" id="s2" aria-labelledby="s2-t">
-    <div class="wrap co-grid">
+    <div class="wrap co-grid co-solo">
       <div class="co-copy">
-        <h2 class="s-title" id="s2-t">창업에서 폐업까지,<br>기업의 방향을 함께 잡습니다</h2>
-        <p class="s-lead">목표를 세우고(Goal), 전략을 짜고(Strategy), 성과로 증명합니다(Performance). 경영지도사가 중소기업과 소상공인의 전 주기를 진단하고 지도합니다.</p>
+        <h2 class="s-title" id="s2-t">목표를 세우고(Goal), 전략을 짜고(Strategy), 성과로 증명합니다(Performance).</h2>
         <div class="nums">
           <div><b>2013</b><span>설립</span></div>
           <div><b data-count="records">0<small>건</small></b><span>공공·민간 수행 실적</span></div>
@@ -70,7 +84,6 @@
         </div>
         <a class="txtlink" href="#about">회사소개 보기</a>
       </div>
-      <div class="co-mark"><img src="compass-mark.png" width="1450" height="792" loading="lazy" decoding="async" alt="나침반 심볼과 Goal, Strategy, Performance"></div>
     </div>
   </section>
 
@@ -590,7 +603,7 @@ function neon(){
 
 /* ================= router ================= */
 const hd = $('#hd'), home = $('#home'), page = $('#page'), dots = $('#dots');
-const SLIDE = {slide1:'s1', slide2:'s2', slide3:'s3', slide4:'s4', slide5:'s5', slide6:'s6'};
+const SLIDE = {slide1:'s1', slide2:'s2', slide3:'s3', slide4:'s4', slide5:'s5', slide6:'s6', slide7:'s7'};
 const ABOUT = ['about','company','profile','records','programs','credentials'];
 const JUMP = {book:'ax-book', platform:'ax-platform', course:'ax-course'};
 let cur = null, first = true;
@@ -600,7 +613,7 @@ function go(){
   closeMenu();
   if (!key || key === 'home' || SLIDE[key]){
     if (cur !== 'home'){ page.hidden = true; page.innerHTML = ''; home.hidden = false; dots.hidden = false; cur = 'home'; }
-    document.documentElement.classList.add('snap'); document.title = '콤파스컨설팅그룹 | AX-NEON';
+    document.documentElement.classList.add('snap'); document.title = '콤파스컨설팅그룹';
     setCurrent(''); solid();
     const t = SLIDE[key] ? $('#' + SLIDE[key]) : null;
     if (t) t.scrollIntoView(); else if (!first) scrollTo(0, 0);

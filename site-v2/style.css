@@ -71,7 +71,7 @@ a:hover { text-decoration-color: var(--color-accent); text-decoration-thickness:
 .dots a { display: flex; align-items: center; justify-content: flex-end; gap: var(--space-sm); height: 28px; text-decoration: none; color: var(--color-muted); font: 500 var(--text-xs)/1 var(--font-display); }
 .dots a span { opacity: 0; background: var(--color-sheet); padding: var(--space-2xs) var(--space-xs); border: var(--rule-hair) solid var(--color-rule); white-space: nowrap; transition: opacity var(--dur-short) var(--ease-out); }
 .dots a i { display: block; width: 8px; height: 8px; background: var(--color-rule-2); }
-.dots a:hover span, .dots a:focus-visible span, .dots a[aria-current] span { opacity: 1; }
+.dots a:hover span, .dots a:focus-visible span { opacity: 1; }
 .dots a[aria-current] i { height: 24px; background: var(--color-accent); }
 
 /* slides */
@@ -127,7 +127,6 @@ a:hover { text-decoration-color: var(--color-accent); text-decoration-thickness:
 .acc .ax { --c: var(--c-ax); }
 
 /* steps */
-.axp { background: var(--color-paper-2); }
 .steps3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--gap-columns); }
 .steps3 li { display: flex; flex-direction: column; gap: var(--space-sm); padding: var(--space-lg); background: var(--color-sheet); border-top: var(--rule-bar) solid var(--color-rule-2); border-bottom: var(--rule-hair) solid var(--color-rule); }
 .steps3 li.hub { border-top-color: var(--color-accent); border-top-width: 4px; }
@@ -146,7 +145,7 @@ a:hover { text-decoration-color: var(--color-accent); text-decoration-thickness:
 .big4 span { font-size: var(--text-sm); color: var(--color-muted); }
 .chart { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: var(--space-xs); align-items: end; height: 192px; border-bottom: var(--rule-bar) solid var(--color-rule-2); }
 .chart .bar { height: 100%; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; gap: var(--space-2xs); }
-.chart .col { width: min(32px, 70%); background: var(--color-accent); }
+.chart .col { width: min(32px, 70%); background: var(--color-accent); color: var(--color-accent-ink); }
 .chart .n { font: 500 var(--text-xs)/1 var(--font-outlier); font-variant-numeric: tabular-nums; color: var(--color-ink); }
 .chart .y { font: 400 var(--text-xs)/1 var(--font-outlier); color: var(--color-muted); font-variant-numeric: tabular-nums; padding-top: var(--space-xs); }
 .chart-cap { display: flex; justify-content: space-between; gap: var(--space-md); font-size: var(--text-sm); color: var(--color-muted); }
@@ -370,3 +369,23 @@ a:hover { text-decoration-color: var(--color-accent); text-decoration-thickness:
   .chart .y { font-size: 10px; writing-mode: vertical-rl; }
 }
 [tabindex="-1"]:focus { outline: none; }
+
+/* hero (company) and promo (AX-NEON) */
+.hero { min-height: 100svh; display: flex; align-items: center; padding-block: calc(var(--hh) + var(--space-xl)) var(--space-2xl); }
+.hero-grid { display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); gap: var(--gap-columns); align-items: center; }
+.hero-copy { display: flex; flex-direction: column; gap: var(--space-lg); align-items: flex-start; }
+.hero h1 { max-width: 14ch; font-size: clamp(2.75rem, 6.2vw, 5.5rem); line-height: 1.02; letter-spacing: -0.035em; }
+.hero .lead { font-family: var(--font-body); color: var(--color-ink-2); }
+.co-solo { grid-template-columns: minmax(0, 6fr) minmax(0, 6fr); }
+.promo { background: var(--color-ink); color: var(--color-paper); border-bottom: 0; padding-block: var(--section-gap-s); }
+.promo .wrap { display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-lg); }
+.promo .n-mark .a, .promo .n-mark .d, .promo .n-mark .n { color: var(--color-paper); }
+.promo .n-lead { color: var(--color-paper-3); }
+.promo .n-lead b { color: var(--color-paper); }
+.promo .launch { background: transparent; border-color: var(--color-paper-3); color: var(--color-paper); }
+.promo .launch b { background: var(--color-accent-2); color: var(--color-paper); }
+.promo .btn { border-color: var(--color-paper-3); color: var(--color-paper); }
+.promo .btn.pri { background: var(--color-paper-3); border-color: var(--color-paper-3); color: var(--color-ink); }
+.promo .btn.pri:hover { background: var(--color-paper-2); }
+.promo .btn:focus-visible, .promo a:focus-visible { outline-color: var(--color-accent-2); }
+@media (max-width: 980px) { .hero-grid, .co-solo { grid-template-columns: minmax(0, 1fr); } .hero .co-mark { max-width: 420px; } }
