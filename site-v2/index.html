@@ -102,7 +102,7 @@
         <h2 class="s-title" id="s2-t">목표를 세우고(Goal), 전략을 짜고(Strategy), 성과로 증명합니다(Performance).</h2>
         <div class="nums">
           <div><b>2013</b><span>설립</span></div>
-          <div><b data-count="records">0<small>건</small></b><span>공공·민간 수행 실적</span></div>
+          <div><b data-count="records">0<small>건 이상</small></b><span>공공·민간 수행 실적</span></div>
           <div><b data-count="creds">0<small>개</small></b><span>자격·위촉</span></div>
         </div>
         <a class="txtlink" href="#about">회사소개 보기</a>
@@ -404,6 +404,7 @@ const $ = (q, el = document) => el.querySelector(q);
 const ORDER = ["diagnosis","ax","local","aptitude","esg"];
 const COLOR = {diagnosis:"var(--c-diagnosis)", ax:"var(--c-ax)", local:"var(--c-local)", aptitude:"var(--c-aptitude)", esg:"var(--c-esg)"};
 const DNAME = {diagnosis:"진단지도", ax:"AX-NEON", local:"소상공인", aptitude:"인적성검사", esg:"ESG인증"};
+const REC_TOTAL = 70, ORG_TOTAL = 40; // 운영자 제공 수치: 수행 70건 이상, 기관 40곳
 const BLURB = {
   diagnosis: "경영전략·인사노무·R&D·인증·안전보건을 한 체계로 진단하고 지원사업까지 연결",
   ax: "업무를 온톨로지로 구조화해 AI를 현장에 배치. 도서·플랫폼·양성과정으로 구성",
@@ -455,7 +456,7 @@ function renderHome(){
   // AX steps
   $('#steps3').innerHTML = axSteps().replace(/ id="ax-[a-z]+"/g, '');
   // big numbers
-  $('#big4').innerHTML = [[RECORDS.length,'건','전체 수행 실적'],[PM_N,'건','PM(총괄) 수행'],[ORG_N,'곳','발주·협력 기관'],[ON_N,'건','현재 진행 중']]
+  $('#big4').innerHTML = [[REC_TOTAL,'건 이상','전체 수행 실적'],[ORG_TOTAL,'곳','발주·협력 기관'],[PM_N,'건','게재 실적 중 PM(총괄)'],[ON_N,'건','현재 진행 중']]
     .map(x => `<div><b data-to="${x[0]}">0<small>${x[1]}</small></b><span>${x[2]}</span></div>`).join('');
   // chart
   const ys = RECORDS.map(startYear), y0 = Math.min(...ys), y1 = Math.max(...ys);
@@ -469,7 +470,7 @@ function renderHome(){
   const os = [...new Set(RECORDS.flatMap(orgs))];
   $('#mq').innerHTML = os.concat(os).map((o, i) => `<li${i >= os.length ? ' aria-hidden="true"' : ''}>${esc(o)}</li>`).join('');
   // company numbers
-  document.querySelectorAll('[data-count]').forEach(b => { const v = b.dataset.count === 'records' ? RECORDS.length : CRED_N; b.dataset.to = v; });
+  document.querySelectorAll('[data-count]').forEach(b => { const v = b.dataset.count === 'records' ? REC_TOTAL : CRED_N; b.dataset.to = v; });
 }
 
 /* count-up */
@@ -572,8 +573,8 @@ function renderAbout(){
       </div>
     </div></section>`
   + `<section class="sec" id="records"><div class="wrap">
-      <div class="sec-h"><h2>수행 실적</h2><p>2015년부터 이어 온 컨설팅, 학술용역·연구, 강의입니다. 유형과 사업 영역으로 골라 볼 수 있습니다.</p></div>
-      <div class="rstats">${[[RECORDS.length,'건','전체 실적'],[PM_N,'건','PM(총괄) 수행'],[ORG_N,'곳','발주·협력 기관'],[ON_N,'건','현재 진행 중'],[Math.min(...RECORDS.map(startYear)) + '–' + String(Math.max(...RECORDS.map(startYear))).slice(2),'','수행 기간']].map(x => `<div><b>${x[0]}<small>${x[1]}</small></b><span>${x[2]}</span></div>`).join('')}</div>
+      <div class="sec-h"><h2>수행 실적</h2><p>2015년부터 이어 온 컨설팅, 학술용역·연구, 강의입니다. 아래에는 대표 실적 ${RECORDS.length}건을 게재했으며, 유형과 사업 영역으로 골라 볼 수 있습니다.</p></div>
+      <div class="rstats">${[[REC_TOTAL,'건 이상','전체 실적'],[ORG_TOTAL,'곳','발주·협력 기관'],[PM_N,'건','게재 실적 중 PM(총괄)'],[ON_N,'건','현재 진행 중'],[Math.min(...RECORDS.map(startYear)) + '–' + String(Math.max(...RECORDS.map(startYear))).slice(2),'','수행 기간']].map(x => `<div><b>${x[0]}<small>${x[1]}</small></b><span>${x[2]}</span></div>`).join('')}</div>
       <div class="filters">
         <div class="seg" id="f-type" role="group" aria-label="실적 유형">${[['all','전체'],['컨설팅','컨설팅'],['학술용역','학술용역·연구'],['강의','강의']].map((t, i) => `<button type="button" id="ft-${i}" data-v="${t[0]}" aria-pressed="${i === 0}">${t[1]} <em>${t[0] === 'all' ? RECORDS.length : RECORDS.filter(r => r[0] === t[0]).length}</em></button>`).join('')}</div>
         <div class="seg" id="f-dom" role="group" aria-label="사업 영역"><button type="button" id="fd-all" data-v="all" aria-pressed="true">모든 영역</button>${ORDER.filter(k => RECORDS.some(r => r[5] === k)).map(k => `<button type="button" id="fd-${k}" data-v="${k}" aria-pressed="false" style="--c:${COLOR[k]}"><i></i>${esc(DNAME[k])}</button>`).join('')}</div>
