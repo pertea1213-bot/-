@@ -484,3 +484,22 @@ h1, h2, h3, h4 { font-weight: 700; letter-spacing: -0.03em; line-height: 1.18; }
 .intro .s-title { font-weight: 800; letter-spacing: -0.04em; }
 .s-title { font-weight: 800; letter-spacing: -0.04em; line-height: 1.12; }
 .dm-head { align-items: flex-end; }
+
+/* de-blue pass: neutral ink accent, warm light stage, amber as the single spark */
+:root {
+  --color-accent: oklch(26% 0.012 260);
+  --color-accent-2: oklch(16% 0.01 260);
+  --color-focus: oklch(55% 0.15 70);
+  --c-ax: oklch(26% 0.012 260);
+  --color-stage: oklch(95.5% 0.014 85);
+  --color-spark: oklch(82% 0.16 80);
+  --net-line: oklch(30% 0.012 260);
+  --net-hub: oklch(72% 0.17 70);
+}
+.stage { --color-accent-ink: oklch(20% 0.012 260); }
+.stage .n-lead b { color: var(--color-accent-ink); background: linear-gradient(transparent 62%, var(--color-spark) 62%); }
+.stage .btn.pri { color: var(--color-stage); }
+.trio span { color: oklch(42% 0.11 60); }
+.stage .launch b { color: var(--color-accent-ink); }
+.orbit .ring { stroke-opacity: 0.3; }
+.orbit .hub-glow { fill-opacity: 0.08; }
