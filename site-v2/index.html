@@ -136,7 +136,7 @@
         <div class="row-btns"><a class="btn white" href="#records">수행 실적 전체 보기</a><a class="btn" href="#programs">정부지원사업 안내</a></div>
       </div>
       <div class="big4" id="big4"></div>
-      <div class="yrecs"><h3>연도별 대표 실적</h3><p class="yrecs-note">전체 500건 이상 중 대표 <span id="yn"></span>건입니다. 여러 해에 걸친 사업은 시작 연도에 묶었습니다.</p><div id="yrecs"></div></div>
+      <div class="yrecs"><h3>연도별 대표 실적</h3><p class="yrecs-note">전체 500건 이상 중 대표 <span id="yn"></span>건입니다. 여러 해에 걸친 사업은 수행한 해마다 표시했습니다.</p><div id="yrecs"></div></div>
       <div class="marquee" aria-label="함께한 기관"><ul id="mq"></ul></div>
     </div>
   </section>
@@ -422,6 +422,11 @@ function linkCTA(key, cls){
     : `<a class="${cls} soon" href="#slide6">${esc(L.soon)}</a>`;
 }
 const startYear = r => parseInt(r[1], 10);
+const THIS_Y = new Date().getFullYear();
+const endYear = r => { const m = String(r[1]).match(/(\d{4})\s*[–-]\s*(\d{4}|현재)/); return m ? (m[2] === '현재' ? THIS_Y : +m[2]) : startYear(r); };
+const spans = r => { const a = []; for (let y = startYear(r); y <= endYear(r); y++) a.push(y); return a; };
+const yearsOf = rs => [...new Set(rs.flatMap(spans))].sort((a, b) => b - a);
+const yTags = (r, y) => (r[3] ? '<span class="pm">PM</span>' : '') + (y > startYear(r) ? '<span class="cont">계속</span>' : '') + (ongoing(r) && y === endYear(r) ? '<span class="on">진행 중</span>' : '');
 const ongoing = r => /현재|계속/.test(r[1] + r[2]);
 const orgs = r => r[4].split(', ').map(x => x.trim());
 const PM_N = RECORDS.filter(r => r[3]).length;
@@ -460,9 +465,9 @@ function renderHome(){
     .map(x => `<div><b data-to="${x[0]}">0<small>${x[1]}</small></b><span>${x[2]}</span></div>`).join('');
   // year-by-year representative records
   $('#yn').textContent = RECORDS.length;
-  { const rs = [...RECORDS].sort((a, b) => startYear(b) - startYear(a)), ys = [...new Set(rs.map(startYear))];
-    $('#yrecs').innerHTML = ys.map(y => `<div class="yg"><h3>${y}</h3><ul class="rl compact">${rs.filter(r => startYear(r) === y).map(r =>
-      `<li><time>${String(r[1]).trim() === String(startYear(r)) ? '' : esc(r[1])}</time><span class="t">${esc(r[2])}${r[3] ? '<span class="pm">PM</span>' : ''}${ongoing(r) ? '<span class="on">진행 중</span>' : ''}</span><span class="cl">${esc(r[4])}</span></li>`).join('')}</ul></div>`).join(''); }
+  { const rs = [...RECORDS].sort((a, b) => startYear(b) - startYear(a)), ys = yearsOf(rs);
+    $('#yrecs').innerHTML = ys.map(y => `<div class="yg"><h3>${y}</h3><ul class="rl compact">${rs.filter(r => spans(r).includes(y)).map(r =>
+      `<li><time>${String(r[1]).trim() === String(startYear(r)) ? '' : esc(r[1])}</time><span class="t">${esc(r[2])}${yTags(r, y)}</span><span class="cl">${esc(r[4])}</span></li>`).join('')}</ul></div>`).join(''); }
   // marquee
   const os = [...new Set(RECORDS.flatMap(orgs))];
   $('#mq').innerHTML = os.concat(os).map((o, i) => `<li${i >= os.length ? ' aria-hidden="true"' : ''}>${esc(o)}</li>`).join('');
@@ -600,10 +605,10 @@ const RF = {type:'all', dom:'all', pm:false};
 function renderRecords(){
   const rs = RECORDS.filter(r => (RF.type === 'all' || r[0] === RF.type) && (RF.dom === 'all' || r[5] === RF.dom) && (!RF.pm || r[3])).sort((a, b) => startYear(b) - startYear(a));
   $('#rcount').textContent = `${rs.length}건 표시 중`;
-  const ys = [...new Set(rs.map(startYear))];
-  $('#rgroups').innerHTML = rs.length ? ys.map(y => `<div class="yg"><h3>${y}</h3><ul class="rl">${rs.filter(r => startYear(r) === y).map(r => {
+  const ys = yearsOf(rs);
+  $('#rgroups').innerHTML = rs.length ? ys.map(y => `<div class="yg"><h3>${y}</h3><ul class="rl">${rs.filter(r => spans(r).includes(y)).map(r => {
       const p = progFor(r);
-      return `<li><time>${esc(r[1])}</time><span class="t">${esc(r[2])}${r[3] ? '<span class="pm">PM</span>' : ''}${ongoing(r) ? '<span class="on">진행 중</span>' : ''}${p ? `<a class="pref" href="#${p.id}">사업 안내</a>` : ''}</span><span class="cl">${esc(r[4])}</span><a class="dom" href="#${r[5]}" style="--c:${COLOR[r[5]]}">${esc(DNAME[r[5]])}</a></li>`; }).join('')}</ul></div>`).join('')
+      return `<li><time>${esc(r[1])}</time><span class="t">${esc(r[2])}${yTags(r, y)}${p ? `<a class="pref" href="#${p.id}">사업 안내</a>` : ''}</span><span class="cl">${esc(r[4])}</span><a class="dom" href="#${r[5]}" style="--c:${COLOR[r[5]]}">${esc(DNAME[r[5]])}</a></li>`; }).join('')}</ul></div>`).join('')
     : '<p class="empty">조건에 맞는 실적이 없습니다. 다른 조건을 골라 보세요.</p>';
 }
 function bindRecords(){
