@@ -505,3 +505,10 @@ h1, h2, h3, h4 { font-weight: 700; letter-spacing: -0.03em; line-height: 1.18; }
 .stage .launch b { color: var(--color-accent-ink); }
 .orbit .ring { stroke-opacity: 0.3; }
 .orbit .hub-glow { fill-opacity: 0.08; }
+
+/* home: year-by-year representative records */
+.yrecs { margin-top: var(--space-xl); }
+.yrecs h3 { font: 600 var(--text-xl)/1.2 var(--font-display); color: var(--color-ink); }
+.yrecs-note { margin: var(--space-2xs) 0 var(--space-md); color: var(--color-muted); font-size: var(--text-sm); }
+.rl.compact li { grid-template-columns: 112px minmax(0, 1fr) minmax(0, 240px); padding: var(--space-sm) 0; }
+@media (max-width: 720px) { .rl.compact li { grid-template-columns: minmax(0, 1fr); gap: var(--space-3xs); } }

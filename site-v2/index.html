@@ -136,6 +136,7 @@
         <div class="row-btns"><a class="btn white" href="#records">수행 실적 전체 보기</a><a class="btn" href="#programs">정부지원사업 안내</a></div>
       </div>
       <div class="big4" id="big4"></div>
+      <div class="yrecs"><h3>연도별 대표 실적</h3><p class="yrecs-note">전체 500건 이상 중 대표 <span id="yn"></span>건입니다. 여러 해에 걸친 사업은 시작 연도에 묶었습니다.</p><div id="yrecs"></div></div>
       <div class="marquee" aria-label="함께한 기관"><ul id="mq"></ul></div>
     </div>
   </section>
@@ -454,6 +455,11 @@ function renderHome(){
   // big numbers
   $('#big4').innerHTML = [[REC_TOTAL,'건 이상','16년 이상 전체 수행 실적'],[ORG_TOTAL,'곳 이상','발주·협력 기관'],[PM_N,'건','게재 실적 중 PM(총괄)'],[ON_N,'건','현재 진행 중']]
     .map(x => `<div><b data-to="${x[0]}">0<small>${x[1]}</small></b><span>${x[2]}</span></div>`).join('');
+  // year-by-year representative records
+  $('#yn').textContent = RECORDS.length;
+  { const rs = [...RECORDS].sort((a, b) => startYear(b) - startYear(a)), ys = [...new Set(rs.map(startYear))];
+    $('#yrecs').innerHTML = ys.map(y => `<div class="yg"><h3>${y}</h3><ul class="rl compact">${rs.filter(r => startYear(r) === y).map(r =>
+      `<li><time>${String(r[1]).trim() === String(startYear(r)) ? '' : esc(r[1])}</time><span class="t">${esc(r[2])}${r[3] ? '<span class="pm">PM</span>' : ''}${ongoing(r) ? '<span class="on">진행 중</span>' : ''}</span><span class="cl">${esc(r[4])}</span></li>`).join('')}</ul></div>`).join(''); }
   // marquee
   const os = [...new Set(RECORDS.flatMap(orgs))];
   $('#mq').innerHTML = os.concat(os).map((o, i) => `<li${i >= os.length ? ' aria-hidden="true"' : ''}>${esc(o)}</li>`).join('');
