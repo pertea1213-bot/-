@@ -136,10 +136,6 @@
         <div class="row-btns"><a class="btn white" href="#records">수행 실적 전체 보기</a><a class="btn" href="#programs">정부지원사업 안내</a></div>
       </div>
       <div class="big4" id="big4"></div>
-      <div>
-        <div class="chart" id="chart" role="img"></div>
-        <p class="chart-cap" style="margin-top:10px"><span>연도별 수행 건수 (대표 실적 25건 기준)</span><span>전체 500건 이상 중 게재분 · 여러 해에 걸친 사업은 시작 연도 기준</span></p>
-      </div>
       <div class="marquee" aria-label="함께한 기관"><ul id="mq"></ul></div>
     </div>
   </section>
@@ -458,14 +454,6 @@ function renderHome(){
   // big numbers
   $('#big4').innerHTML = [[REC_TOTAL,'건 이상','16년 이상 전체 수행 실적'],[ORG_TOTAL,'곳 이상','발주·협력 기관'],[PM_N,'건','게재 실적 중 PM(총괄)'],[ON_N,'건','현재 진행 중']]
     .map(x => `<div><b data-to="${x[0]}">0<small>${x[1]}</small></b><span>${x[2]}</span></div>`).join('');
-  // chart
-  const ys = RECORDS.map(startYear), y0 = Math.min(...ys), y1 = Math.max(...ys);
-  const per = y => RECORDS.filter(r => startYear(r) === y).length;
-  let max = 1; for (let y = y0; y <= y1; y++) max = Math.max(max, per(y));
-  let html = '', sum = [];
-  for (let y = y0; y <= y1; y++){ const n = per(y); if (n) sum.push(`${y}년 ${n}건`);
-    html += `<div class="bar"><span class="n">${n || ''}</span><span class="col" style="height:${n/max*120}px;"></span><span class="y">${y}</span></div>`; }
-  $('#chart').innerHTML = html; $('#chart').setAttribute('aria-label', '연도별 수행 실적: ' + sum.join(', '));
   // marquee
   const os = [...new Set(RECORDS.flatMap(orgs))];
   $('#mq').innerHTML = os.concat(os).map((o, i) => `<li${i >= os.length ? ' aria-hidden="true"' : ''}>${esc(o)}</li>`).join('');
