@@ -102,7 +102,7 @@
         <h2 class="s-title" id="s2-t">목표를 세우고(Goal), 전략을 짜고(Strategy), 성과로 증명합니다(Performance).</h2>
         <div class="nums">
           <div><b>2013</b><span>설립</span></div>
-          <div><b data-count="records">0<small>건</small></b><span>공공·민간 수행 실적 (16년간)</span></div>
+          <div><b data-count="records">0<small>건 이상</small></b><span>공공·민간 수행 실적 (16년 이상)</span></div>
           <div><b data-count="creds">0<small>개</small></b><span>자격·위촉</span></div>
         </div>
         <a class="txtlink" href="#about">회사소개 보기</a>
@@ -456,7 +456,7 @@ function renderHome(){
   // AX steps
   $('#steps3').innerHTML = axSteps().replace(/ id="ax-[a-z]+"/g, '');
   // big numbers
-  $('#big4').innerHTML = [[REC_TOTAL,'건','16년간 전체 수행 실적'],[ORG_TOTAL,'곳','발주·협력 기관'],[PM_N,'건','게재 실적 중 PM(총괄)'],[ON_N,'건','현재 진행 중']]
+  $('#big4').innerHTML = [[REC_TOTAL,'건 이상','16년 이상 전체 수행 실적'],[ORG_TOTAL,'곳 이상','발주·협력 기관'],[PM_N,'건','게재 실적 중 PM(총괄)'],[ON_N,'건','현재 진행 중']]
     .map(x => `<div><b data-to="${x[0]}">0<small>${x[1]}</small></b><span>${x[2]}</span></div>`).join('');
   // chart
   const ys = RECORDS.map(startYear), y0 = Math.min(...ys), y1 = Math.max(...ys);
@@ -559,7 +559,6 @@ function renderAbout(){
           <li><time>2013 – 2016</time><div><b>선문대학교 산학협력단 겸임부교수</b></div></li>
         </ol></div>
         <div><h3>학력</h3><ol class="tl">
-          <li><time>2026 –</time><div><b>수원대학교 경영학과 박사과정</b><span>마케팅</span></div></li>
           <li><time>2009</time><div><b>경희대학교 경영대학원 경영학 석사</b><span>인사조직</span></div></li>
           <li><time>1990</time><div><b>명지대학교 경제학과 학사</b></div></li>
         </ol></div>
@@ -573,8 +572,8 @@ function renderAbout(){
       </div>
     </div></section>`
   + `<section class="sec" id="records"><div class="wrap">
-      <div class="sec-h"><h2>수행 실적</h2><p>16년간 이어 온 컨설팅, 학술용역·연구, 강의입니다. 아래에는 대표 실적 ${RECORDS.length}건을 게재했으며, 유형과 사업 영역으로 골라 볼 수 있습니다.</p></div>
-      <div class="rstats">${[[REC_TOTAL,'건','16년간 전체 실적'],[ORG_TOTAL,'곳','발주·협력 기관'],[PM_N,'건','게재 실적 중 PM(총괄)'],[ON_N,'건','현재 진행 중'],[YEARS,'년','수행 기간']].map(x => `<div><b>${x[0]}<small>${x[1]}</small></b><span>${x[2]}</span></div>`).join('')}</div>
+      <div class="sec-h"><h2>수행 실적</h2><p>16년 이상 이어 온 컨설팅, 학술용역·연구, 강의입니다. 아래에는 대표 실적 ${RECORDS.length}건을 게재했으며, 유형과 사업 영역으로 골라 볼 수 있습니다.</p></div>
+      <div class="rstats">${[[REC_TOTAL,'건 이상','16년 이상 전체 실적'],[ORG_TOTAL,'곳 이상','발주·협력 기관'],[PM_N,'건','게재 실적 중 PM(총괄)'],[ON_N,'건','현재 진행 중'],[YEARS,'년 이상','수행 기간']].map(x => `<div><b>${x[0]}<small>${x[1]}</small></b><span>${x[2]}</span></div>`).join('')}</div>
       <div class="filters">
         <div class="seg" id="f-type" role="group" aria-label="실적 유형">${[['all','전체'],['컨설팅','컨설팅'],['학술용역','학술용역·연구'],['강의','강의']].map((t, i) => `<button type="button" id="ft-${i}" data-v="${t[0]}" aria-pressed="${i === 0}">${t[1]} <em>${t[0] === 'all' ? RECORDS.length : RECORDS.filter(r => r[0] === t[0]).length}</em></button>`).join('')}</div>
         <div class="seg" id="f-dom" role="group" aria-label="사업 영역"><button type="button" id="fd-all" data-v="all" aria-pressed="true">모든 영역</button>${ORDER.filter(k => RECORDS.some(r => r[5] === k)).map(k => `<button type="button" id="fd-${k}" data-v="${k}" aria-pressed="false" style="--c:${COLOR[k]}"><i></i>${esc(DNAME[k])}</button>`).join('')}</div>
