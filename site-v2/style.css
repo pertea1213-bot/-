@@ -9,8 +9,8 @@
   --font-display: "Hanken Grotesk", "Noto Sans KR", ui-sans-serif, system-ui, sans-serif;
   --font-body: "Noto Serif KR", ui-serif, Georgia, serif;
   --font-outlier: "IBM Plex Mono", ui-monospace, monospace;
-  --c-diagnosis: oklch(40% 0.13 255);
-  --c-ax: oklch(42% 0.18 350);
+  --c-diagnosis: oklch(40% 0.08 215);
+  --c-ax: oklch(45% 0.20 262);
   --c-local: oklch(44% 0.11 55);
   --c-aptitude: oklch(40% 0.09 195);
   --c-esg: oklch(40% 0.11 150);
@@ -375,9 +375,9 @@ a:hover { text-decoration-color: var(--color-accent); text-decoration-thickness:
   --color-paper: oklch(97.5% 0.004 245); --color-paper-2: oklch(94% 0.007 245); --color-paper-3: oklch(99.5% 0.002 245);
   --color-sheet: oklch(100% 0 0);
   --color-rule: oklch(88% 0.008 245);
-  --color-stage: oklch(52% 0.235 350);
+  --color-stage: oklch(44% 0.20 262);
   --color-spark: oklch(92% 0.17 100);
-  --net-line: oklch(98% 0.01 350); --net-hub: oklch(92% 0.17 100);
+  --net-line: oklch(97% 0.015 255); --net-hub: oklch(92% 0.17 100);
 }
 
 /* stage: AX-NEON hero on one saturated field */
@@ -417,3 +417,6 @@ a:hover { text-decoration-color: var(--color-accent); text-decoration-thickness:
 .intro .lead { font-family: var(--font-body); color: var(--color-ink-2); }
 .co-solo { grid-template-columns: minmax(0, 6fr) minmax(0, 6fr); }
 @media (max-width: 980px) { .hero-grid, .co-solo { grid-template-columns: minmax(0, 1fr); } .intro .co-mark { max-width: 420px; } }
+
+/* accent: cobalt replaces the theme's magenta everywhere */
+:root { --color-accent: oklch(45% 0.20 262); --color-accent-2: oklch(36% 0.18 262); --color-focus: oklch(50% 0.21 262); }
