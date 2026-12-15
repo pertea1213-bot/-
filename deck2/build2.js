@@ -30,7 +30,6 @@ const line=(s,x1,y1,x2,y2,c,w)=>s.addShape(pres.ShapeType.line,{x:Math.min(x1,x2
   line(s,0.9,3.95,9.1,3.95,MUTD,1.25);
   cols.forEach((c,i)=>{ const x=0.6+i*1.3; box(s,x,3.95,1.0,0.55,DCARD,null,0.04); s.addShape(pres.ShapeType.rect,{x,y:3.78,w:1.0,h:0.17,fill:{color:c},line:{type:"none"}}); dot(s,x+0.45,3.89,0.1,CREAM); });
   txt(s,"발제  경영기술지도사 이호정",0.6,4.8,5,0.3,{fontSize:14,bold:true,color:CREAM});
-  txt(s,"후원  쿠팡",6.4,4.8,3.0,0.3,{fontSize:14,bold:true,color:CREAM,align:"right"});
   s.addNotes("[0:00–0:30] 인사 후 한 문장. 오늘의 결론은 하나입니다. AI는 도구이고, 온라인 채널은 고객을 만나는 길이며, 지켜 주는 것은 사람 사이의 끈, 유대(紐帶)입니다.");
 }
 // 2 SPEAKER
@@ -192,7 +191,6 @@ const line=(s,x1,y1,x2,y2,c,w)=>s.addShape(pres.ShapeType.line,{x:Math.min(x1,x2
 { const s=pres.addSlide({masterName:"BASE"}); s.background={color:ORANGE}; s._m=MODE.light;
   txt(s,[{text:"혼자 장사하더라도,",options:{breakLine:true}},{text:"혼자 살아남으려 하지 마라."}],0.6,1.0,8.8,1.7,{fontSize:36,bold:true,color:NAVY,valign:"top"});
   txt(s,"감사합니다 · 질의응답",0.6,3.1,8,0.5,{fontSize:22,bold:true,color:NAVY});
-  txt(s,"후원  쿠팡",0.6,4.75,4,0.3,{fontSize:14,bold:true,color:NAVY});
   s.addNotes("[23:30–25:00] 마지막 문장을 읽고 3초 정지 후 감사합니다. 질의응답 약 2분. 예상 질문: 어느 채널부터 시작해야 하나요? → 정답은 없고 DAY 1로 직접 비교. 수수료는 얼마인가요? → 채널별 최신 약관 확인. AI가 틀리면? → 3원칙의 1번.");
 }
 (async()=>{ await pres.writeFile({fileName:"/home/user/-/deck2/ai-sosanggongin-channel-v2.pptx"}); await applyTheme("/home/user/-/deck2/ai-sosanggongin-channel-v2.pptx",THEME); console.log("ok"); })();
