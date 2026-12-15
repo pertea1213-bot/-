@@ -1,10 +1,10 @@
 const pptxgen = require("pptxgenjs");
 const { applyTheme } = require("/root/.claude/skills/synced/8453e766-d0e8-4d7d-a590-958fc52e15da_263452c2-71a9-47b6-b7c9-4b7484cec769/pptx/scripts/apply_theme.js");
 const F = "Malgun Gothic";
-const THEME = { name: "Dobong Night", headFontFace: F, bodyFontFace: F, colors: {
-  dk1:"F4F1FF", lt1:"120C2B", dk2:"B7B0D9", lt2:"231A4A",
-  accent1:"FF4F8B", accent2:"FFC53D", accent3:"3DE0C0", accent4:"7B61FF", accent5:"2E2360", accent6:"8A82B8",
-  hlink:"3DE0C0", folHlink:"B7B0D9" } };
+const THEME = { name: "Dobong Calm", headFontFace: F, bodyFontFace: F, colors: {
+  dk1:"1F2A44", lt1:"FFFFFF", dk2:"5B6477", lt2:"F2F4F7",
+  accent1:"0F4C54", accent2:"9A5F0A", accent3:"2E7D7A", accent4:"4A5A78", accent5:"DDE8E9", accent6:"8A93A5",
+  hlink:"2E7D7A", folHlink:"5B6477" } };
 const pres = new pptxgen();
 pres.layout = "LAYOUT_16x9";
 pres.theme = { headFontFace: F, bodyFontFace: F };
@@ -42,14 +42,12 @@ function line(s, x1,y1,x2,y2, color, w, tr){
 // ---------- 1 TITLE
 {
   const s = pres.addSlide({ masterName:"DARK" });
-  s.addShape(pres.ShapeType.ellipse,{ x:5.2,y:-1.2,w:6.5,h:6.5, fill:{ color:C.accent4, transparency:72 }, line:{type:"none"} });
-  s.addShape(pres.ShapeType.ellipse,{ x:6.4,y:0.6,w:4.4,h:4.4, fill:{ color:C.accent1, transparency:60 }, line:{type:"none"} });
-  s.addShape(pres.ShapeType.ellipse,{ x:7.4,y:2.3,w:2.8,h:2.8, fill:{ color:C.accent2, transparency:45 }, line:{type:"none"} });
-  s.addShape(pres.ShapeType.ellipse,{ x:6.7,y:3.5,w:1.2,h:1.2, fill:{ color:C.accent3, transparency:30 }, line:{type:"none"} });
-  txt(s,"서울아레나 시대 · 도봉 지역상생 AI 융복합 포럼",0.6,0.7,6,0.35,{ fontSize:14, bold:true, color:C.accent2, charSpacing:2 });
-  txt(s,[{text:"공연,",options:{breakLine:true}},{text:"그리고 하루 더",options:{breakLine:true}},{text:"도봉에서",options:{color:C.accent1}}],0.6,1.25,6,2.3,{ fontSize:46, bold:true, valign:"top", lineSpacingMultiple:1.0 });
-  txt(s,"소상공인 통합 AI 플랫폼 구축과 도봉 지역상생 전략\n골목의 특성화에서 거미줄형 상권 네트워크까지",0.6,3.75,6,0.8,{ fontSize:15, color:C.text2, valign:"top" });
-  txt(s,"발제  경영지도사 이호정",0.6,4.85,5,0.3,{ fontSize:14, bold:true });
+  s.background = { color:C.accent1 };
+  s.addShape(pres.ShapeType.ellipse,{ x:6.3,y:0.8,w:4.6,h:4.6, fill:{ color:C.background1, transparency:94 }, line:{type:"none"} });
+  txt(s,"서울아레나 시대 · 도봉 지역상생 AI 융복합 포럼",0.6,0.8,7,0.35,{ fontSize:14, bold:true, color:C.background1 });
+  txt(s,[{text:"공연,",options:{breakLine:true}},{text:"그리고 하루 더 도봉에서"}],0.6,1.5,8.6,1.9,{ fontSize:40, bold:true, valign:"top", color:C.background1 });
+  txt(s,"소상공인 통합 AI 플랫폼 구축과 도봉 지역상생 전략\n골목의 특성화에서 거미줄형 상권 네트워크까지",0.6,3.55,8,0.8,{ fontSize:15, valign:"top", color:C.background1 });
+  txt(s,"발제  경영지도사 이호정",0.6,4.75,5,0.3,{ fontSize:14, bold:true, color:C.background1 });
   s.addNotes("[약 1분] 오늘의 질문은 하나입니다. 서울아레나에 오는 사람이 왜 도봉의 손님이 되어야 하는가. 슬로건은 숙박이 아니라 '하루 더, 다시 한 번'입니다.");
 }
 
@@ -89,7 +87,7 @@ function line(s, x1,y1,x2,y2, color, w, tr){
   txt(s,"숙박 대신 ‘체류’를 설계한다",0.5,3.8,9,0.4,{ fontSize:16, bold:true, color:C.accent2 });
   const st=["조기 방문","체류시간 확대","골목 순환소비","공연 후 소비","다른 날 재방문"];
   st.forEach((t,i)=>{ const x=0.5+i*1.84; box(s,x,4.3,1.62,0.65, i==4?C.accent1:C.accent5);
-    txt(s,t,x,4.3,1.62,0.65,{ fontSize:14, bold:true, align:"center" });
+    txt(s,t,x,4.3,1.62,0.65,{ fontSize:14, bold:true, align:"center", color: i==4?C.background1:C.text1 });
     if(i<4) txt(s,"›",x+1.62,4.3,0.22,0.65,{ fontSize:18, color:C.accent2, align:"center" }); });
 }
 
@@ -100,7 +98,7 @@ function line(s, x1,y1,x2,y2, color, w, tr){
   const steps=["실태조사","특성화 전략","네트워크 구축","시범사업 설계","마스터플랜"];
   steps.forEach((t,i)=>{ const x=0.5+i*1.84;
     s.addShape(pres.ShapeType.ellipse,{x:x,y:1.42,w:0.5,h:0.5,fill:{color:C.accent1},line:{type:"none"}});
-    txt(s,String(i+1),x,1.42,0.5,0.5,{ fontSize:16,bold:true,align:"center" });
+    txt(s,String(i+1),x,1.42,0.5,0.5,{ fontSize:16,bold:true,align:"center",color:C.background1 });
     txt(s,t,x+0.58,1.42,1.2,0.5,{ fontSize:14,bold:true });
     if(i<4) line(s,x+1.72,1.67,x+1.84,1.67,C.accent6,1.5); });
   const tasks=["골목상권 실태조사","역사문화 조사","골목 DNA 발굴","관광자원 조사","먹거리 조사","공연 프로그램 분석","소비동선 분석","수용능력 분석","행사 개발","조직·거버넌스","경제적 타당성","AI 플랫폼 기본계획"];
@@ -117,7 +115,7 @@ function line(s, x1,y1,x2,y2, color, w, tr){
    "[약 1.5분] 쌍문동 1987처럼 주민의 옛 사진과 생활사를 계속 발굴해야 일회성 포토존이 되지 않습니다. 모두 가설이며 연구용역에서 검증합니다.");
   const d=[["도봉산옛길","등산·자연·건강","등반축제·산행 후 미식투어"],["성황당길","역사·전통·이야기","전통문화·골목 이야기 축제"],["방학단길","청년·문화·음식","버스킹·미식축제"],["방예리","문화예술·야간관광","방학천 연계 예술축제"],
    ["학마을","역사·생활문화","역사 산책·주민참여"],["노해랑길","지역생활·문화","골목음식·문화행사"],["쌍문2동","추억·대중문화","쌍문동 1987 레트로 축제"],["신원에벤에셀프라자","가족·생활밀착","가족체험·공동먹거리"]];
-  const cl=[C.accent1,C.accent2,C.accent3,C.accent4];
+  const cl=[C.accent1,C.accent1,C.accent1,C.accent1];
   d.forEach((a,i)=>{ const c=i%4,r=Math.floor(i/4); const x=0.5+c*2.3,y=1.4+r*1.8; const hot=i==6;
     box(s,x,y,2.15,1.65,hot?C.accent5:C.background2, hot?{line:C.accent2}:{});
     s.addShape(pres.ShapeType.ellipse,{x:x+0.18,y:y+0.18,w:0.22,h:0.22,fill:{color:cl[(i+r)%4]},line:{type:"none"}});
@@ -139,7 +137,7 @@ function line(s, x1,y1,x2,y2, color, w, tr){
   P.forEach((p,i)=>{ box(s,p[0]-0.52,p[1]-0.21,1.04,0.42,C.accent5,{line:C.accent1});
     txt(s,names[i],p[0]-0.52,p[1]-0.21,1.04,0.42,{ fontSize:10, bold:true, align:"center" }); });
   s.addShape(pres.ShapeType.ellipse,{x:cx-0.6,y:cy-0.6,w:1.2,h:1.2,fill:{color:C.accent1},line:{type:"none"}});
-  txt(s,"서울\n아레나",cx-0.6,cy-0.6,1.2,1.2,{ fontSize:14,bold:true,align:"center" });
+  txt(s,"서울\n아레나",cx-0.6,cy-0.6,1.2,1.2,{ fontSize:14,bold:true,align:"center",color:C.background1 });
   txt(s,"개념도 · 실제 지리와 다름",0.5,4.95,3.5,0.25,{ fontSize:10,color:C.accent6 });
   const pts=[["골목 → 골목","한 골목 손님이 다른 골목으로"],["골목 → 문화시설","도봉산·둘리뮤지엄·김수영문학관"],["연합체가 운영","공동행사·공동홍보·정산"]];
   pts.forEach((a,i)=>{ const y=1.5+i*1.15; box(s,6.2,y,3.3,1.0,C.background2);
@@ -152,7 +150,7 @@ function line(s, x1,y1,x2,y2, color, w, tr){
   const s = content("ONE DAY","숙박 없이도 ‘하루’가 된다",
    "[약 1.5분] 오전 도착부터 공연 후 야식, 그리고 다른 날 재방문까지. 마지막 줄 재방문이 이 모델의 진짜 성과지표입니다.");
   const rows=[["오전","도봉산 트레킹 · 역사문화 · 도봉 9경"],["점심","대표음식 · 골목 맛집 스탬프 · 전통시장"],["오후","쌍문동 1987 · 버스킹 · 팬덤 행사"],["공연 직전","핑거푸드 픽업 · 지역상품 구매"],["저녁","서울아레나 공연 관람"],["공연 후","대중교통 시간에 맞춘 야식·간편식, 안전 귀가"],["다른 날","도봉 재방문: 스탬프 완성·할인권·정기축제"]];
-  const col=[C.accent3,C.accent3,C.accent2,C.accent2,C.accent1,C.accent4,C.accent1];
+  const col=[C.accent3,C.accent3,C.accent3,C.accent3,C.accent2,C.accent3,C.accent2];
   line(s,1.05,1.65,1.05,4.85,C.accent6,1.5,40);
   rows.forEach((r,i)=>{ const y=1.4+i*0.53;
     s.addShape(pres.ShapeType.ellipse,{x:0.95,y:y+0.15,w:0.2,h:0.2,fill:{color:col[i]},line:{type:"none"}});
@@ -171,7 +169,7 @@ function line(s, x1,y1,x2,y2, color, w, tr){
   s.addTable([[hd("공연"),hd("예상 관람객"),hd("연계 프로그램")],...body],{ x:0.5,y:1.35,w:9,colW:[1.9,2.5,4.6],rowH:0.36,fontFace:F,border:{type:"none"},valign:"middle",margin:[0,0.12,0,0.12] });
   const t=[["D-90","관람객 분석"],["D-60","골목별 기획"],["D-30","공동홍보·예약"],["D-7","공급량·안전 점검"],["D-DAY","행사·공동배송"],["D+","매출·동선 분석"]];
   t.forEach((a,i)=>{ const x=0.5+i*1.52; box(s,x,4.35,1.4,0.8,i==4?C.accent1:C.accent5);
-    txt(s,[{text:a[0],options:{bold:true,fontSize:14,breakLine:true}},{text:a[1],options:{fontSize:11,color:i==4?C.text1:C.text2}}],x,4.35,1.4,0.8,{align:"center"}); });
+    txt(s,[{text:a[0],options:{bold:true,fontSize:14,breakLine:true,color:i==4?C.background1:C.text1}},{text:a[1],options:{fontSize:11,color:i==4?C.background1:C.text2}}],x,4.35,1.4,0.8,{align:"center"}); });
   txt(s,"※ 관람객 특성은 가설",7.3,1.0,2.2,0.25,{fontSize:10,color:C.accent6,align:"right"});
 }
 
@@ -180,14 +178,14 @@ function line(s, x1,y1,x2,y2, color, w, tr){
   const s = content("DOBONG FOOD 9","한 손에 들고 먹는 도봉 대표음식(가칭)",
    "[약 1분] 9가지는 후보입니다. 상인 경연으로 선정하고, 공연장 반입·배달은 운영사와 협의 사항입니다.");
   const f=["한입김밥","컵닭강정","떡갈비꼬치","미니호떡","한입만두","약과 디저트","떡꼬치","미니계란빵","아레나 푸드박스"];
-  const cl=[C.accent1,C.accent2,C.accent3];
+  const cl=[C.accent1,C.accent1,C.accent1];
   f.forEach((t,i)=>{ const c=i%3,r=Math.floor(i/3); const x=0.5+c*2.05,y=1.4+r*1.2;
     box(s,x,y,1.9,1.05,C.background2,{line:i==8?C.accent2:undefined});
     txt(s,String(i+1).padStart(2,"0"),x+0.15,y+0.08,0.7,0.4,{ fontSize:18,bold:true,color:cl[(c+r)%3] });
     txt(s,t,x+0.15,y+0.5,1.65,0.45,{ fontSize:t.length>6?14:15,bold:true }); });
   const fl=["골목 맛집 · 전통시장 · 지역 음식점","통합 AI 공동주문\n수요예측 · 사전주문 · 정산","공동배달 · 지정 픽업존","공연 관람객 · 관계자"];
   fl.forEach((t,i)=>{ const y=1.4+i*0.95; box(s,6.9,y,2.6,0.72,i==1?C.accent1:C.accent5);
-    txt(s,t,7.0,y,2.4,0.72,{ fontSize:13,bold:i==1,align:"center" });
+    txt(s,t,7.0,y,2.4,0.72,{ fontSize:13,bold:i==1,align:"center",color:i==1?C.background1:C.text1 });
     if(i<3) txt(s,"▾",6.9,y+0.7,2.6,0.25,{ fontSize:11,color:C.accent2,align:"center" }); });
   txt(s,"반입·배달은 운영사 협의 필요",6.9,5.0,2.6,0.25,{ fontSize:10,color:C.accent6,align:"center" });
 }
@@ -197,14 +195,14 @@ function line(s, x1,y1,x2,y2, color, w, tr){
   const s = content("DOBONG 9 PASS","관광 + 맛집 + 등반 = 공연 할인",
    "[약 1.5분] 9곳은 발제용 후보로 공식 도봉 9경이 아닙니다. 할인 비용을 영세 상인에게 떠넘기지 않도록 공동재원이 전제입니다.");
   const st=["도봉산","둘리뮤지엄","방학동 은행나무","연산군묘","평화문화진지","김수영문학관","간송 옛집","사진미술관","로봇과학관"];
-  const cl=[C.accent1,C.accent2,C.accent3];
+  const cl=[C.accent1,C.accent1,C.accent1];
   st.forEach((t,i)=>{ const c=i%3,r=Math.floor(i/3); const x=0.5+c*1.75,y=1.4+r*1.18;
     s.addShape(pres.ShapeType.ellipse,{x:x+0.45,y:y,w:0.7,h:0.7,fill:{color:C.accent5},line:{color:cl[(c+r)%3],width:2.5}});
     txt(s,String(i+1),x+0.45,y,0.7,0.7,{ fontSize:18,bold:true,align:"center" });
     txt(s,t,x,y+0.72,1.6,0.3,{ fontSize:12,align:"center" }); });
   const rw=[["관광","골목상권 할인"],["맛집","추가 음식 할인"],["골목","공동상품권·포인트"],["도봉산","음식·공연 할인"],["통합","공연 관람료 할인"],["재방문","추가 보상"]];
   rw.forEach((a,i)=>{ const y=1.4+i*0.6; box(s,5.9,y,3.6,0.5,i==4?C.accent1:C.background2);
-    txt(s,[{text:a[0]+"  ",options:{bold:true,color:i==4?C.text1:C.accent2}},{text:a[1]}],6.05,y,3.4,0.5,{ fontSize:14 }); });
+    txt(s,[{text:a[0]+"  ",options:{bold:true,color:i==4?C.background1:C.accent2}},{text:a[1],options:{color:i==4?C.background1:C.text1}}],6.05,y,3.4,0.5,{ fontSize:14 }); });
   txt(s,"9곳은 후보 · 할인 재원은 공동 조성 필수",5.9,5.05,3.6,0.25,{ fontSize:10,color:C.accent6 });
 }
 
@@ -213,7 +211,7 @@ function line(s, x1,y1,x2,y2, color, w, tr){
   const s = content("GOVERNANCE","연합하되 각자 운영한다",
    "[약 1.5분] 골목별 추진위가 정체성을 지키고 협의체가 연결합니다. 환경정화는 운영사 승인, 기존 근로자 업무 대체 금지가 전제입니다.");
   box(s,0.5,1.4,5.7,0.7,C.accent1);
-  txt(s,[{text:"도봉 지역상생 추진협의체",options:{bold:true,fontSize:15,breakLine:true}},{text:"도봉구 · 서울아레나 · 골목형상점가 연합체",options:{fontSize:12}}],0.5,1.4,5.7,0.7,{align:"center"});
+  txt(s,[{text:"도봉 지역상생 추진협의체",options:{bold:true,fontSize:15,breakLine:true,color:C.background1}},{text:"도봉구 · 서울아레나 · 골목형상점가 연합체",options:{fontSize:12,color:C.background1}}],0.5,1.4,5.7,0.7,{align:"center"});
   box(s,0.5,2.25,5.7,0.55,C.accent5);
   txt(s,"통합 운영사무국 · 행사조정·플랫폼·재원·성과관리",0.5,2.25,5.7,0.55,{ fontSize:13,bold:true,align:"center" });
   ["공연연계","골목축제","관광개발","대표음식","AI플랫폼","환경상생"].forEach((t,i)=>{ const c=i%3,r=Math.floor(i/3); const x=0.5+c*1.9,y=2.95+r*0.5;
@@ -234,7 +232,7 @@ function line(s, x1,y1,x2,y2, color, w, tr){
   inp.forEach((t,i)=>{ const y=1.4+i*0.82; box(s,0.5,y,2.2,0.65,C.background2);
     txt(s,t,0.5,y,2.2,0.65,{ fontSize:13,align:"center" }); line(s,2.7,y+0.33,3.1,y+0.33,C.accent3,1.5); });
   s.addShape(pres.ShapeType.roundRect,{x:3.1,y:1.4,w:2.5,h:3.11,rectRadius:0.2,fill:{color:C.accent1},line:{type:"none"}});
-  txt(s,[{text:"DOBONG",options:{breakLine:true,fontSize:20,bold:true}},{text:"AI CONNECT",options:{breakLine:true,fontSize:20,bold:true}},{text:"골목형상점가\n통합 AI 플랫폼",options:{fontSize:13}}],3.1,1.4,2.5,3.11,{align:"center"});
+  txt(s,[{text:"DOBONG",options:{breakLine:true,fontSize:20,bold:true,color:C.background1}},{text:"AI CONNECT",options:{breakLine:true,fontSize:20,bold:true,color:C.background1}},{text:"골목형상점가\n통합 AI 플랫폼",options:{fontSize:13,color:C.background1}}],3.1,1.4,2.5,3.11,{align:"center"});
   line(s,5.6,2.95,5.95,2.95,C.accent3,1.5);
   const fn=["AI 공연분석","AI 관광추천","AI 행사기획","AI 공동마케팅","스탬프·할인","공동주문·배송","경영지원","통합 거버넌스"];
   fn.forEach((t,i)=>{ const c=i%2,r=Math.floor(i/2); const x=5.95+c*1.8,y=1.4+r*0.82; box(s,x,y,1.7,0.65,i<4?C.accent5:C.background2,{line:i<4?C.accent4:undefined});
@@ -254,9 +252,9 @@ function line(s, x1,y1,x2,y2, color, w, tr){
   txt(s,[{text:"전환율 10% → 30%",options:{bold:true,color:C.accent3,breakLine:true}},{text:"81억 → 243억, 3배"}],0.7,3.5,3.1,0.7,{ fontSize:14,valign:"top" });
   const vals=[81,162,243,324,405];
   s.addChart(pres.charts.BAR,[{ name:"지역소비(억 원)", labels:["10%","20%","30%","40%","50%"], values:vals }],{
-    x:4.2,y:1.35,w:5.3,h:3.5, barDir:"col", chartColors:[C.accent1.toString? "FF4F8B":"FF4F8B"], showTitle:true, title:"전환율별 연 지역소비(억 원)", titleColor:"F4F1FF", titleFontSize:13, titleFontFace:F,
-    showValue:true, dataLabelColor:"F4F1FF", dataLabelFontSize:12, dataLabelFontFace:F, dataLabelPosition:"outEnd",
-    catAxisLabelColor:"B7B0D9", catAxisLabelFontSize:12, catAxisLabelFontFace:F, valAxisHidden:true, valGridLine:{style:"none"}, catGridLine:{style:"none"}, showLegend:false, barGapWidthPct:50 });
+    x:4.2,y:1.35,w:5.3,h:3.5, barDir:"col", chartColors:["0F4C54"], showTitle:true, title:"전환율별 연 지역소비(억 원)", titleColor:"1F2A44", titleFontSize:13, titleFontFace:F,
+    showValue:true, dataLabelColor:"1F2A44", dataLabelFontSize:12, dataLabelFontFace:F, dataLabelPosition:"outEnd",
+    catAxisLabelColor:"5B6477", catAxisLabelFontSize:12, catAxisLabelFontFace:F, valAxisHidden:true, valGridLine:{style:"none"}, catGridLine:{style:"none"}, showLegend:false, barGapWidthPct:50 });
   txt(s,"※ 전망·가정 시나리오. 확정 매출·순증 효과 아님",4.2,4.9,5.3,0.25,{ fontSize:10,color:C.accent6 });
 }
 
@@ -265,7 +263,7 @@ function line(s, x1,y1,x2,y2, color, w, tr){
   const s = content("ROADMAP","5단계로 쌓고, 숫자로 확인한다",
    "[약 1분] 정량 목표는 연구용역으로 기준선을 확보한 뒤 설정합니다. 지금 숫자를 약속하는 것이 가장 위험합니다.");
   const r=[["1","학술연구용역","실태·역사문화·수요·마스터플랜"],["2","특성화·조직화","골목 브랜드·연합체"],["3","상생 시범사업","스탬프·대표음식·환경정화"],["4","AI 플랫폼","회원·주문·할인·분석"],["5","확장·고도화","개관 후 소비데이터 반영"]];
-  const cl=[C.accent1,C.accent2,C.accent3,C.accent4,C.accent1];
+  const cl=[C.accent1,C.accent1,C.accent1,C.accent1,C.accent2];
   r.forEach((a,i)=>{ const x=0.5+i*1.84; box(s,x,1.4,1.7,2.1,C.background2);
     s.addShape(pres.ShapeType.ellipse,{x:x+0.15,y:1.55,w:0.45,h:0.45,fill:{color:cl[i]},line:{type:"none"}});
     txt(s,a[0],x+0.15,1.55,0.45,0.45,{ fontSize:16,bold:true,align:"center",color:C.background1 });
@@ -282,19 +280,18 @@ function line(s, x1,y1,x2,y2, color, w, tr){
    "[약 1.5분] 가장 먼저 필요한 것은 1번, 연구용역 발주입니다. 나머지는 이 결과를 근거로 순차 추진합니다.");
   const a=[["골목상권 학술연구용역 발주","실태·역사문화 조사와 특성화 마스터플랜"],["골목형상점가 특성화·연합체 구축","고유 이야기를 정기 행사로, 거미줄 네트워크"],["서울아레나와 지역상생 협약","정보공유·공동마케팅·할인·대표음식·환경정화"],["관광·음식·공연 융복합 시범사업","9경·맛집·등반 스탬프, 핑거푸드 공동브랜드"],["통합 AI 플랫폼 구축","회원·행사·주문·배송·마케팅·성과관리 공동 인프라"]];
   a.forEach((x,i)=>{ const y=1.4+i*0.75; box(s,0.5,y,9,0.65,i==0?C.accent5:C.background2,i==0?{line:C.accent1}:{});
-    txt(s,"0"+(i+1),0.65,y,0.7,0.65,{ fontSize:22,bold:true,color:[C.accent1,C.accent2,C.accent3,C.accent4,C.accent1][i] });
+    txt(s,"0"+(i+1),0.65,y,0.7,0.65,{ fontSize:22,bold:true,color:[C.accent1,C.accent1,C.accent1,C.accent1,C.accent2][i] });
     txt(s,[{text:x[0],options:{bold:true,fontSize:15,breakLine:true}},{text:x[1],options:{fontSize:12,color:C.text2}}],1.45,y,7.9,0.65,{}); });
 }
 
 // ---------- 16 CLOSING
 {
   const s = pres.addSlide({ masterName:"DARK" });
-  s.addShape(pres.ShapeType.ellipse,{ x:-1.5,y:2.8,w:5,h:5,fill:{ color:C.accent4, transparency:75 }, line:{type:"none"} });
-  s.addShape(pres.ShapeType.ellipse,{ x:6.8,y:-1.5,w:4.5,h:4.5,fill:{ color:C.accent1, transparency:70 }, line:{type:"none"} });
-  txt(s,[{text:"공연장은 하나지만,",options:{breakLine:true}},{text:"무대는 도봉 전체다.",options:{color:C.accent2}}],0.6,0.7,8.8,1.5,{ fontSize:38,bold:true,valign:"top" });
+  s.background = { color:C.accent1 };
+  txt(s,[{text:"공연장은 하나지만,",options:{breakLine:true}},{text:"무대는 도봉 전체다."}],0.6,0.7,8.8,1.5,{ fontSize:36,bold:true,valign:"top",color:C.background1 });
   const L=["학술연구로 골목의 가치를 발견하고","역사와 문화로 방문할 이유를 만들고","먹거리와 볼거리로 지역소비를 창출하고","골목과 골목을 거미줄처럼 연결하고","상인의 연합으로 상생을 실현하고","통합 AI 플랫폼으로 지속가능하게 한다"];
-  txt(s,L.map((t,i)=>({text:t,options:{breakLine:i<5}})),0.6,2.3,6.5,2.2,{ fontSize:15,color:C.text2,valign:"top",paraSpaceAfter:4 });
-  txt(s,"공연, 그리고 하루 더 도봉에서.",0.6,4.65,8,0.5,{ fontSize:22,bold:true,color:C.accent1 });
+  txt(s,L.map((t,i)=>({text:t,options:{breakLine:i<5}})),0.6,2.3,7,2.2,{ fontSize:15,color:C.background1,valign:"top",paraSpaceAfter:4 });
+  txt(s,"공연, 그리고 하루 더 도봉에서.",0.6,4.65,8,0.5,{ fontSize:20,bold:true,color:C.background1 });
   s.addNotes("[약 1분] 마무리. AI는 수단이고 목적은 지역경제입니다. 질의응답으로 넘깁니다.");
 }
 
