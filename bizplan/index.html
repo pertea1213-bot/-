@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>사업계획서 컨설턴트 · 초창패 전략문서 생성기</title>
+<meta name="claude:search" content="정부지원사업 사업계획서를 만드는 단계형 도구. 질문에 한 문항씩 답하고 표와 사업비를 입력하면 목차·표·그래프가 있는 전략 문서 HTML이 생성된다. 밝은 배경의 폼과 채팅형 인터뷰 화면. 창업패키지 사업계획서 작성기, PSST 템플릿이라고도 부른다.">
 <style>
 :root{--ac:#2457ff;--ac2:#eef2ff;--tx:#1b1f2a;--mu:#667085;--bd:#e4e7ec;--bg:#f6f7fb;--ok:#0f9d58;--wn:#d93025}
 *{box-sizing:border-box}
@@ -309,11 +310,15 @@ function rCheck(){
 function rDoc(){
   const html=buildDoc();
   $('#app').innerHTML=`<div class="card"><h2>STEP3 · 전략 문서</h2><p class="sub">자기완결형 HTML 1개. 다운로드 후 브라우저에서 열어 PDF로 인쇄하거나 Word에 붙여넣을 수 있습니다.</p>
-  <div class="bar" style="margin:0 0 12px"><button class="btn" id="dl">HTML 다운로드</button><button class="btn g" id="pr">새 창에서 열기</button><button class="btn g" data-go="check">← 점검</button></div>
+  <div class="bar" style="margin:0 0 12px"><button class="btn" id="dl">HTML 다운로드</button><button class="btn g" id="pr">HTML 복사</button><button class="btn g" data-go="check">← 점검</button></div>
   <iframe id="pv"></iframe></div>`;
   $('#pv').srcdoc=html;
-  $('#dl').onclick=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([html],{type:'text/html'}));a.download='사업계획서_'+(S.setup.bizname||'draft')+'.html';a.click()};
-  $('#pr').onclick=()=>{const w=window.open();w.document.write(html);w.document.close()};
+  $('#dl').onclick=async()=>{
+    const fn='사업계획서_'+(S.setup.bizname||'draft')+'.html';
+    try{const d=window.claude&&await window.claude.use('downloads');if(d){await d.save({filename:fn,data:html});return}}catch(e){if(e&&e.code!==undefined&&!/unavail/i.test(String(e.message)))return}
+    const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([html],{type:'text/html'}));a.download=fn;a.click()};
+  $('#pr').onclick=async()=>{
+    try{await navigator.clipboard.writeText(html);$('#pr').textContent='복사됨 ✓'}catch(e){const t=document.createElement('textarea');t.value=html;t.style.cssText='width:100%;height:160px;margin-top:10px';$('#pv').before(t);t.select()}};
 }
 
 /* ============ 문서 빌더 ============ */
