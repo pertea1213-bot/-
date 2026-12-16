@@ -50,6 +50,22 @@ table.t td textarea{min-height:44px}
 iframe{width:100%;height:78vh;border:1px solid var(--bd);border-radius:10px;background:#fff}
 .hint{font-size:12.5px;color:var(--mu)}
 .ex{font-size:13.5px;color:#475467;margin-top:6px}
+@media(max-width:640px){
+ main{padding:14px 10px 60px}.card{padding:16px 14px}
+ table.t,table.t tbody{display:block;width:100%}
+ table.t tr.h{display:none}
+ table.t tr{display:block;border:1px solid var(--bd);border-radius:10px;margin:10px 0;padding:6px 8px;position:relative;background:#fff}
+ table.t td,table.t th{display:block;border:0;padding:4px 2px;background:none;width:auto!important}
+ table.t td[data-l]::before,table.t th[data-l]::before{content:attr(data-l);display:block;font-size:11.5px;color:var(--mu);font-weight:600}
+ table.t td input,table.t td select,table.t td textarea{border:1px solid var(--bd);width:100%;font-size:16px}
+ table.t td.d,table.t th.d{position:absolute;top:2px;right:4px;padding:0}
+ input,select,textarea{font-size:16px}
+ table.t td[data-l="순번"]{display:inline-block;font-weight:700;color:var(--ac)}
+ table.t td[data-l="순번"]::before{display:inline;margin-right:4px}
+ table.bud tr{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:2px 6px}
+ table.bud td[data-l="비목"],table.bud td[data-l="합계(만원)"],table.bud tr:last-child th:first-child{grid-column:1/-1}
+ table.bud td[data-l="합계(만원)"]{font-weight:700}
+}
 </style>
 </head>
 <body>
@@ -229,16 +245,16 @@ function cell(k,r,c,def,val){
 }
 function tableHtml(k){
   const T=TBL[k],rows=S.tables[k];
-  return `<h3 style="margin:22px 0 4px;font-size:15px">${T.title}</h3><table class="t"><tr><th style="width:36px">순번</th>${T.cols.map(c=>`<th>${c[0]}</th>`).join('')}<th></th></tr>
-  ${rows.map((r,i)=>`<tr><td>${i+1}</td>${T.cols.map((c,j)=>`<td>${cell(k,i,j,c,r[j]||'')}</td>`).join('')}<td><button class="x" data-del="${k}:${i}">×</button></td></tr>`).join('')}</table>
+  return `<h3 style="margin:22px 0 4px;font-size:15px">${T.title}</h3><table class="t"><tr class="h"><th style="width:36px">순번</th>${T.cols.map(c=>`<th>${c[0]}</th>`).join('')}<th></th></tr>
+  ${rows.map((r,i)=>`<tr><td data-l="순번">${i+1}</td>${T.cols.map((c,j)=>`<td data-l="${c[0]}">${cell(k,i,j,c,r[j]||'')}</td>`).join('')}<td class="d"><button class="x" data-del="${k}:${i}">×</button></td></tr>`).join('')}</table>
   <button class="btn g" data-add="${k}">+ 행 추가</button>`;
 }
 function budHtml(){
   const b=budget();
   return `<h3 style="margin:22px 0 4px;font-size:15px">사업비 집행 (3-3-4) · 단위: 만원</h3>
-  <table class="t"><tr><th>비목</th><th>정부지원사업비</th><th>자기부담(현금)</th><th>자기부담(현물)</th><th>합계</th><th></th></tr>
-  ${S.bud.map((r,i)=>`<tr><td><input data-b="${i}:0" value="${esc(r[0])}"></td>${[1,2,3].map(j=>`<td><input type="number" min="0" data-b="${i}:${j}" value="${r[j]}"></td>`).join('')}<td id="bt${i}">${(won(r[1])+won(r[2])+won(r[3])).toLocaleString()}</td><td><button class="x" data-bdel="${i}">×</button></td></tr>`).join('')}
-  <tr><th>합계</th><th id="bg"></th><th id="bc"></th><th id="bk"></th><th id="bs"></th><th></th></tr></table>
+  <table class="t bud"><tr class="h"><th>비목</th><th>정부지원사업비</th><th>자기부담(현금)</th><th>자기부담(현물)</th><th>합계</th><th></th></tr>
+  ${S.bud.map((r,i)=>`<tr><td data-l="비목"><input data-b="${i}:0" value="${esc(r[0])}"></td>${[1,2,3].map(j=>`<td data-l="${["","정부지원사업비","자기부담(현금)","자기부담(현물)"][j]}"><input type="number" min="0" data-b="${i}:${j}" value="${r[j]}"></td>`).join('')}<td data-l="합계(만원)" id="bt${i}">${(won(r[1])+won(r[2])+won(r[3])).toLocaleString()}</td><td class="d"><button class="x" data-bdel="${i}">×</button></td></tr>`).join('')}
+  <tr><th data-l="합계">합계</th><th data-l="정부지원" id="bg"></th><th data-l="현금" id="bc"></th><th data-l="현물" id="bk"></th><th data-l="총액" id="bs"></th><th class="d"></th></tr></table>
   <button class="btn g" data-badd="1">+ 비목 추가</button><div id="brules"></div>`;
 }
 function updBud(){
@@ -292,10 +308,10 @@ function rCheck(){
   const de=dateErrors(),b=budget();
   const pill=w=>w===2?'<span class="pill ok">충족</span>':w===1?'<span class="pill wn">보완</span>':'<span class="pill er">빈칸</span>';
   let ev='';
-  Q.forEach(q=>{const a=S.ans[q.id];if(a&&a.text){const n=nums(a.text);ev+=`<tr><td>${q.id}</td><td>${n.length?n.slice(0,8).map(esc).join(', '):'<span class="pill er">수치 없음</span>'}</td><td>${weak(a)?'<span class="pill wn">약함</span>':'<span class="pill ok">OK</span>'}</td></tr>`}});
+  Q.forEach(q=>{const a=S.ans[q.id];if(a&&a.text){const n=nums(a.text);ev+=`<tr><td data-l="질문">${q.id}</td><td data-l="수치">${n.length?n.slice(0,8).map(esc).join(', '):'<span class="pill er">수치 없음</span>'}</td><td data-l="근거">${weak(a)?'<span class="pill wn">약함</span>':'<span class="pill ok">OK</span>'}</td></tr>`}});
   $('#app').innerHTML=`<div class="card"><h2>STEP2 · 배점 매핑 &amp; 근거 점검</h2><p class="sub">목차 ↔ 평가항목(P·S·SC·T) 1:1 매핑. 빈칸·약한 근거는 문서에 그대로 표시됩니다.</p>
-  <table class="t"><tr><th>목차</th><th>평가항목</th><th>상태</th><th>비고</th></tr>${rows.map(x=>`<tr><td>${x.r.sec}</td><td>${x.r.crit}</td><td>${pill(x.s.worst)}</td><td>${x.s.notes.map(esc).join('<br>')}</td></tr>`).join('')}</table>
-  <h3 style="font-size:15px;margin:20px 0 4px">1차 데이터·수치 목록</h3><table class="t"><tr><th>질문</th><th>추출된 수치</th><th>근거</th></tr>${ev||'<tr><td colspan=3>답변 없음</td></tr>'}</table>
+  <table class="t"><tr class="h"><th>목차</th><th>평가항목</th><th>상태</th><th>비고</th></tr>${rows.map(x=>`<tr><td data-l="목차">${x.r.sec}</td><td data-l="평가항목">${x.r.crit}</td><td data-l="상태">${pill(x.s.worst)}</td><td data-l="비고">${x.s.notes.map(esc).join('<br>')}</td></tr>`).join('')}</table>
+  <h3 style="font-size:15px;margin:20px 0 4px">1차 데이터·수치 목록</h3><table class="t"><tr class="h"><th>질문</th><th>추출된 수치</th><th>근거</th></tr>${ev||'<tr><td colspan=3>답변 없음</td></tr>'}</table>
   <h3 style="font-size:15px;margin:20px 0 4px">제약 조건 검사</h3>
   ${de.map(x=>`<div class="alert er">✕ ${esc(x)}</div>`).join('')||`<div class="alert ok">✓ 모든 추진 일정이 ${BASE_Y}년 이후입니다.</div>`}
   ${b.rules.map(r=>`<div class="alert ${r.ok?'ok':(b.t?'er':'wn')}">${r.ok?'✓':b.t?'✕':'△'} ${r.t}</div>`).join('')}
