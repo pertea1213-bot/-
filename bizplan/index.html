@@ -4,6 +4,12 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>사업계획서 컨설턴트 · 초창패 전략문서 생성기</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="theme-color" content="#2457ff">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="사업계획서">
 <meta name="claude:search" content="정부지원사업 사업계획서를 만드는 단계형 도구. 질문에 한 문항씩 답하고 표와 사업비를 입력하면 목차·표·그래프가 있는 전략 문서 HTML이 생성된다. 밝은 배경의 폼과 채팅형 인터뷰 화면. 창업패키지 사업계획서 작성기, PSST 템플릿이라고도 부른다.">
 <style>
 :root{--ac:#2457ff;--ac2:#eef2ff;--tx:#1b1f2a;--mu:#667085;--bd:#e4e7ec;--bg:#f6f7fb;--ok:#0f9d58;--wn:#d93025}
@@ -488,6 +494,7 @@ footer{margin-top:50px;color:#98a2b3;font-size:12.5px}
 }
 
 render();
+try{if('serviceWorker' in navigator&&/^https?:$/.test(location.protocol))navigator.serviceWorker.register('sw.js').catch(()=>{})}catch(e){}
 </script>
 </body>
 </html>

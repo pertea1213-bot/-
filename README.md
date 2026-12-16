@@ -51,3 +51,7 @@ ADMIN_PASSWORD=원하는비밀번호 npm start
 - 7종 표 입력, 사업비 규칙(1억·70%·현금10%·현물20%) 실시간 검증
 - 추진 일정은 오늘 기준 다음 사업연도 이후만 허용(지난 날짜는 생성 차단)
 - 개인정보 자동/수동 마스킹, 자기완결형 HTML 다운로드
+
+### 아이폰 앱처럼 설치(PWA)
+
+`bizplan/`은 PWA(매니페스트·서비스워커·아이콘 포함)입니다. HTTPS로 호스팅하면 iPhone Safari에서 **공유 → 홈 화면에 추가**로 설치되고, 한 번 연 뒤에는 오프라인에서도 열립니다. GitHub Pages(저장소 Settings → Pages → Deploy from a branch)로 `https://<계정>.github.io/<저장소>/bizplan/` 주소를 만들 수 있습니다. 입력 데이터는 기기 localStorage에만 있으므로 앱 안의 백업 기능을 사용하세요.
