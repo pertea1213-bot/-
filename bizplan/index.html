@@ -136,6 +136,33 @@ const $=s=>document.querySelector(s);
 const esc=s=>String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 
 /* ============ 유틸 ============ */
+function toast(msg){let t=$('#toast');if(!t){t=document.createElement('div');t.id='toast';t.style.cssText='position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#1b1f2a;color:#fff;padding:10px 16px;border-radius:10px;font-size:14px;z-index:99;max-width:90vw';document.body.appendChild(t)}
+  t.textContent=msg;t.style.display='block';clearTimeout(t._h);t._h=setTimeout(()=>t.style.display='none',3500)}
+async function saveFile(fn,data,mime){
+  try{const d=window.claude&&await window.claude.use('downloads');if(d){await d.save({filename:fn,data});return true}}catch(e){return false}
+  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([data],{type:mime||'text/plain'}));a.download=fn;a.click();return true}
+async function copyText(t){try{await navigator.clipboard.writeText(t);return true}catch(e){return false}}
+function restore(txt){
+  let o;try{o=JSON.parse(txt)}catch(e){toast('백업 형식이 올바르지 않습니다(JSON 아님).');return false}
+  if(!o||typeof o!=='object'||!o.setup||!o.ans||!o.tables||!Array.isArray(o.bud)){toast('이 앱의 백업 파일이 아닙니다.');return false}
+  const f=fresh();
+  for(const k in TBL){if(!Array.isArray(o.tables[k])||!o.tables[k].every(Array.isArray))o.tables[k]=f.tables[k]}
+  if(!o.bud.every(r=>Array.isArray(r)&&r.length===4))o.bud=f.bud;
+  if(!Array.isArray(o.diff))o.diff=f.diff;
+  S=Object.assign(f,o);S.setup=Object.assign(f.setup,o.setup);
+  if(!STEPS.some(x=>x[0]===S.step))S.step='setup';
+  save();render();toast('백업에서 복원했습니다.');return true}
+function backupHtml(){return `<div class="card"><h2>백업·복원</h2><p class="sub">입력은 이 브라우저에만 저장됩니다. 사파리는 오래 열지 않으면 저장 데이터를 지울 수 있고 기기 간에도 넘어가지 않으니, 작업 후 백업해 두세요. 백업에는 입력한 원문(마스킹 전)이 들어 있으니 보관에 주의하세요.</p>
+  <div class="bar" style="margin-top:0"><button class="btn g" id="bk-save">백업 파일 저장</button><button class="btn g" id="bk-copy">백업 텍스트 복사</button><label class="btn g" style="margin:0;cursor:pointer;display:inline-block">파일에서 복원<input type="file" id="bk-file" accept=".json,application/json" hidden></label></div>
+  <label>복사해 둔 백업 텍스트로 복원</label><textarea id="bk-text" placeholder="백업 텍스트를 붙여넣으세요"></textarea>
+  <div class="bar"><button class="btn g" id="bk-paste">붙여넣은 내용으로 복원</button></div></div>`}
+function bindBackup(){
+  const j=()=>JSON.stringify(S);
+  $('#bk-save').onclick=async()=>{const ok=await saveFile('bizplan-backup-'+new Date().toISOString().slice(0,10)+'.json',j(),'application/json');if(ok)toast('백업 파일을 저장했습니다.')};
+  $('#bk-copy').onclick=async()=>{toast(await copyText(j())?'백업 텍스트를 복사했습니다.':'복사가 막혀 있습니다. 파일 저장을 이용하세요.')};
+  $('#bk-file').onchange=e=>{const f=e.target.files[0];if(!f)return;const r=new FileReader();r.onload=()=>restore(String(r.result));r.readAsText(f)};
+  $('#bk-paste').onclick=()=>{const t=$('#bk-text').value.trim();if(!t){toast('붙여넣을 내용이 없습니다.');return}restore(t)};
+}
 const NUMRE=/\d[\d,.]*\s?(?:%|배|만원|억원|억|만|명|원|건|시간|분|개월|개|팀|회|곳|일|주|년|사|점|위)?/g;
 function nums(t){return (String(t||'').match(NUMRE)||[]).map(x=>x.trim()).filter(x=>x.length)}
 function mask(s){
@@ -177,7 +204,8 @@ function render(){
 }
 document.addEventListener('click',e=>{
   const g=e.target.closest('[data-go]');if(g){go(g.dataset.go)}
-  if(e.target.closest('[data-reset]')&&confirm('입력한 모든 내용을 지우고 처음부터 시작할까요?')){S=fresh();save();render()}
+  const rs=e.target.closest('[data-reset]');
+  if(rs){if(rs.dataset.armed){S=fresh();save();render()}else{rs.dataset.armed='1';rs.textContent='정말 지울까요? (다시 누르면 삭제)';rs.style.color='#d93025';setTimeout(()=>{if(rs.isConnected){delete rs.dataset.armed;rs.textContent='초기화';rs.style.color=''}},4000)}}
 });
 
 /* ---- STEP0 ---- */
@@ -196,7 +224,8 @@ function rSetup(){
   <label>목표 고객</label><input data-s="target" value="${esc(s.target)}">
   <label>(선택) 공고 배점표 — 붙여넣으면 STEP2 점검표 아래에 참고로 표시됩니다</label><textarea data-s="rubric">${esc(s.rubric)}</textarea>
   <label>개인정보 마스킹 단어 (쉼표 구분: 성명·출신학교·소재지 등 → 문서에서 ○○○ 처리. 이메일·전화·주민번호 형식은 자동 마스킹)</label><input data-s="mask" value="${esc(s.mask)}">
-  <div class="bar"><button class="btn" data-go="interview">인터뷰 시작 →</button></div></div>`;
+  <div class="bar"><button class="btn" data-go="interview">인터뷰 시작 →</button></div></div>${backupHtml()}`;
+  bindBackup();
   $('#app').oninput=e=>{const k=e.target.dataset.s;if(k){S.setup[k]=e.target.value;save()}};
 }
 
@@ -223,7 +252,7 @@ function rInterview(){
   const take=()=>({text:$('#ans').value.trim(),num:$('#num').value.trim(),numLabel:$('#numl').value.trim()});
   const adv=(a,skipped)=>{S.ans[q.id]=Object.assign(a,{skipped:!!skipped});delete S.warned[q.id];S.idx=i+1;save();render()};
   $('#submit').onclick=()=>{
-    const a=take();if(!a.text){alert('답변을 입력하세요.');return}
+    const a=take();if(!a.text){toast('답변을 입력하세요.');return}
     const copied=q.ex.some(x=>{const c=x.replace(/\s/g,'').slice(0,12);return c.length>=8&&a.text.replace(/\s/g,'').includes(c)});
     const bad=a.text.length<25||nums(a.text).length===0||copied;
     if(bad&&!S.warned[q.id]){
@@ -232,7 +261,7 @@ function rInterview(){
       save();render();return}
     adv(a,bad);
   };
-  if($('#force'))$('#force').onclick=()=>{const a=take();if(!a.text){alert('답변을 입력하세요.');return}adv(a,true)};
+  if($('#force'))$('#force').onclick=()=>{const a=take();if(!a.text){toast('답변을 입력하세요.');return}adv(a,true)};
   if($('#prev'))$('#prev').onclick=()=>{S.ans[q.id]=take();S.idx=i-1;save();render()};
 }
 
@@ -329,12 +358,9 @@ function rDoc(){
   <div class="bar" style="margin:0 0 12px"><button class="btn" id="dl">HTML 다운로드</button><button class="btn g" id="pr">HTML 복사</button><button class="btn g" data-go="check">← 점검</button></div>
   <iframe id="pv"></iframe></div>`;
   $('#pv').srcdoc=html;
-  $('#dl').onclick=async()=>{
-    const fn='사업계획서_'+(S.setup.bizname||'draft')+'.html';
-    try{const d=window.claude&&await window.claude.use('downloads');if(d){await d.save({filename:fn,data:html});return}}catch(e){if(e&&e.code!==undefined&&!/unavail/i.test(String(e.message)))return}
-    const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([html],{type:'text/html'}));a.download=fn;a.click()};
-  $('#pr').onclick=async()=>{
-    try{await navigator.clipboard.writeText(html);$('#pr').textContent='복사됨 ✓'}catch(e){const t=document.createElement('textarea');t.value=html;t.style.cssText='width:100%;height:160px;margin-top:10px';$('#pv').before(t);t.select()}};
+  $('#dl').onclick=async()=>{if(await saveFile('사업계획서_'+(S.setup.bizname||'draft')+'.html',html,'text/html'))toast('문서를 저장했습니다.')};
+  $('#pr').onclick=async()=>{if(await copyText(html)){$('#pr').textContent='복사됨 ✓'}else{const t=document.createElement('textarea');t.value=html;t.style.cssText='width:100%;height:160px;margin-top:10px';$('#pv').before(t);t.select()}};
+  $('#app').insertAdjacentHTML('beforeend',backupHtml());bindBackup();
 }
 
 /* ============ 문서 빌더 ============ */
@@ -396,7 +422,7 @@ table{width:100%;border-collapse:collapse;margin:10px 0;font-size:14px}th,td{bor
 .img{margin:14px 0}.imgb{border:2px dashed #c7d0e8;border-radius:12px;background:#f8f9fc;padding:18px;color:#475467;font-size:14px}.cap{font-size:12.5px;color:#667085;margin-top:6px;text-align:center}
 .fin{border:2px solid var(--ac);border-radius:14px;padding:18px 22px;margin-top:40px}
 footer{margin-top:50px;color:#98a2b3;font-size:12.5px}
-@media(max-width:760px){.toc,.hero{grid-template-columns:1fr}.bars .br{grid-template-columns:90px 1fr}.bars .br b{grid-column:1/-1}.tli{grid-template-columns:1fr}}
+@media(max-width:760px){table{display:block;overflow-x:auto;-webkit-overflow-scrolling:touch;font-size:13px}th,td{min-width:64px}h1{font-size:26px}.wrap{padding:20px 14px 60px}.toc,.hero{grid-template-columns:1fr}.bars .br{grid-template-columns:90px 1fr}.bars .br b{grid-column:1/-1}.tli{grid-template-columns:1fr}}
 @media print{.wrap{padding:0}section{page-break-before:auto}}`;
   const sec1=`${part(1,'Problem','문제인식',txt(s.item))}
   <h3 id="s1-1"><em>1-1</em>창업아이템 배경 및 필요성</h3>
