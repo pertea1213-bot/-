@@ -42,3 +42,12 @@ ADMIN_PASSWORD=원하는비밀번호 npm start
 | PATCH/DELETE | `/api/pm/tasks/:id` | 작업 수정(상태 이동 포함) / 삭제 |
 | POST | `/api/pm/projects/:id/milestones` | 마일스톤 추가 |
 | PATCH/DELETE | `/api/pm/milestones/:id` | 마일스톤 수정(완료 체크) / 삭제 |
+
+## 사업계획서 컨설턴트 (`/bizplan/`)
+
+정부지원사업(초창패 표준 목차) 사업계획서를 인터뷰 → 점검 → 전략문서(HTML)로 만드는 정적 웹앱입니다. 서버·외부 API 없이 `bizplan/index.html` 하나로 동작하며, 입력은 브라우저 localStorage에만 저장됩니다.
+
+- 한 문항씩 인터뷰(수치 없음·예시 베끼기·25자 미만 답변은 되묻기)
+- 7종 표 입력, 사업비 규칙(1억·70%·현금10%·현물20%) 실시간 검증
+- 추진 일정은 오늘 기준 다음 사업연도 이후만 허용(지난 날짜는 생성 차단)
+- 개인정보 자동/수동 마스킹, 자기완결형 HTML 다운로드

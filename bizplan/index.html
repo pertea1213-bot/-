@@ -1,0 +1,446 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>사업계획서 컨설턴트 · 초창패 전략문서 생성기</title>
+<style>
+:root{--ac:#2457ff;--ac2:#eef2ff;--tx:#1b1f2a;--mu:#667085;--bd:#e4e7ec;--bg:#f6f7fb;--ok:#0f9d58;--wn:#d93025}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--tx);font:15px/1.6 Pretendard,"Noto Sans KR","Apple SD Gothic Neo",system-ui,sans-serif;word-break:keep-all}
+header{background:#fff;border-bottom:1px solid var(--bd);position:sticky;top:0;z-index:5}
+.hw{max-width:980px;margin:0 auto;padding:12px 20px;display:flex;gap:16px;align-items:center;flex-wrap:wrap}
+.logo{font-weight:800;letter-spacing:-.02em}.logo b{color:var(--ac)}
+nav{display:flex;gap:6px;flex-wrap:wrap;margin-left:auto}
+nav button{border:1px solid var(--bd);background:#fff;border-radius:999px;padding:5px 12px;font-size:13px;cursor:pointer;color:var(--mu)}
+nav button.on{background:var(--ac);border-color:var(--ac);color:#fff}
+nav button.done{color:var(--ac);border-color:var(--ac)}
+main{max-width:980px;margin:0 auto;padding:24px 20px 80px}
+.card{background:#fff;border:1px solid var(--bd);border-radius:14px;padding:22px;margin-bottom:18px}
+h2{margin:0 0 4px;font-size:20px;letter-spacing:-.02em}
+.sub{color:var(--mu);margin:0 0 16px;font-size:14px}
+label{display:block;font-weight:600;font-size:13px;margin:12px 0 4px}
+input,select,textarea{width:100%;border:1px solid var(--bd);border-radius:8px;padding:9px 11px;font:inherit;background:#fff}
+textarea{min-height:92px;resize:vertical}
+input:focus,textarea:focus,select:focus{outline:2px solid var(--ac2);border-color:var(--ac)}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+@media(max-width:640px){.row{grid-template-columns:1fr}}
+.btn{background:var(--ac);color:#fff;border:0;border-radius:8px;padding:10px 18px;font:inherit;font-weight:600;cursor:pointer}
+.btn.g{background:#fff;color:var(--tx);border:1px solid var(--bd)}
+.btn:disabled{opacity:.4;cursor:not-allowed}
+.bar{display:flex;gap:8px;margin-top:16px;flex-wrap:wrap}
+.msg{max-width:88%;padding:11px 14px;border-radius:12px;margin:10px 0;white-space:pre-wrap}
+.msg.q{background:var(--ac2);border-top-left-radius:2px}
+.msg.a{background:#fff;border:1px solid var(--bd);margin-left:auto;border-top-right-radius:2px}
+.msg.s{background:#fff4e5;color:#8a4b00;border:1px solid #ffd8a8}
+.msg small{display:block;color:var(--mu);margin-top:6px}
+.tag{display:inline-block;font-size:11px;font-weight:700;background:var(--ac);color:#fff;border-radius:4px;padding:1px 7px;margin-right:6px}
+.prog{height:6px;background:var(--bd);border-radius:9px;overflow:hidden;margin:0 0 14px}.prog i{display:block;height:100%;background:var(--ac)}
+table.t{width:100%;border-collapse:collapse;font-size:13.5px;margin:8px 0}
+table.t th,table.t td{border:1px solid var(--bd);padding:4px;vertical-align:top}
+table.t th{background:#f2f4f8;text-align:left;padding:7px;font-size:12.5px}
+table.t td input,table.t td select,table.t td textarea{border:0;padding:5px;min-height:0;border-radius:4px}
+table.t td textarea{min-height:44px}
+.x{border:0;background:none;color:var(--wn);cursor:pointer;font-size:16px}
+.pill{display:inline-block;border-radius:999px;font-size:12px;padding:1px 9px;font-weight:600}
+.ok{background:#e6f4ea;color:var(--ok)}.wn{background:#fff4e5;color:#b45309}.er{background:#fde8e8;color:var(--wn)}
+.alert{border-radius:10px;padding:10px 14px;margin:10px 0;font-size:14px}
+.alert.er{background:#fde8e8;color:#9b1c1c}.alert.ok{background:#e6f4ea;color:#0b6b3a}.alert.wn{background:#fff4e5;color:#8a4b00}
+iframe{width:100%;height:78vh;border:1px solid var(--bd);border-radius:10px;background:#fff}
+.hint{font-size:12.5px;color:var(--mu)}
+.ex{font-size:13.5px;color:#475467;margin-top:6px}
+</style>
+</head>
+<body>
+<header><div class="hw"><div class="logo">정부지원사업 <b>사업계획서</b> 컨설턴트</div><nav id="nav"></nav></div></header>
+<main id="app"></main>
+
+<script>
+/* ============ 기본 상수 ============ */
+const NOW = new Date();
+const BASE_Y = NOW.getFullYear() + 1;           // 날짜 규칙: 오늘 이후 가장 가까운 사업연도
+const YY = String(BASE_Y).slice(2);
+const KEY = 'bizplan.v1';
+const FORMS = {chochang:'초기창업패키지(초창패)', yebi:'예비창업패키지(예비창패)', general:'범용 PSST'};
+
+const Q = [
+ {id:'P1',g:'P',sec:'1-1',q:'타겟 고객이 실제 겪는 고통을, 직접 들은 사례로 말해주세요. 누가·어떤 상황에서·얼마나 힘들다고 했나요?',ex:['자영업자 30명 인터뷰, 재고관리에 주 5시간 소요, 12명이 월 1회 이상 품절 경험','중소 제조사 구매담당자 8명이 견적 비교에 건당 2일 걸린다고 답함']},
+ {id:'P2',g:'P',sec:'1-2',q:'그 문제의 규모와 빈도는? (대상 수, 발생 횟수, 손실 금액 중 직접 확인한 수치)',ex:['국내 대상 사업체 X만 곳, 곳당 월 Y회 발생(출처: ○○통계 또는 자체조사 n=○)','자체 설문 n=120, 월 평균 3.2회 발생, 1회당 손실 18만원']},
+ {id:'P3',g:'P',sec:'1-2',q:'기존 제품·방식이 왜 부족한가요? 근거(리뷰·인터뷰·직접 사용 경험)를 수치로 알려주세요.',ex:['경쟁앱 리뷰 500개 중 40%가 "느림" 불만','기존 솔루션 사용자 10명 중 7명이 "입력이 번거로워 중단"']},
+ {id:'S1',g:'S',sec:'2-2',q:'핵심가치와 "킬러 기능" 한 가지는? 기존 대비 얼마나 나아지나요?',ex:['자동 재고예측으로 발주시간 90%↓','견적 비교 2일 → 10분(베타 테스트 5팀 평균)']},
+ {id:'S2',g:'S',sec:'2-1',q:'현재 개발단계(TRL)·시제품·시장반응은? 신청 이전에 이미 한 일(실적)을 적어주세요.',ex:['MVP 완성, 베타 20팀 사용 중, 주간 재사용률 63%','프로토타입 3차 제작, 파일럿 2곳, NPS 41']},
+ {id:'S3',g:'S',sec:'2-2',q:'원가(BOM)·특허·기술적 근거는? (기술보호 방안 포함)',ex:['제조원가 1.2만원, 특허 1건 출원(출원번호 보유)','자체 알고리즘, 소스코드 비공개·상표 출원 예정']},
+ {id:'S4',g:'S',sec:'2-2',q:'경쟁사 3곳 대비 차별점은? 각 경쟁사의 이름(또는 유형)과 약점을 함께 적어주세요.',ex:['A사는 가격이 우리의 2배, B사는 모바일 미지원, C사는 맞춤 불가 → 우리는 X','대기업 솔루션은 도입비 500만원↑, 우리는 월 9,900원']},
+ {id:'SC1',g:'SC',sec:'3-2',q:'시장 진입 채널과 비용은? (채널명·확보 건수·고객획득비용)',ex:['B2B 파트너 3곳 계약, CAC 5만원','네이버 카페 3곳(회원 2.1만) 제휴, 전환율 4.2%']},
+ {id:'SC2',g:'SC',sec:'3-1',q:'수익모델·가격·단위경제는? (누가 무엇에 얼마를 내는지, LTV/CAC)',ex:['월 9,900원 구독, 이탈률 6%, LTV/CAC 4배','건당 수수료 8%, 객단가 12만원, 공헌이익 31%']},
+ {id:'SC3',g:'SC',sec:'3-3',q:'사업비 집행 배분 원칙은? 비목별 비중과 그 이유를 적어주세요. (정확한 금액은 다음 단계 표에서 입력)',ex:['개발 40%·마케팅 30%·인건비 30%, 이유: 제품 안정화가 우선','외주용역 50%(앱 개발), 광고 20%, 인건비 30%']},
+ {id:'SC4',g:'SC',sec:'3-2',q:`협약기간(${YY}년 내)과 3년 목표는? (매출·고용·회원/다운로드)`,ex:['1년차 매출 1억, 3년 20억, 고용 8명, 유료회원 1만','1년차 다운로드 5만, 3년 MAU 30만']},
+ {id:'T1',g:'T',sec:'4-1',q:'대표·팀이 해낼 수 있는 근거는? (경력 연수·직무·성과. 성명·출신학교·소재지는 쓰지 마세요)',ex:['동종업계 7년, 전작 앱 10만 다운로드','제조 현장 12년, 납품 특허 2건, 개발자 1명 합류 완료']},
+ {id:'T2',g:'T',sec:'4-1',q:'부족한 역량과 보완 계획은? (시기·방법·비용)',ex:[`개발 외주(${YY}.2~5월), 마케터 ${YY}.3월 채용 예정`,'영업 경험 부족 → 업계 자문위원 2명 위촉']}
+];
+
+const MAP = [ // 목차↔평가항목
+ {sec:'1-1 창업아이템 배경 및 필요성',crit:'P 문제인식',src:['P1','P2'],tb:[]},
+ {sec:'1-2 목표시장(고객) 현황 분석',crit:'P 문제인식',src:['P2','P3'],tb:[]},
+ {sec:'2-1 개발/개선 준비현황',crit:'S 실현가능성',src:['S2'],tb:[]},
+ {sec:'2-2 실현 및 구체화·고도화 방안',crit:'S 실현가능성',src:['S1','S3','S4'],tb:['deliver']},
+ {sec:'3-1 비즈니스 모델',crit:'SC 성장전략',src:['SC2'],tb:[]},
+ {sec:'3-2 시장 진입 등 사업화 전략',crit:'SC 성장전략',src:['SC1','SC4','S4'],tb:[]},
+ {sec:'3-3-1 전체 로드맵',crit:'SC 성장전략',src:[],tb:['roadAll']},
+ {sec:'3-3-2 협약기간 내 목표·달성방안',crit:'SC 성장전략',src:['SC4'],tb:['roadIn']},
+ {sec:'3-3-3 자금 필요성·조달계획',crit:'SC 성장전략',src:[],tb:['funding']},
+ {sec:'3-3-4 사업비 집행계획',crit:'SC 성장전략',src:['SC3'],tb:['budget']},
+ {sec:'4-1-1 대표자·조직 현황',crit:'T 조직구성',src:['T1'],tb:['team']},
+ {sec:'4-1-2 인력 고용·활용 계획',crit:'T 조직구성',src:['T2'],tb:['hires']},
+ {sec:'4-2 외부 네트워크',crit:'T 조직구성',src:[],tb:['net']}
+];
+
+const TBL = {
+ deliver:{title:'최종 산출물 (2-2)',cols:[['구분','sel:단기(협약기간 내)|중·장기'],['최종 산출물','txt'],['수량','txt'],['완료일정','txt']],ph:[``,`예) 모바일 앱 v1.0`,`1식`,`'${YY}.10`]},
+ roadAll:{title:'추진일정(전체) (3-3-1)',cols:[['추진내용','txt'],['기간','txt'],['세부내용','area']],ph:['','',''],def:[['',`'${YY}.1~'${YY}.12`,''],['',`'${+YY+1}.1~'${+YY+1}.12`,''],['',`'${+YY+2}.1~'${+YY+2}.12`,'']]},
+ roadIn:{title:`추진일정(협약기간 내) (3-3-2)`,cols:[['추진내용','txt'],['기간','txt'],['세부내용','area']],ph:['','',''],def:[['',`'${YY}.1~3`,''],['',`'${YY}.4~6`,''],['',`'${YY}.7~9`,''],['',`'${YY}.10~12`,'']]},
+ team:{title:'조직구성 (4-1-1)',cols:[['직위','txt'],['담당업무','txt'],['보유역량(경력·학력)','area'],['구성상태','sel:완료|예정']],ph:['대표','','예) 동종업계 7년, ○○학 학사','']},
+ hires:{title:'추가 고용 (4-1-2)',cols:[['담당업무','txt'],['요구역량','area'],['채용시기','txt']],ph:['','',`'${YY}.3`]},
+ net:{title:'외부 네트워크 (4-2)',cols:[['파트너명','txt'],['보유역량','area'],['협업방안','area'],['협력시기','txt']],ph:['','','',`'${YY}.2`]}
+};
+const BUD_DEF = ['재료비','외주용역비','지급수수료','인건비','광고선전비','기타'];
+
+/* ============ 상태 ============ */
+let S = load();
+function fresh(){
+  const t={}; for(const k in TBL){t[k]=(TBL[k].def||[[...TBL[k].cols.map(()=> '')]]).map(r=>r.slice());}
+  t.team=[['대표','','','완료']]; t.hires=[['','','']]; t.net=[['','','','']]; t.deliver=[['단기(협약기간 내)','','','']];
+  return {step:'setup',idx:0,warned:{},setup:{form:'chochang',bizname:'',item:'',pitch:'',industry:'',ceo:'',stage:'',target:'',rubric:'',mask:''},
+    ans:{},tables:t,bud:BUD_DEF.map(n=>[n,0,0,0]),funding:'',diff:['','',''],ack:false};
+}
+function load(){try{const s=JSON.parse(localStorage.getItem(KEY));if(s&&s.setup)return Object.assign(fresh(),s)}catch(e){}return fresh()}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
+const $=s=>document.querySelector(s);
+const esc=s=>String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+
+/* ============ 유틸 ============ */
+const NUMRE=/\d[\d,.]*\s?(?:%|배|만원|억원|억|만|명|원|건|시간|분|개월|개|팀|회|곳|일|주|년|사|점|위)?/g;
+function nums(t){return (String(t||'').match(NUMRE)||[]).map(x=>x.trim()).filter(x=>x.length)}
+function mask(s){
+  s=String(s||'');
+  (S.setup.mask||'').split(/[,，\n]/).map(x=>x.trim()).filter(Boolean).forEach(w=>{s=s.split(w).join('○○○')});
+  return s.replace(/[\w.+-]+@[\w-]+\.[\w.-]+/g,'○○○').replace(/\b0\d{1,2}[-\s]?\d{3,4}[-\s]?\d{4}\b/g,'○○○').replace(/\d{6}[-\s]?[1-4]\d{6}/g,'○○○');
+}
+const m=s=>esc(mask(s));
+function weak(a){return !a||a.skipped||nums(a.text).length===0||a.text.trim().length<25}
+function yearsIn(s){const r=[],t=String(s||'');let x;const a=/['’](\d{2})\s*[.년]/g,b=/20(\d{2})\s*[.년\-\/]/g;
+  while((x=a.exec(t)))r.push(2000+ +x[1]);while((x=b.exec(t)))r.push(2000+ +x[1]);return r}
+function dateErrors(){
+  const err=[];
+  ['deliver','roadAll','roadIn','hires','net'].forEach(k=>{
+    S.tables[k].forEach((r,i)=>r.forEach((c,j)=>{yearsIn(c).forEach(y=>{if(y<BASE_Y)err.push(`${TBL[k].title} ${i+1}행 "${String(c).slice(0,24)}" → ${y}년은 지난 날짜입니다. ${BASE_Y}년 이후로 수정하세요.`)})}));
+  });
+  return err;
+}
+const won=n=>(+n||0);
+function budget(){
+  let g=0,c=0,k=0;S.bud.forEach(r=>{g+=won(r[1]);c+=won(r[2]);k+=won(r[3])});
+  const t=g+c+k;
+  const rules=[
+   {ok:g<=10000,t:`정부지원사업비 ≤ 1억원 (현재 ${g.toLocaleString()}만원)`},
+   {ok:t>0&&g/t<=0.7,t:`정부지원 ≤ 총사업비의 70% (현재 ${t?(g/t*100).toFixed(1):0}%)`},
+   {ok:t>0&&c/t>=0.1,t:`자기부담 현금 ≥ 총사업비의 10% (현재 ${t?(c/t*100).toFixed(1):0}%)`},
+   {ok:t>0&&k/t<=0.2,t:`자기부담 현물 ≤ 총사업비의 20% (현재 ${t?(k/t*100).toFixed(1):0}%)`}
+  ];
+  return {g,c,k,t,rules,ok:rules.every(r=>r.ok)};
+}
+
+/* ============ 화면 ============ */
+const STEPS=[['setup','STEP0 설정'],['interview','STEP1 인터뷰'],['tables','STEP1-B 표 입력'],['check','STEP2 점검'],['doc','STEP3 문서']];
+function go(s){S.step=s;save();render();window.scrollTo(0,0)}
+function render(){
+  const cur=STEPS.findIndex(x=>x[0]===S.step);
+  $('#nav').innerHTML=STEPS.map((x,i)=>`<button class="${i===cur?'on':i<cur?'done':''}" data-go="${x[0]}">${x[1]}</button>`).join('')+`<button data-reset="1">초기화</button>`;
+  ({setup:rSetup,interview:rInterview,tables:rTables,check:rCheck,doc:rDoc})[S.step]();
+}
+document.addEventListener('click',e=>{
+  const g=e.target.closest('[data-go]');if(g){go(g.dataset.go)}
+  if(e.target.closest('[data-reset]')&&confirm('입력한 모든 내용을 지우고 처음부터 시작할까요?')){S=fresh();save();render()}
+});
+
+/* ---- STEP0 ---- */
+function rSetup(){
+  const s=S.setup;
+  $('#app').innerHTML=`<div class="card"><h2>STEP0 · 양식과 기본 정보</h2>
+  <p class="sub">비워둬도 됩니다. 인터뷰 답변이 우선이며, 여기 입력은 문서 표지·히어로 영역에 쓰입니다. 모든 입력은 이 브라우저(localStorage)에만 저장되고 서버로 전송되지 않습니다.</p>
+  <label>목차 양식</label><select data-s="form">${Object.entries(FORMS).map(([k,v])=>`<option value="${k}" ${s.form===k?'selected':''}>${v}</option>`).join('')}</select>
+  <p class="hint">※ 현재 표준 뼈대는 초창패 기준입니다. 예비창패·일반은 동일 4파트(P·S·SC·T) 뼈대에 양식명만 달리 표기합니다.</p>
+  <div class="row"><div><label>사업(아이템)명</label><input data-s="bizname" value="${esc(s.bizname)}"></div>
+  <div><label>업종</label><input data-s="industry" value="${esc(s.industry)}" placeholder="예) 소프트웨어/SaaS"></div></div>
+  <label>아이템 한 줄</label><input data-s="item" value="${esc(s.item)}" placeholder="누가·무엇을·어떻게 (예: 소상공인의 발주를 AI가 대신 예측하는 재고관리 앱)">
+  <label>한 문장 피치 (문서 상단 인용문)</label><input data-s="pitch" value="${esc(s.pitch)}" placeholder="비우면 아이템 한 줄을 사용">
+  <div class="row"><div><label>대표자 경력(요약, 성명·학교명 제외)</label><input data-s="ceo" value="${esc(s.ceo)}"></div>
+  <div><label>현재 개발단계</label><input data-s="stage" value="${esc(s.stage)}" placeholder="예) MVP 완성, 베타 20팀"></div></div>
+  <label>목표 고객</label><input data-s="target" value="${esc(s.target)}">
+  <label>(선택) 공고 배점표 — 붙여넣으면 STEP2 점검표 아래에 참고로 표시됩니다</label><textarea data-s="rubric">${esc(s.rubric)}</textarea>
+  <label>개인정보 마스킹 단어 (쉼표 구분: 성명·출신학교·소재지 등 → 문서에서 ○○○ 처리. 이메일·전화·주민번호 형식은 자동 마스킹)</label><input data-s="mask" value="${esc(s.mask)}">
+  <div class="bar"><button class="btn" data-go="interview">인터뷰 시작 →</button></div></div>`;
+  $('#app').oninput=e=>{const k=e.target.dataset.s;if(k){S.setup[k]=e.target.value;save()}};
+}
+
+/* ---- STEP1 인터뷰 ---- */
+function rInterview(){
+  const i=Math.min(S.idx,Q.length);
+  let h=`<div class="card"><h2>STEP1 · 아이템 심층 인터뷰</h2><p class="sub">한 번에 한 문항씩. 본인의 실제 데이터로 답해야 점수가 나옵니다. (${Math.min(i+1,Q.length)}/${Q.length})</p><div class="prog"><i style="width:${i/Q.length*100}%"></i></div><div id="chat">`;
+  for(let k=0;k<i;k++){const a=S.ans[Q[k].id]||{text:''};
+    h+=`<div class="msg q"><span class="tag">${Q[k].id}</span>${esc(Q[k].q)}</div><div class="msg a">${esc(a.text)}${a.num?`<small>대표 수치: ${esc(a.num)} ${esc(a.numLabel||'')}</small>`:''}${weak(a)?'<small>⚠ 근거 약함 → STEP2에서 [보완] 표시</small>':''}<small><a href="#" data-edit="${k}">수정</a></small></div>`;}
+  if(i<Q.length){
+    const q=Q[i],a=S.ans[q.id]||{text:'',num:'',numLabel:''};
+    h+=`<div class="msg q"><span class="tag">${q.id}</span>Q. ${esc(q.q)}<div class="ex">예) ${q.ex.map(esc).join('  /  ')}<br>※ 예시는 감 잡기용이에요. 본인의 실제 데이터로 답해주세요.</div></div>`;
+    if(S.warned[q.id])h+=`<div class="msg s">그건 검색해도 나와요. 본인의 실제 데이터·수치·사례로 다시 말해주세요.<br><small>${S.warned[q.id]}</small></div>`;
+    h+=`</div><label>답변</label><textarea id="ans" placeholder="실제 인터뷰 인원·수치·발언을 그대로">${esc(a.text)}</textarea>
+    <div class="row"><div><label>대표 수치 (선택, 문서의 큰 숫자 카드용)</label><input id="num" value="${esc(a.num)}" placeholder="예) 주 5시간"></div><div><label>수치 설명 (선택)</label><input id="numl" value="${esc(a.numLabel)}" placeholder="예) 재고관리 소요시간"></div></div>
+    <div class="bar"><button class="btn" id="submit">답변 제출</button>${i>0?'<button class="btn g" id="prev">← 이전</button>':''}${S.warned[q.id]?'<button class="btn g" id="force">그래도 이대로 진행(근거 약함 표시)</button>':''}</div></div>`;
+  }else{
+    h+=`</div><div class="alert ok">인터뷰 완료. 다음은 표(조직·일정·사업비 등) 입력입니다.</div><div class="bar"><button class="btn" data-go="tables">표 입력 →</button></div></div>`;
+  }
+  $('#app').innerHTML=h;$('#app').oninput=null;
+  document.querySelectorAll('[data-edit]').forEach(a=>a.onclick=e=>{e.preventDefault();S.idx=+a.dataset.edit;save();render()});
+  if(i>=Q.length)return;
+  const q=Q[i];
+  const take=()=>({text:$('#ans').value.trim(),num:$('#num').value.trim(),numLabel:$('#numl').value.trim()});
+  const adv=(a,skipped)=>{S.ans[q.id]=Object.assign(a,{skipped:!!skipped});delete S.warned[q.id];S.idx=i+1;save();render()};
+  $('#submit').onclick=()=>{
+    const a=take();if(!a.text){alert('답변을 입력하세요.');return}
+    const copied=q.ex.some(x=>{const c=x.replace(/\s/g,'').slice(0,12);return c.length>=8&&a.text.replace(/\s/g,'').includes(c)});
+    const bad=a.text.length<25||nums(a.text).length===0||copied;
+    if(bad&&!S.warned[q.id]){
+      S.ans[q.id]=a;
+      S.warned[q.id]=copied?'예시 문구가 그대로 들어 있습니다.':a.text.length<25?'너무 짧습니다(25자 미만).':'숫자(인원·시간·금액·건수)가 하나도 없습니다.';
+      save();render();return}
+    adv(a,bad);
+  };
+  if($('#force'))$('#force').onclick=()=>{const a=take();if(!a.text){alert('답변을 입력하세요.');return}adv(a,true)};
+  if($('#prev'))$('#prev').onclick=()=>{S.ans[q.id]=take();S.idx=i-1;save();render()};
+}
+
+/* ---- STEP1-B 표 ---- */
+function cell(k,r,c,def,val){
+  const [name,type]=def;
+  if(type.startsWith('sel:'))return `<select data-t="${k}" data-r="${r}" data-c="${c}">${type.slice(4).split('|').map(o=>`<option ${o===val?'selected':''}>${o}</option>`).join('')}</select>`;
+  if(type==='area')return `<textarea data-t="${k}" data-r="${r}" data-c="${c}">${esc(val)}</textarea>`;
+  return `<input data-t="${k}" data-r="${r}" data-c="${c}" value="${esc(val)}">`;
+}
+function tableHtml(k){
+  const T=TBL[k],rows=S.tables[k];
+  return `<h3 style="margin:22px 0 4px;font-size:15px">${T.title}</h3><table class="t"><tr><th style="width:36px">순번</th>${T.cols.map(c=>`<th>${c[0]}</th>`).join('')}<th></th></tr>
+  ${rows.map((r,i)=>`<tr><td>${i+1}</td>${T.cols.map((c,j)=>`<td>${cell(k,i,j,c,r[j]||'')}</td>`).join('')}<td><button class="x" data-del="${k}:${i}">×</button></td></tr>`).join('')}</table>
+  <button class="btn g" data-add="${k}">+ 행 추가</button>`;
+}
+function budHtml(){
+  const b=budget();
+  return `<h3 style="margin:22px 0 4px;font-size:15px">사업비 집행 (3-3-4) · 단위: 만원</h3>
+  <table class="t"><tr><th>비목</th><th>정부지원사업비</th><th>자기부담(현금)</th><th>자기부담(현물)</th><th>합계</th><th></th></tr>
+  ${S.bud.map((r,i)=>`<tr><td><input data-b="${i}:0" value="${esc(r[0])}"></td>${[1,2,3].map(j=>`<td><input type="number" min="0" data-b="${i}:${j}" value="${r[j]}"></td>`).join('')}<td id="bt${i}">${(won(r[1])+won(r[2])+won(r[3])).toLocaleString()}</td><td><button class="x" data-bdel="${i}">×</button></td></tr>`).join('')}
+  <tr><th>합계</th><th id="bg"></th><th id="bc"></th><th id="bk"></th><th id="bs"></th><th></th></tr></table>
+  <button class="btn g" data-badd="1">+ 비목 추가</button><div id="brules"></div>`;
+}
+function updBud(){
+  const b=budget();S.bud.forEach((r,i)=>{const e=$('#bt'+i);if(e)e.textContent=(won(r[1])+won(r[2])+won(r[3])).toLocaleString()});
+  [['bg',b.g],['bc',b.c],['bk',b.k],['bs',b.t]].forEach(([id,v])=>{const e=$('#'+id);if(e)e.textContent=v.toLocaleString()});
+  const e=$('#brules');if(e)e.innerHTML=b.rules.map(r=>`<div class="alert ${r.ok?'ok':'er'}">${r.ok?'✓':'✕'} ${r.t}</div>`).join('');
+}
+function rTables(){
+  $('#app').innerHTML=`<div class="card"><h2>STEP1-B · 표 입력</h2><p class="sub">심사표의 [표]에 들어갈 값입니다. 비워두면 문서에 <b>[입력 필요]</b>로 남습니다. 추진 일정은 <b>${BASE_Y}년 이후</b>만 허용됩니다(오늘 ${NOW.toISOString().slice(0,10)} 기준 자동 계산). 표기 예: '${YY}.3 / ${BASE_Y}.3</p>
+  ${['deliver','roadAll','roadIn'].map(tableHtml).join('')}
+  <label style="margin-top:22px">자금 필요성·조달계획 (3-3-3) — 추가 투자유치(Seed/시리즈A) 시기·규모·용도</label><textarea data-f="funding">${esc(S.funding)}</textarea>
+  ${budHtml()}
+  ${['team','hires','net'].map(tableHtml).join('')}
+  <h3 style="margin:22px 0 4px;font-size:15px">핵심 차별점 3줄 (직접 작성 — 문서 마지막에 그대로 쓰입니다)</h3>
+  ${[0,1,2].map(i=>`<input style="margin-bottom:6px" data-d="${i}" value="${esc(S.diff[i])}" placeholder="${i+1}. 경쟁사 대비 숫자로 증명되는 차별점">`).join('')}
+  <div class="bar"><button class="btn g" data-go="interview">← 인터뷰</button><button class="btn" data-go="check">점검으로 →</button></div></div>`;
+  updBud();
+  const app=$('#app');
+  app.oninput=e=>{const d=e.target.dataset;
+    if(d.t){S.tables[d.t][+d.r][+d.c]=e.target.value}
+    else if(d.b){const [i,j]=d.b.split(':').map(Number);S.bud[i][j]=j===0?e.target.value:(+e.target.value||0);updBud()}
+    else if(d.f){S.funding=e.target.value}
+    else if(d.d!==undefined){S.diff[+d.d]=e.target.value}
+    save()};
+  app.onclick=e=>{const d=e.target.dataset;
+    if(d.go){go(d.go);return}
+    if(d.add){S.tables[d.add].push(TBL[d.add].cols.map((c,i)=>c[1].startsWith('sel:')?c[1].slice(4).split('|')[0]:(d.add==='roadAll'||d.add==='roadIn')&&i===1?`'${YY}.`:''));save();rTables()}
+    if(d.del){const [k,i]=d.del.split(':');S.tables[k].splice(+i,1);if(!S.tables[k].length)S.tables[k].push(TBL[k].cols.map(()=> ''));save();rTables()}
+    if(d.badd){S.bud.push(['',0,0,0]);save();rTables()}
+    if(d.bdel!==undefined){S.bud.splice(+d.bdel,1);save();rTables()}
+  };
+}
+
+/* ---- STEP2 점검 ---- */
+function tblFilled(k){
+  if(k==='funding')return S.funding.trim()?2:0;
+  if(k==='budget')return budget().t>0?2:0;
+  const rows=S.tables[k].filter(r=>r.some((c,j)=>String(c).trim()&&!(TBL[k].cols[j][1].startsWith('sel:'))&&!/^'\d{2}\.[\d~'.]*$/.test(String(c).trim())&&String(c).trim()!=='대표'));
+  if(!rows.length)return 0;
+  const full=rows.every(r=>r.every((c,j)=>TBL[k].cols[j][1].startsWith('sel:')||String(c).trim()));
+  return full?2:1;
+}
+function statusOf(row){
+  let worst=2,notes=[];
+  row.src.forEach(id=>{const a=S.ans[id];if(!a||!a.text){worst=0;notes.push(id+' 미답변')}else if(weak(a)){worst=Math.min(worst,1);notes.push(`${id} [보완: 설문/인터뷰/크롤링 필요]`)}});
+  row.tb.forEach(k=>{const s=tblFilled(k);worst=Math.min(worst,s);if(s<2)notes.push(`${k==='funding'?'자금계획':k==='budget'?'사업비':TBL[k].title} ${s?'일부 [입력 필요]':'[입력 필요]'}`)});
+  return {worst,notes};
+}
+function rCheck(){
+  const rows=MAP.map(r=>({r,s:statusOf(r)}));
+  const de=dateErrors(),b=budget();
+  const pill=w=>w===2?'<span class="pill ok">충족</span>':w===1?'<span class="pill wn">보완</span>':'<span class="pill er">빈칸</span>';
+  let ev='';
+  Q.forEach(q=>{const a=S.ans[q.id];if(a&&a.text){const n=nums(a.text);ev+=`<tr><td>${q.id}</td><td>${n.length?n.slice(0,8).map(esc).join(', '):'<span class="pill er">수치 없음</span>'}</td><td>${weak(a)?'<span class="pill wn">약함</span>':'<span class="pill ok">OK</span>'}</td></tr>`}});
+  $('#app').innerHTML=`<div class="card"><h2>STEP2 · 배점 매핑 &amp; 근거 점검</h2><p class="sub">목차 ↔ 평가항목(P·S·SC·T) 1:1 매핑. 빈칸·약한 근거는 문서에 그대로 표시됩니다.</p>
+  <table class="t"><tr><th>목차</th><th>평가항목</th><th>상태</th><th>비고</th></tr>${rows.map(x=>`<tr><td>${x.r.sec}</td><td>${x.r.crit}</td><td>${pill(x.s.worst)}</td><td>${x.s.notes.map(esc).join('<br>')}</td></tr>`).join('')}</table>
+  <h3 style="font-size:15px;margin:20px 0 4px">1차 데이터·수치 목록</h3><table class="t"><tr><th>질문</th><th>추출된 수치</th><th>근거</th></tr>${ev||'<tr><td colspan=3>답변 없음</td></tr>'}</table>
+  <h3 style="font-size:15px;margin:20px 0 4px">제약 조건 검사</h3>
+  ${de.map(x=>`<div class="alert er">✕ ${esc(x)}</div>`).join('')||`<div class="alert ok">✓ 모든 추진 일정이 ${BASE_Y}년 이후입니다.</div>`}
+  ${b.rules.map(r=>`<div class="alert ${r.ok?'ok':(b.t?'er':'wn')}">${r.ok?'✓':b.t?'✕':'△'} ${r.t}</div>`).join('')}
+  ${S.setup.rubric?`<h3 style="font-size:15px;margin:20px 0 4px">공고 배점표(참고)</h3><pre style="white-space:pre-wrap;background:#f6f7fb;padding:12px;border-radius:8px">${esc(S.setup.rubric)}</pre>`:''}
+  <div class="bar"><button class="btn g" data-go="tables">← 표 수정</button><button class="btn" id="gen" ${de.length||(b.t&&!b.ok)?'disabled':''}>확인 · 문서 생성 →</button></div>
+  ${de.length||(b.t&&!b.ok)?'<p class="hint">지난 날짜 또는 사업비 규칙 위반이 있으면 생성할 수 없습니다. 위 항목을 먼저 고치세요.</p>':''}</div>`;
+  $('#app').oninput=null;
+  const g=$('#gen');if(g)g.onclick=()=>go('doc');
+}
+
+/* ---- STEP3 문서 ---- */
+function rDoc(){
+  const html=buildDoc();
+  $('#app').innerHTML=`<div class="card"><h2>STEP3 · 전략 문서</h2><p class="sub">자기완결형 HTML 1개. 다운로드 후 브라우저에서 열어 PDF로 인쇄하거나 Word에 붙여넣을 수 있습니다.</p>
+  <div class="bar" style="margin:0 0 12px"><button class="btn" id="dl">HTML 다운로드</button><button class="btn g" id="pr">새 창에서 열기</button><button class="btn g" data-go="check">← 점검</button></div>
+  <iframe id="pv"></iframe></div>`;
+  $('#pv').srcdoc=html;
+  $('#dl').onclick=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([html],{type:'text/html'}));a.download='사업계획서_'+(S.setup.bizname||'draft')+'.html';a.click()};
+  $('#pr').onclick=()=>{const w=window.open();w.document.write(html);w.document.close()};
+}
+
+/* ============ 문서 빌더 ============ */
+const NEED='<span class="need">[입력 필요]</span>';
+function txt(s){const t=String(s||'').trim();return t?m(t):NEED}
+function bullets(s){const t=String(s||'').trim();if(!t)return NEED;const L=t.split(/\n+/).map(x=>x.trim()).filter(Boolean);return '<ul>'+L.map(x=>`<li>${m(x)}</li>`).join('')+'</ul>'}
+function stat(n,l){return `<div class="stat"><div class="n">${n?m(n):'—'}</div><div class="l">${l?m(l):''}</div></div>`}
+function sOf(id,fallback){const a=S.ans[id];if(!a)return stat('',fallback);const n=a.num||nums(a.text)[0]||'';return stat(n,a.numLabel||fallback)}
+function evid(id,label){const a=S.ans[id];if(!a||!a.text)return `<div class="callout warn"><b>${label}</b> ${NEED}</div>`;
+  return `<div class="callout ${weak(a)?'warn':'good'}"><b>${label} · 인터뷰 기록</b>${bullets(a.text)}${weak(a)?'<div class="need">[보완: 설문/인터뷰/크롤링 필요]</div>':''}</div>`}
+function tbl(k,heads,rowsFn){
+  const rows=S.tables[k];const filled=rows.filter(r=>r.some(c=>String(c).trim()));
+  const body=(filled.length?filled:[rows[0]||[]]).map((r,i)=>`<tr><td>${i+1}</td>${heads.map((h,j)=>`<td>${String(r[j]||'').trim()?m(r[j]):NEED}</td>`).join('')}</tr>`).join('');
+  return `<table><tr><th>순번</th>${heads.map(h=>`<th>${h}</th>`).join('')}</tr>${body}</table>`}
+function img(pos,type,content,cap){return `<div class="img"><div class="imgb"><b>[이미지] ${pos}</b><br>유형: ${type}<br>${content}</div><div class="cap">${cap}</div></div>`}
+function bars(items){const mx=Math.max(1,...items.map(i=>i[1]));return `<div class="bars">${items.map(([l,v,t])=>`<div class="br"><span>${m(l)}</span><div class="tr"><i style="width:${v/mx*100}%"></i></div><b>${t}</b></div>`).join('')}</div>`}
+
+function buildDoc(){
+  const s=S.setup,b=budget(),de=dateErrors();
+  const name=s.bizname||s.item||'사업계획서',pitch=s.pitch||s.item;
+  const TOC=[['1','문제인식',[['1-1','창업아이템 배경 및 필요성'],['1-2','목표시장(고객) 현황 분석']]],
+   ['2','실현가능성',[['2-1','개발/개선 준비현황'],['2-2','실현 및 구체화/고도화 방안']]],
+   ['3','성장전략',[['3-1','비즈니스 모델'],['3-2','시장 진입 등 사업화 전략'],['3-3','사업 추진 일정 및 자금 운용']]],
+   ['4','조직구성',[['4-1','조직구성원 보유역량'],['4-2','외부 네트워크 현황·활용 계획']]]];
+  const toc=`<div class="toc">${TOC.map(g=>`<div><a class="tg" href="#p${g[0]}">${g[0]}. ${g[1]}</a>${g[2].map(x=>`<a class="ts" href="#s${x[0]}">${x[0]} ${x[1]}</a>`).join('')}</div>`).join('')}</div>`;
+  const part=(n,en,ko,lede)=>`<section id="p${n}"><div class="ptag">PART ${n}</div><h2>${n}. ${ko} <small>${en}</small></h2><p class="lede">${lede}</p>`;
+  const A=id=>S.ans[id]||{};
+  const bn=b.t?S.bud.filter(r=>won(r[1])+won(r[2])+won(r[3])>0):[];
+  const bartxt=bn.length?bars(bn.map(r=>{const t=won(r[1])+won(r[2])+won(r[3]);return [r[0]||'기타',t,(t/b.t*100).toFixed(1)+'% · '+t.toLocaleString()+'만원']})):NEED;
+  const mix=b.t?bars([['정부지원',b.g,(b.g/b.t*100).toFixed(1)+'%'],['자기부담(현금)',b.c,(b.c/b.t*100).toFixed(1)+'%'],['자기부담(현물)',b.k,(b.k/b.t*100).toFixed(1)+'%']]):NEED;
+  const budRows=S.bud.map(r=>`<tr><td>${m(r[0])}</td><td class="r">${won(r[1]).toLocaleString()}</td><td class="r">${won(r[2]).toLocaleString()}</td><td class="r">${won(r[3]).toLocaleString()}</td><td class="r">${(won(r[1])+won(r[2])+won(r[3])).toLocaleString()}</td></tr>`).join('');
+  const tl=S.tables.roadIn.filter(r=>String(r[0]).trim()||String(r[2]).trim()).map(r=>`<div class="tli"><b>${m(r[1])}</b><div><strong>${txt(r[0])}</strong><br>${m(r[2])}</div></div>`).join('')||`<div class="tli"><b>${NEED}</b><div>${NEED}</div></div>`;
+  const qa=[
+   ['표 7종(최종산출물·전체로드맵·협약내 일정·사업비·조직·고용·네트워크)이 모두 채워졌다',['deliver','roadAll','roadIn','team','hires','net'].every(k=>tblFilled(k)===2)&&tblFilled('budget')===2],
+   ['배점이 큰 P·S 항목에 수치 근거가 있다',['P1','P2','P3','S1','S2'].every(id=>A(id).text&&!weak(A(id)))],
+   ['모든 추진 일정이 '+BASE_Y+'년 이후다',de.length===0],
+   ['사업비 규칙(1억·70%·현금10%·현물20%)을 지켰다',b.t>0&&b.ok],
+   ['개인정보(성명·학교·소재지)를 마스킹했다',!!s.mask.trim()],
+   ['핵심 차별점 3줄을 직접 작성했다',S.diff.every(x=>x.trim())]];
+  const nWeak=Q.filter(q=>weak(S.ans[q.id])).length;
+  const css=`*{box-sizing:border-box}body{margin:0;background:#fff;color:#1b1f2a;font:15.5px/1.75 Pretendard,"Noto Sans KR","Apple SD Gothic Neo",system-ui,sans-serif;word-break:keep-all}
+:root{--ac:#2457ff}.wrap{max-width:1080px;margin:0 auto;padding:32px 24px 80px}
+.badges span{display:inline-block;background:#eef2ff;color:var(--ac);font-weight:700;font-size:12.5px;border-radius:999px;padding:3px 12px;margin:0 6px 6px 0}
+h1{font-size:34px;line-height:1.25;margin:10px 0;letter-spacing:-.03em}
+.hq{font-size:19px;color:#344054;border-left:4px solid var(--ac);padding:4px 0 4px 14px;margin:12px 0 20px}
+.hero{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}.hero>div{border:1px solid #e4e7ec;border-radius:12px;padding:14px;background:#f8f9fc}.hero small{color:var(--ac);font-weight:700}.hero .stat{border:0;padding:4px 0 0}
+.toc{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;border:1px solid #e4e7ec;border-radius:12px;padding:16px;margin:22px 0 8px;background:#fcfcfe}
+.toc a{display:block;text-decoration:none;color:#344054}.tg{font-weight:800;color:#111!important;margin-bottom:4px}.ts{padding-left:14px;font-size:14px;margin:2px 0}.ts:hover,.tg:hover{color:var(--ac)}
+section{margin-top:54px}.ptag{display:inline-block;font-size:12px;font-weight:800;letter-spacing:.12em;color:var(--ac);border-top:3px solid var(--ac);padding-top:4px}
+h2{font-size:27px;margin:6px 0 4px;letter-spacing:-.03em}h2 small{font-size:13px;color:#98a2b3;font-weight:600;margin-left:8px}
+.lede{color:#475467;font-size:16.5px;margin:0 0 18px}h3{font-size:19px;margin:30px 0 8px}h3 em{font-style:normal;color:var(--ac);margin-right:6px}h4{margin:18px 0 4px;font-size:15.5px}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;margin:12px 0}.stat{border:1px solid #e4e7ec;border-radius:12px;padding:14px 16px}.stat .n{font-size:30px;font-weight:800;color:var(--ac);line-height:1.15;letter-spacing:-.03em}.stat .l{font-size:13px;color:#667085}
+table{width:100%;border-collapse:collapse;margin:10px 0;font-size:14px}th,td{border:1px solid #e4e7ec;padding:8px 10px;text-align:left;vertical-align:top}th{background:#f2f4f8}td.r{text-align:right}tr.sum td{font-weight:700;background:#f8f9fc}
+.callout{border-radius:10px;padding:12px 16px;margin:12px 0;border-left:4px solid}.callout.good{background:#eef2ff;border-color:var(--ac)}.callout.warn{background:#fff7ed;border-color:#f59e0b}.callout ul{margin:6px 0 0;padding-left:18px}ul{padding-left:20px}
+.need{color:#c2410c;font-weight:700;font-size:.92em}
+.bars .br{display:grid;grid-template-columns:130px 1fr 150px;gap:10px;align-items:center;margin:6px 0;font-size:13.5px}.tr{background:#eef0f4;border-radius:99px;height:12px;overflow:hidden}.tr i{display:block;height:100%;background:var(--ac)}
+.tl{border-left:3px solid #d0d7ff;margin:12px 0 12px 8px;padding-left:18px}.tli{display:grid;grid-template-columns:110px 1fr;gap:10px;margin:0 0 14px;position:relative}.tli:before{content:"";position:absolute;left:-26px;top:7px;width:11px;height:11px;border-radius:50%;background:var(--ac)}
+.chk{list-style:none;padding:0}.chk li{padding:5px 0}.chk li:before{content:"☐ ";color:#98a2b3}.chk li.y:before{content:"✅ "}
+.img{margin:14px 0}.imgb{border:2px dashed #c7d0e8;border-radius:12px;background:#f8f9fc;padding:18px;color:#475467;font-size:14px}.cap{font-size:12.5px;color:#667085;margin-top:6px;text-align:center}
+.fin{border:2px solid var(--ac);border-radius:14px;padding:18px 22px;margin-top:40px}
+footer{margin-top:50px;color:#98a2b3;font-size:12.5px}
+@media(max-width:760px){.toc,.hero{grid-template-columns:1fr}.bars .br{grid-template-columns:90px 1fr}.bars .br b{grid-column:1/-1}.tli{grid-template-columns:1fr}}
+@media print{.wrap{padding:0}section{page-break-before:auto}}`;
+  const sec1=`${part(1,'Problem','문제인식',txt(s.item))}
+  <h3 id="s1-1"><em>1-1</em>창업아이템 배경 및 필요성</h3>
+  <div class="stats">${sOf('P1','고객이 겪는 고통(직접 청취)')}${sOf('P2','문제의 규모·빈도')}${sOf('P3','기존 제품 불만 근거')}</div>
+  <h4>① 외부 배경·동기 — 고객의 실제 고통</h4>${evid('P1','P1 고객 사례')}
+  <h4>② 내부 배경·동기 — 왜 우리가 이 문제를 푸는가</h4>${evid('T1','T1 대표·팀 경험')}
+  <h4>문제 – 해결방안 – 목적</h4>
+  <table><tr><th style="width:90px">구분</th><th>내용</th></tr><tr><td>문제</td><td>${A('P1').text?m(A('P1').text.split(/\n/)[0]):NEED}</td></tr><tr><td>해결방안</td><td>${A('S1').text?m(A('S1').text.split(/\n/)[0]):NEED}</td></tr><tr><td>목적</td><td>${txt(s.item)}</td></tr></table>
+  <h4>추진 경과·이력</h4>${evid('S2','S2 개발·시장반응')}
+  <h3 id="s1-2"><em>1-2</em>목표시장(고객) 현황 분석</h3>
+  <h4>시장 규모·특성·성장성</h4>${evid('P2','P2 규모·빈도')}
+  <h4>목표 고객 특성</h4><p>${txt(s.target)}</p>
+  <h4>요구사항 조사·분석 근거 (기존 제품의 한계)</h4>${evid('P3','P3 기존 제품 부족 근거')}
+  ${img('1-2 시장규모','인포그래픽(TAM·SAM·SOM 막대/원)','P2의 규모 수치를 TAM→SAM→SOM으로 좁혀 표기, 출처·조사 n수 명시','그림 1. 목표시장 규모(자체조사 n=[입력 필요])')}
+  <div class="callout good"><b>기대효과</b>${bullets(A('S1').text)}</div></section>`;
+  const sec2=`${part(2,'Solution','실현가능성','신청 이전의 실적과 협약기간 내 구체화 방안을 시제품·수치로 증명합니다.')}
+  <h3 id="s2-1"><em>2-1</em>개발/개선 준비현황</h3>
+  <div class="stats">${sOf('S2','현재 개발·시장반응')}</div>${evid('S2','S2 신청 이전 실적')}
+  <p><b>현재 개발단계:</b> ${txt(s.stage)}</p>
+  <h3 id="s2-2"><em>2-2</em>실현 및 구체화/고도화 방안</h3>
+  <h4>핵심 기능·성능</h4>${evid('S1','S1 킬러 기능')}
+  <h4>경쟁사 대비 차별성</h4>${evid('S4','S4 경쟁사 3곳 비교')}
+  <h4>원가·기술 근거 / 기술보호</h4>${evid('S3','S3 원가·특허')}
+  ${img('2-2 제품 목업','목업(핵심 화면 3컷)','킬러 기능이 드러나는 화면, Before/After 수치 병기','그림 2. 핵심 기능 목업')}
+  ${img('2-2 경쟁사 비교표','도표','경쟁사 3곳 × 가격·기능·한계 비교','그림 3. 경쟁사 비교')}
+  <h4>[표] 최종 산출물</h4><table><tr><th>구분</th><th>최종 산출물</th><th>수량</th><th>완료일정</th></tr>${(S.tables.deliver.filter(r=>r.some((c,j)=>j&&String(c).trim())).length?S.tables.deliver.filter(r=>r.some((c,j)=>j&&String(c).trim())):[['단기(협약기간 내)','','','']]).map(r=>`<tr>${[0,1,2,3].map(j=>`<td>${String(r[j]||'').trim()?m(r[j]):NEED}</td>`).join('')}</tr>`).join('')}</table></section>`;
+  const sec3=`${part(3,'Scale-up','성장전략','수익모델·진입 채널·사업비를 단위경제와 일정으로 닫습니다.')}
+  <h3 id="s3-1"><em>3-1</em>비즈니스 모델</h3><div class="stats">${sOf('SC2','수익모델·단위경제')}</div>${evid('SC2','SC2 수익모델')}
+  <h3 id="s3-2"><em>3-2</em>시장 진입 등 사업화 전략</h3><div class="stats">${sOf('SC1','진입 채널·비용')}${sOf('SC4','협약기간·3년 목표')}</div>
+  <h4>진입·확장 방안(채널·비용)</h4>${evid('SC1','SC1 시장 진입')}
+  <h4>협약기간 내 성과 및 3년 목표</h4>${evid('SC4','SC4 목표')}
+  ${img('3-2 GTM 퍼널','인포그래픽(퍼널)','인지→방문→가입→결제 단계별 전환율과 채널별 CAC','그림 4. 시장 진입 퍼널')}
+  <h3 id="s3-3"><em>3-3</em>사업 추진 일정 및 자금 운용</h3>
+  <div class="callout warn"><b>협약기간 가정</b> 협약기간은 '${YY}.1~'${YY}.12(${BASE_Y}년 상반기 시작~연말, 오늘 기준 다음 사업연도의 통상 일정)로 가정했습니다. 공고 확정 시 조정합니다.</div>
+  <h4>3-3-1 전체 로드맵</h4><table><tr><th>순번</th><th>추진내용</th><th>기간</th><th>세부내용</th></tr>${tbl('roadAll',['추진내용','기간','세부내용']).replace(/^<table>.*?<\/tr>/,'').replace(/<\/table>$/,'')}</table>
+  <h4>3-3-2 협약기간(${BASE_Y}.1~12) 내 목표·달성방안</h4><div class="tl">${tl}</div>
+  ${tbl('roadIn',['추진내용','기간','세부내용']).replace('<table>','<table><caption style="text-align:left;font-weight:700;padding:4px 0">[표] 추진일정(협약기간 내)</caption>')}
+  ${img('3-3 타임라인','다이어그램(간트)','분기별 마일스톤과 산출물 완료일','그림 5. 협약기간 내 추진 일정')}
+  <h4>3-3-3 자금 필요성·조달계획</h4>${S.funding.trim()?`<div class="callout good">${bullets(S.funding)}</div>`:`<div class="callout warn">${NEED}</div>`}
+  <h4>3-3-4 사업비 집행계획 <small style="color:#667085">(단위: 만원)</small></h4>
+  <table><tr><th>비목</th><th>정부지원사업비</th><th>자기부담(현금)</th><th>자기부담(현물)</th><th>합계</th></tr>${budRows}<tr class="sum"><td>합계</td><td class="r">${b.g.toLocaleString()}</td><td class="r">${b.c.toLocaleString()}</td><td class="r">${b.k.toLocaleString()}</td><td class="r">${b.t.toLocaleString()}</td></tr></table>
+  <h4>비목별 비중</h4>${bartxt}<h4>재원 구성</h4>${mix}
+  <ul class="chk">${b.rules.map(r=>`<li class="${r.ok?'y':''}">${r.t}</li>`).join('')}</ul>
+  <div class="callout good"><b>집행 원칙</b>${bullets(A('SC3').text)}</div></section>`;
+  const sec4=`${part(4,'Team','조직구성','대표와 팀이 해낼 수 있는 근거, 부족 역량의 보완 시점을 명시합니다.')}
+  <h3 id="s4-1"><em>4-1</em>조직구성원 보유역량</h3>
+  <h4>4-1-1 대표자·조직 현황</h4>${evid('T1','T1 대표·팀 근거')}<p>${txt(s.ceo)}</p>
+  <table><tr><th>순번</th><th>직위</th><th>담당업무</th><th>보유역량(경력·학력)</th><th>구성상태</th></tr>${tbl('team',['직위','담당업무','보유역량(경력·학력)','구성상태']).replace(/^<table>.*?<\/tr>/,'').replace(/<\/table>$/,'')}</table>
+  ${img('4 조직도','다이어그램(조직도)','대표–개발–영업/마케팅–외부자문, 구성 완료/예정 구분','그림 6. 조직도')}
+  <h4>4-1-2 협약기간 내 인력 고용·활용 계획</h4>${evid('T2','T2 부족 역량 보완')}
+  <table><tr><th>순번</th><th>담당업무</th><th>요구역량</th><th>채용시기</th></tr>${tbl('hires',['담당업무','요구역량','채용시기']).replace(/^<table>.*?<\/tr>/,'').replace(/<\/table>$/,'')}</table>
+  <h3 id="s4-2"><em>4-2</em>외부 네트워크 현황·활용 계획</h3>
+  <table><tr><th>순번</th><th>파트너명</th><th>보유역량</th><th>협업방안</th><th>협력시기</th></tr>${tbl('net',['파트너명','보유역량','협업방안','협력시기']).replace(/^<table>.*?<\/tr>/,'').replace(/<\/table>$/,'')}</table></section>`;
+  const fin=`<div class="fin"><h3 style="margin-top:0">셀프 QA</h3><ul class="chk">${qa.map(x=>`<li class="${x[1]?'y':''}">${x[0]}</li>`).join('')}</ul>
+  ${nWeak?`<div class="callout warn">근거가 약한 인터뷰 답변 ${nWeak}건 — 제출 전 1차 데이터(설문·인터뷰·크롤링)로 보완하세요.</div>`:''}
+  <h3>한 문장 피치</h3><p style="font-size:18px"><b>${txt(pitch)}</b></p><h3>핵심 차별점 3줄</h3><ol>${S.diff.map(x=>`<li>${x.trim()?m(x):NEED}</li>`).join('')}</ol></div>`;
+  return `<!DOCTYPE html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(mask(name))} · 사업계획서</title><style>${css}</style></head><body><div class="wrap">
+  <div class="badges"><span>${esc(FORMS[s.form])}</span><span>${s.industry?m(s.industry):'업종 [입력 필요]'}</span><span>${s.pitch||s.item?m((pitch||'').slice(0,40)):'피치 [입력 필요]'}</span></div>
+  <h1>${m(name)}</h1><div class="hq">${txt(pitch)}</div>
+  <div class="hero"><div><small>핵심 지표</small>${sOf('P1','고객 고통(직접 청취)')}</div><div><small>시장</small>${sOf('P2','문제 규모·빈도')}</div><div><small>차별점</small>${sOf('S1','킬러 기능 효과')}</div></div>
+  ${img('개요 대표이미지','사진 또는 목업','제품이 쓰이는 실제 장면','그림 0. 대표 이미지')}
+  ${toc}${sec1}${sec2}${sec3}${sec4}${fin}<footer>본 문서는 입력된 1차 데이터를 구조화한 초안입니다. [입력 필요]·[보완] 표시를 모두 해소한 뒤 제출하세요.</footer></div></body></html>`;
+}
+
+render();
+</script>
+</body>
+</html>
