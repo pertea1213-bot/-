@@ -1,0 +1,19 @@
+@prefix : <http://example.org/hr#> .
+@prefix owl: <http://www.w3.org/2002/07/owl#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+
+# 의도적으로 결함을 심은 샘플 (R02 순환, R06 배타 동시소속, R12 다중상위, R05 미선언, R08 중복 등)
+:Person a owl:Class ; rdfs:label "Person" ; rdfs:comment "사람" .
+:Employee a owl:Class ; rdfs:label "Employee" ; rdfs:subClassOf :Person ; rdfs:comment "고용된 사람" .
+:Manager a owl:Class ; rdfs:label "Manager" ; rdfs:subClassOf :Employee .
+:Intern a owl:Class ; rdfs:label "Intern" ; rdfs:subClassOf :Employee , :Student .
+:Student a owl:Class ; rdfs:label "Student" ; rdfs:subClassOf :Person .
+:Contractor a owl:Class ; rdfs:label "Contractor" ; owl:disjointWith :Employee ; rdfs:subClassOf :Person .
+:ContractEmployee a owl:Class ; rdfs:label "ContractEmployee" ; rdfs:subClassOf :Contractor , :Employee .
+:Team a owl:Class ; rdfs:label "team" ; rdfs:subClassOf :Unit .
+:team2 a owl:Class ; rdfs:label "Team" .
+:Unit a owl:Class ; rdfs:label "Unit" ; rdfs:subClassOf :Team .
+:Skill a owl:Class ; rdfs:label "Skill" ; rdfs:subClassOf :Missing .
+:worksIn a owl:ObjectProperty ; rdfs:domain :Employee ; rdfs:range :Team .
+:Standalone a owl:Class ; rdfs:label "Standalone" .
+:Alice a owl:NamedIndividual , :Manager .
