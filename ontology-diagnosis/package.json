@@ -9,6 +9,7 @@
     "gap": "node bin/gap.js",
     "finance": "node bin/finance.js",
     "quality": "node bin/quality.js",
+    "valuation": "node bin/valuation.js",
     "demo": "node bin/diagnose.js samples/flawed.ttl samples/ncs.csv samples/notes.txt --survey samples/survey.json --out out/demo",
     "test": "node --test \"test/*.test.js\""
   },
