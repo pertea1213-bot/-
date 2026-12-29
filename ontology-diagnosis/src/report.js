@@ -19,7 +19,7 @@ function bar(v) {
   return `<div class="bar"><span style="width:${v}%;background:${color}"></span></div>`;
 }
 
-function toHtml(r) {
+function toHtml(r, graphHtml = '') {
   const R = r.readiness;
   const issueRows = r.issues.map((i) => {
     const [name, color] = SEV[i.severity];
@@ -39,6 +39,7 @@ main{max-width:1100px;margin:0 auto;padding:24px}h1{margin:0 0 4px}h2{margin:32p
 th{background:#eef0f4;font-size:12px}.sev{color:#fff;border-radius:4px;padding:1px 7px;font-size:12px;white-space:nowrap}.tag{background:#e7eefc;color:#1a4fb4;border-radius:4px;padding:0 5px;font-size:11px}
 .nodes{color:#5a6475;font-size:12px;margin-top:3px}.bar{background:#e3e6eb;border-radius:4px;height:10px;width:100%;min-width:160px}.bar span{display:block;height:10px;border-radius:4px}
 .note{background:#fff8e1;border-left:4px solid #9a6700;padding:8px 12px;margin:6px 0}small{color:#5a6475}
+${require('./viz/svg').CSS}
 </style></head><body><main>
 <h1>온톨로지 진단 보고서</h1><small>${esc(r.generatedAt)} · 입력 ${r.inputs.map((s) => esc(s.name)).join(', ') || '없음'}</small>
 <h2>요약</h2><div class="cards">
@@ -50,6 +51,7 @@ th{background:#eef0f4;font-size:12px}.sev{color:#fff;border-radius:4px;padding:1
 ${R.limits.map((l) => `<div class="note">${esc(l)}</div>`).join('')}${r.warnings.map((w) => `<div class="note">${esc(w)}</div>`).join('')}
 <h2>준비도 (데이터 기반 ${R.dataScore}점${R.survey ? ` · 설문 ${R.survey.overall}점 (${R.survey.answered}/${R.survey.total}문항)` : ''})</h2>
 <table><tr><th>차원</th><th>점수</th><th></th></tr>${dims}${sdims ? `<tr><th colspan="3">조직 설문</th></tr>${sdims}` : ''}</table>
+${graphHtml ? `<h2>관계도</h2>${graphHtml}` : ''}
 <h2>진단 항목 (${r.issues.length}건)</h2>
 ${r.issues.length ? `<table><tr><th>등급</th><th>규칙</th><th>내용</th><th>조치</th></tr>${issueRows}</table>` : '<p>발견된 항목이 없습니다.</p>'}
 <h2>자연어 추출 사실 (${r.facts.length}건) — 사람이 검증하세요</h2>

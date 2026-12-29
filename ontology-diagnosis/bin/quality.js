@@ -11,7 +11,7 @@ const HELP = `불량 발생 집중도 분석 — 어느 공정/설비/작업자/
 
 필요 열: 불량수량, 생산수량(분모), 그리고 공정·설비·작업자·협력사·라인·교대조·제품 중 하나 이상, 선택: 일자
 분모(생산수량)가 없으면 불량률을 계산할 수 없어 분석하지 않습니다.
-출력: <out>.json .md (기본 ontology-report/quality)`;
+출력: <out>.html(관계도) .json .md (기본 ontology-report/quality)`;
 
 (async () => {
   const a = process.argv.slice(2), files = [], cfg = {};
@@ -28,6 +28,7 @@ const HELP = `불량 발생 집중도 분석 — 어느 공정/설비/작업자/
   const res = Q.analyze(docs.flatMap((d) => d.tables), cfg);
   res.warnings.unshift(...warnings);
   fs.mkdirSync(path.dirname(path.resolve(out)), { recursive: true });
+  fs.writeFileSync(out + '.html', Q.toHtml(res));
   fs.writeFileSync(out + '.json', JSON.stringify(res, null, 2));
   fs.writeFileSync(out + '.md', Q.toMarkdown(res));
   process.stdout.write(Q.toMarkdown(res));

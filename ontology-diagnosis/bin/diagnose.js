@@ -6,6 +6,7 @@ const { loadAll } = require('../src/loader');
 const { diagnose, RULES } = require('../src/rules');
 const { assess, SURVEY_TEMPLATE } = require('../src/readiness');
 const { summarize, toHtml, toMarkdown } = require('../src/report');
+const { ontologyGraph } = require('../src/viz/ontology');
 const base = require('../src/config');
 
 const HELP = `온톨로지 진단 프로그램
@@ -75,7 +76,7 @@ function parseArgs(argv) {
   const rep = summarize(g, diag, ready);
 
   fs.mkdirSync(path.dirname(path.resolve(args.out)), { recursive: true });
-  fs.writeFileSync(args.out + '.html', toHtml(rep));
+  fs.writeFileSync(args.out + '.html', toHtml(rep, ontologyGraph(g, diag.issues).html));
   fs.writeFileSync(args.out + '.json', JSON.stringify(rep, null, 2));
   fs.writeFileSync(args.out + '.md', toMarkdown(rep));
   process.stdout.write(toMarkdown(rep));

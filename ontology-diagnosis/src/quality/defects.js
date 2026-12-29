@@ -143,6 +143,26 @@ function analyze(tables, cfg = {}) {
     }
   }
 
+  // 관계도용 데이터: 열(차원)별 값과, 인접 열 값 조합의 불량률
+  const order = Object.keys(DIMS).filter((d) => dimNames.includes(d));
+  const nodeStatus = (t) => (t.insufficient ? 'insufficient' : t.q < C.alpha ? (t.rate > t.restRate ? 'hot' : 'good') : 'neutral');
+  const explained = new Set(hypotheses.filter((h) => h.kind === '집중' && (h.caveats || []).some((c) => c.includes('딸려'))).map((h) => `${h.dim}\u0000${h.value}`));
+  const gdims = order.map((name) => ({ name, nodes: tests.filter((t) => t.dim === name).map((t) => ({ value: t.value, units: t.n, defects: t.k, rate: t.rate, status: nodeStatus(t), explained: explained.has(`${name}\u0000${t.value}`) })).sort((a, b) => b.units - a.units) })).filter((d) => d.nodes.length);
+  const gpairs = [];
+  for (let i = 0; i + 1 < gdims.length; i++) {
+    const A = gdims[i].name, B = gdims[i + 1].name, m = new Map();
+    for (const r of rows) {
+      if (!r.dims[A] || !r.dims[B]) continue;
+      const k = `${r.dims[A]}\u0000${r.dims[B]}`, g = m.get(k) || { units: 0, defects: 0 };
+      g.units += r.tot; g.defects += r.def; m.set(k, g);
+    }
+    for (const [k, g] of m) {
+      if (g.units < C.minUnits) continue;
+      const [va, vb] = k.split('\u0000');
+      if (gdims[i].nodes.some((n) => n.value === va) && gdims[i + 1].nodes.some((n) => n.value === vb)) gpairs.push({ a: { dim: A, value: va }, b: { dim: B, value: vb }, units: g.units, defects: g.defects, rate: g.defects / g.units });
+    }
+  }
+
   // 기간별 p-관리도 (월)
   const periods = [];
   const pk = (d) => (/^\d{4}-\d{2}/.test(d) ? d.slice(0, 7) : null);
@@ -162,7 +182,7 @@ function analyze(tables, cfg = {}) {
   if (skipped.length) warnings.push(`구분 열 제외: ${skipped.join(', ')}`);
   if (insufficient) warnings.push(`표본이 부족해 판단하지 못한 그룹 ${insufficient}개 (생산 ${C.minUnits}개 이상, 합산 불량 ${C.minPooledDefects}건 이상 필요). 결과 없음은 "문제 없음"이 아닙니다.`);
   warnings.push(`동시에 ${valid.length}개 그룹을 비교하므로 Benjamini–Hochberg로 보정했습니다 (기준 q<${C.alpha}). 구분 열끼리 겹치면(예: 특정 작업자가 한 설비만 담당) 요인을 분리할 수 없습니다.`);
-  return { ok: true, overall: { units: N, defects: K, rate: K / N, ci: wilson(K, N) }, warnings, hypotheses, groups: tests, periods };
+  return { ok: true, overall: { units: N, defects: K, rate: K / N, ci: wilson(K, N) }, warnings, hypotheses, groups: tests, periods, graph: { dims: gdims, pairs: gpairs, overall: K / N } };
 }
 
 function toMarkdown(r) {
@@ -179,4 +199,18 @@ function toMarkdown(r) {
   return L.join('\n') + '\n';
 }
 
-module.exports = { analyze, toMarkdown, wilson, bh };
+function toHtml(r) {
+  const { qualityGraph } = require('../viz/quality');
+  const { CSS } = require('../viz/svg');
+  const esc = (x) => String(x).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  const hyp = r.hypotheses.map((h) => `<tr><td>${esc(h.kind)}</td><td>${esc(h.hypothesis)}<div class="ev">${esc(h.evidence)}</div>${(h.caveats || []).map((c) => `<div class="ev">⚠ ${esc(c)}</div>`).join('')}</td><td>${esc(h.verify)}</td></tr>`).join('');
+  return `<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>불량 관계도</title><style>
+body{font:14px/1.55 -apple-system,"Malgun Gothic",sans-serif;margin:0;background:#f6f7f9;color:#1d2330}main{max-width:1200px;margin:0 auto;padding:24px}
+table{width:100%;border-collapse:collapse;background:#fff}th,td{padding:7px 9px;border-bottom:1px solid #e3e6eb;text-align:left;vertical-align:top}th{background:#eef0f4;font-size:12px}
+.note{background:#fff8e1;border-left:4px solid #9a6700;padding:8px 12px;margin:6px 0}.ev{color:#5a6475;font-size:12px;margin-top:4px}${CSS}</style></head><body><main>
+<h1>불량 관계도와 가설</h1><div class="note">"불량률"은 과거 기록의 비율이며 미래 확률의 예측이 아닙니다. 가설은 상관관계에서 나온 것으로 원인이 확정된 것이 아닙니다.</div>
+${r.warnings.map((w) => `<div class="note">${esc(w)}</div>`).join('')}${r.ok ? qualityGraph(r).html : ''}
+${r.ok ? `<h2>검증할 가설 (${r.hypotheses.length}건)</h2>${r.hypotheses.length ? `<table><tr><th>구분</th><th>가설과 근거</th><th>검증 방법</th></tr>${hyp}</table>` : '<p>통계적으로 유의하게 집중된 요인이 없습니다 (표본 부족 가능성 포함).</p>'}` : ''}</main></body></html>`;
+}
+
+module.exports = { analyze, toMarkdown, toHtml, wilson, bh };
