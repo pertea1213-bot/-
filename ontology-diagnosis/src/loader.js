@@ -80,4 +80,46 @@ async function loadAll(inputs) {
   return g;
 }
 
-module.exports = { loadAll, loadInto };
+/**
+ * 격차 분석용 원문 추출: 형식에 상관없이 {text, tables}를 돌려준다.
+ * tables = [{sheet, rows}] (표 형식 입력만). 그래프로 변환하지 않는다.
+ */
+async function readRaw(name, buf, forcedKind) {
+  const ext = path.extname(name).toLowerCase();
+  let kind = forcedKind || EXT[ext];
+  if (kind === 'unsupported') throw new Error(UNSUPPORTED_HINT[ext]);
+  if (!kind) {
+    if (buf.includes(0)) throw new Error(`알 수 없는 바이너리 형식입니다 (${ext || '확장자 없음'}).`);
+    kind = 'text';
+  }
+  const arc = () => require('./adapters/archive');
+  const tbl = () => require('./adapters/table');
+  const rowsText = (rows) => rows.map((r) => r.filter((c) => String(c).trim() !== '').join(' | ')).filter(Boolean).join('\n');
+  switch (kind) {
+    case 'csv': { const rows = tbl().parseCsv(decodeText(buf)); return { text: rowsText(rows), tables: [{ sheet: name, rows }] }; }
+    case 'xlsx': { const sheets = await tbl().readXlsxSheets(buf); return { text: sheets.map((s) => rowsText(s.rows)).join('\n'), tables: sheets.map((s) => ({ sheet: `${name}#${s.name}`, rows: s.rows })) }; }
+    case 'docx': return { text: await arc().docxToText(buf), tables: [] };
+    case 'pptx': return { text: await arc().pptxToText(buf), tables: [] };
+    case 'hwpx': return { text: await arc().hwpxToText(buf), tables: [] };
+    case 'pdf': {
+      const r = spawnSync('pdftotext', ['-layout', '-enc', 'UTF-8', '-', '-'], { input: buf, maxBuffer: 64 * 1024 * 1024 });
+      if (r.error || r.status !== 0) throw new Error('PDF 변환에 pdftotext가 필요합니다.');
+      return { text: r.stdout.toString('utf8'), tables: [] };
+    }
+    default: return { text: decodeText(buf), tables: [] };
+  }
+}
+
+async function readCorpus(inputs) {
+  const docs = [], warnings = [];
+  for (const inp of inputs) {
+    const name = inp.file ? path.basename(inp.file) : inp.name;
+    try {
+      const buf = inp.file ? fs.readFileSync(inp.file) : Buffer.from(inp.text, 'utf8');
+      docs.push({ name, ...(await readRaw(name, buf, inp.kind)) });
+    } catch (e) { warnings.push(`${name}: 읽기 실패 — ${e.message}`); }
+  }
+  return { docs, warnings };
+}
+
+module.exports = { loadAll, loadInto, readCorpus };

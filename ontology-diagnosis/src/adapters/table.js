@@ -151,34 +151,44 @@ function loadCsv(g, text, src) {
   rowsToGraph(g, parseCsv(text), src);
 }
 
-async function loadXlsx(g, buffer, src) {
+const flatCell = (v) => {
+  if (v === null || v === undefined) return '';
+  if (typeof v === 'object') {
+    if (v instanceof Date) return v.toISOString().slice(0, 10);
+    if (v.richText) return v.richText.map((t) => t.text).join('');
+    if (v.result !== undefined) return flatCell(v.result);
+    if (v.text !== undefined) return flatCell(v.text);
+    return '';
+  }
+  return String(v);
+};
+
+/** xlsx → [{name, rows}] (병합 셀은 ExcelJS가 마스터 값을 채워 준다) */
+async function readXlsxSheets(buffer) {
   const ExcelJS = require('exceljs');
   const wb = new ExcelJS.Workbook();
   await wb.xlsx.load(buffer);
-  const flat = (v) => {
-    if (v === null || v === undefined) return '';
-    if (typeof v === 'object') {
-      if (v.richText) return v.richText.map((t) => t.text).join('');
-      if (v.result !== undefined) return flat(v.result);
-      if (v.text !== undefined) return flat(v.text);
-      if (v instanceof Date) return v.toISOString().slice(0, 10);
-      return '';
-    }
-    return String(v);
-  };
-  let used = 0;
+  const out = [];
   wb.eachSheet((ws) => {
     const rows = [];
     ws.eachRow({ includeEmpty: false }, (row) => {
       const cells = [];
-      for (let c = 1; c <= row.cellCount; c++) cells.push(flat(row.getCell(c).value));
+      for (let c = 1; c <= row.cellCount; c++) cells.push(flatCell(row.getCell(c).value));
       rows.push(cells);
     });
-    if (rows.length < 2) return;
-    used++;
-    rowsToGraph(g, rows, `${src}#${ws.name}`);
+    out.push({ name: ws.name, rows });
   });
+  return out;
+}
+
+async function loadXlsx(g, buffer, src) {
+  let used = 0;
+  for (const sh of await readXlsxSheets(buffer)) {
+    if (sh.rows.length < 2) continue;
+    used++;
+    rowsToGraph(g, sh.rows, `${src}#${sh.name}`);
+  }
   if (!used) g.warn(`${src}: 데이터가 있는 시트가 없습니다.`);
 }
 
-module.exports = { loadCsv, loadXlsx, parseCsv, rowsToGraph };
+module.exports = { loadCsv, loadXlsx, parseCsv, rowsToGraph, readXlsxSheets };
