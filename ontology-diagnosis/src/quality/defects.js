@@ -213,4 +213,4 @@ ${r.warnings.map((w) => `<div class="note">${esc(w)}</div>`).join('')}${r.ok ? q
 ${r.ok ? `<h2>검증할 가설 (${r.hypotheses.length}건)</h2>${r.hypotheses.length ? `<table><tr><th>구분</th><th>가설과 근거</th><th>검증 방법</th></tr>${hyp}</table>` : '<p>통계적으로 유의하게 집중된 요인이 없습니다 (표본 부족 가능성 포함).</p>'}` : ''}</main></body></html>`;
 }
 
-module.exports = { analyze, toMarkdown, toHtml, wilson, bh };
+module.exports = { analyze, toMarkdown, toHtml, wilson, bh, pTwoSided };

@@ -7,7 +7,7 @@ const textW = (s) => [...String(s)].reduce((a, c) => a + (/[\u3131-\uD79D]/.test
 
 function wrap(w, h, body, defs = '') {
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" font-family="-apple-system,'Malgun Gothic',sans-serif" font-size="12">
-<defs>${defs}<marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#5a6475"/></marker></defs>${body}</svg>`;
+<defs>${defs}<marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" markerUnits="userSpaceOnUse" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#5a6475"/></marker></defs>${body}</svg>`;
 }
 
 /**
@@ -112,7 +112,36 @@ function columns(cols, links, { title = '' } = {}) {
   return wrap(W, Hh, body);
 }
 
+/** 공정 흐름: 노드를 가로 한 줄로, 정방향 간선은 위쪽 호, 역방향(재작업)은 아래쪽 점선 호. */
+function flowRow(nodes, edges) {
+  const NW = 156, NH = 84, GAP = 128, PAD = 30, TOP = 80;
+  const W = PAD * 2 + nodes.length * NW + (nodes.length - 1) * GAP;
+  const Hh = TOP + NH + 90;
+  const pos = new Map(nodes.map((n, i) => [n.id, { x: PAD + i * (NW + GAP), i }]));
+  const maxL = Math.max(1, ...edges.map((e) => e.lots));
+  let body = '';
+  for (const e of edges) {
+    const a = pos.get(e.from), b = pos.get(e.to);
+    if (!a || !b) continue;
+    const sw = (1.5 + (8.5 * e.lots) / maxL).toFixed(1);
+    const hops = Math.abs(b.i - a.i), back = b.i < a.i;
+    let d, lx, ly;
+    if (!back && hops === 1) { const x1 = a.x + NW, x2 = b.x, y = TOP + NH / 2; d = `M${x1} ${y} L${x2 - 2} ${y}`; lx = (x1 + x2) / 2; ly = y - 14; }
+    else if (!back) { const x1 = a.x + NW / 2, x2 = b.x + NW / 2, lift = 28 + hops * 16; d = `M${x1} ${TOP} C${x1} ${TOP - lift} ${x2} ${TOP - lift} ${x2} ${TOP - 2}`; lx = (x1 + x2) / 2; ly = TOP - lift * 0.75 - 4; }
+    else { const x1 = a.x + NW / 2, x2 = b.x + NW / 2, y0 = TOP + NH, drop = 28 + hops * 16; d = `M${x1} ${y0} C${x1} ${y0 + drop} ${x2} ${y0 + drop} ${x2} ${y0 + 2}`; lx = (x1 + x2) / 2; ly = y0 + drop * 0.75 + 14; }
+    body += `<path d="${d}" fill="none" stroke="${e.color}" stroke-width="${sw}" stroke-opacity="0.8"${back ? ' stroke-dasharray="7 4"' : ''}${hops === 1 && !back ? '' : ''} marker-end="url(#arr)"><title>${esc(e.title)}</title></path>`;
+    if (e.label) body += `<text x="${lx}" y="${ly}" text-anchor="middle" font-size="11" fill="#475569" stroke="#fff" stroke-width="3" paint-order="stroke">${esc(e.label)}</text>`;
+  }
+  for (const n of nodes) {
+    const p = pos.get(n.id);
+    body += `<g><title>${esc(n.title)}</title><rect x="${p.x}" y="${TOP}" width="${NW}" height="${NH}" rx="9" fill="${n.fill}" stroke="${n.stroke}" stroke-width="${n.bold ? 3.5 : 1.3}"/>`
+      + `<text x="${p.x + NW / 2}" y="${TOP + 22}" text-anchor="middle" font-weight="700" fill="#1d2330">${esc(cut(n.label, 10))}</text>`
+      + n.lines.map((t, i) => `<text x="${p.x + NW / 2}" y="${TOP + 42 + i * 16}" text-anchor="middle" font-size="11.5" fill="#334155">${esc(t)}</text>`).join('') + '</g>';
+  }
+  return wrap(W, Hh, body);
+}
+
 const CSS = `.graph{margin:8px 0 16px}.scroll{overflow:auto;background:#fff;border:1px solid #e3e6eb;border-radius:8px;padding:6px;max-height:760px}
 .legend{font-size:12px;color:#5a6475;margin:6px 0;line-height:2}.legend span{display:inline-block;border:2.5px solid;border-radius:6px;padding:0 8px;margin-right:6px;background:#fff;color:#1d2330}`;
 
-module.exports = { layered, columns, SEV, esc, CSS };
+module.exports = { layered, columns, flowRow, SEV, esc, CSS };

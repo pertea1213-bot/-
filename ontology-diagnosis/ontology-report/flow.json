@@ -1,0 +1,8 @@
+{
+  "ok": false,
+  "warnings": [
+    "없는파일.csv: 읽기 실패 — ENOENT: no such file or directory, open '/없는파일.csv'",
+    "공정 흐름을 읽을 수 없습니다. 필요한 열: 로트번호, 공정, 시작시각, 종료시각 (선택: 투입수량, 불량수량, 순서)."
+  ],
+  "hypotheses": []
+}

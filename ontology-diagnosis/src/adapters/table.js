@@ -154,7 +154,10 @@ function loadCsv(g, text, src) {
 const flatCell = (v) => {
   if (v === null || v === undefined) return '';
   if (typeof v === 'object') {
-    if (v instanceof Date) return v.toISOString().slice(0, 10);
+    if (v instanceof Date) {
+      const iso = v.toISOString();
+      return iso.slice(11, 19) === '00:00:00' ? iso.slice(0, 10) : `${iso.slice(0, 10)} ${iso.slice(11, 19)}`;
+    }
     if (v.richText) return v.richText.map((t) => t.text).join('');
     if (v.result !== undefined) return flatCell(v.result);
     if (v.text !== undefined) return flatCell(v.text);
