@@ -86,6 +86,20 @@ function fromFinance(fin) {
   if (roa && ['미흡', '주의'].includes(roa.status) && turn && turn.benchmark && ['유리', '유사'].includes(turn.status)) out.push({ type: 'pattern', name: 'roa-margin-driven', label: '총자산순이익률 부진(회전율은 양호)', target: null, weight: 0.65, status: 'clear', fact: `총자산순이익률 ${roa.value}%는 기준 ${roa.benchmark.value}%에 못 미치지만 총자산회전율은 ${turn.value}회로 기준 ${turn.benchmark.value}회 대비 ${turn.status} — 자산 활용보다 이익률이 원인일 가능성`, note: '' });
   const d = fin.debt;
   if (d && d.relatedShareOfBorrowings >= 30 && fin.ratios.find((r) => r.name === '부채비율' && ['미흡', '주의'].includes(r.status))) out.push({ type: 'pattern', name: 'related-party-debt', label: '주주·임원 등 표기 차입 비중 큼', target: null, weight: 0.7, status: 'clear', fact: `차입금 ${Math.round(d.borrowings)}이 부채의 ${d.shareOfLiabilities}%이고 그중 주주·임원 등으로 표기된 차입이 ${d.relatedShareOfBorrowings}%${d.impliedRatePct !== null ? `, 이자비용/평균 차입금 ≈ ${d.impliedRatePct}%` : ''}`, note: '계정 이름으로 찾은 값입니다. 실제 계약·이자 조건은 확인이 필요합니다' });
+  // 증감 분해에서 나온 패턴(전기 대비 "어디서 변했는가"). 분해 합계가 보고값과 맞지 않으면(경고) 쓰지 않는다.
+  const dc = fin.decomposition;
+  if (dc && dc.available && !dc.warnings.some((w) => /다릅니다/.test(w))) {
+    const op = dc.operating, sgaB = op.bridge.find((b) => /판관비/.test(b.name)), mgB = op.bridge.find((b) => /마진/.test(b.name));
+    if (op.delta < 0 && sgaB && sgaB.shareOfChangePct >= 50) {
+      const top = (dc.sgaItems || [])[0];
+      out.push({ type: 'pattern', name: 'sga-driven-decline', label: '영업이익 감소의 절반 이상이 판관비 증가', target: null, weight: 0.7, status: 'clear',
+        fact: `영업이익 ${op.delta} 감소 중 판관비 증가가 ${sgaB.shareOfChangePct}%${top ? `, 판관비 항목 중 ${top.label} ${top.delta >= 0 ? '+' : ''}${top.delta}(판관비 증가의 ${top.shareOfSgaChangePct}%)` : ''}`, note: '계정 이름으로 찾은 값입니다. 항목 내용은 확인이 필요합니다' });
+    }
+    if (op.delta < 0 && mgB && mgB.shareOfChangePct >= 30) out.push({ type: 'pattern', name: 'gross-margin-decline', label: '매출총이익률 하락이 영업이익 감소의 큰 부분', target: null, weight: 0.6, status: 'clear', fact: `영업이익 감소의 ${mgB.shareOfChangePct}%가 매출총이익률 하락(마진 효과)`, note: '' });
+    const b = dc.balance;
+    if (b && b.cash && ((b.cash.changePct !== null && b.cash.changePct <= -50) || (b.cash.ofCurrentLiabilitiesPct !== null && b.cash.ofCurrentLiabilitiesPct < 20)))
+      out.push({ type: 'pattern', name: 'cash-squeeze', label: '현금성 자산 급감 또는 유동부채 대비 과소', target: null, weight: 0.65, status: 'clear', fact: `현금성 자산 ${b.cash.prior} → ${b.cash.cur}(${b.cash.changePct}%)${b.cash.ofCurrentLiabilitiesPct !== null ? `, 유동부채 대비 ${b.cash.ofCurrentLiabilitiesPct}%` : ''}`, note: '유동비율이 높아도 현금이 얇으면 지급 여력이 제한됩니다' });
+  }
   return out;
 }
 

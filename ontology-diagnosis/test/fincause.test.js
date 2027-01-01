@@ -15,7 +15,7 @@ const rep = (ratios) => ({ blocked: false, ratios });
 
 test('재무 KB는 검증을 통과하고 모든 원인에 출처·개선 방향·확인 질문이 있다', async () => {
   const kb = await loadKbFile(KB);
-  assert.strictEqual(kb.causes.length, 11);
+  assert.strictEqual(kb.causes.length, 12);
   for (const c of kb.causes) { assert.ok(c.source && c.directions.length >= 2 && c.confirm.length >= 3, c.id); assert.deepStrictEqual(c.problemTypes, ['재무']); }
 });
 
@@ -134,4 +134,19 @@ test('증감 분해: 전기 금액이 없거나 손익계산서가 없으면 하
 test('증감 분해: 분해 합계가 보고 영업이익과 다르면 경고(인식 오류를 숨기지 않음)', () => {
   const bad = IS_.map((l) => (l.label === '판매비와관리비' ? { ...l, cur: 50 } : l));
   assert.ok(decompose([...bad, ...BS_]).warnings.some((w) => /다릅니다/.test(w)));
+});
+
+test('증감 분해 패턴이 원인 후보로 이어진다: 판관비 주도 하락 → FR-12, 현금 급감 → FR-05', () => {
+  const { fromFinance } = require('../src/diagnosis/signals');
+  const { rank } = require('../src/diagnosis/match');
+  const kb = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'knowledge', 'finance-causes.draft.json'), 'utf8'));
+  const IS2 = ln('is', [['매출액', 1000, 1000, 1], ['매출원가', 900, 900, 1], ['매출총이익', 100, 100, 1], ['판매비와관리비', 90, 40, 1], ['차량유지비', 60, 10], ['영업이익', 10, 60, 1], ['당기순이익', 10, 60, 1]]);
+  const dc = decompose([...IS2, ...BS_]);
+  const sig = fromFinance({ blocked: false, ratios: [], debt: null, decomposition: dc });
+  const names = sig.map((s) => s.name);
+  assert.ok(names.includes('sga-driven-decline') && names.includes('cash-squeeze'));
+  const ids = rank(kb, sig, { topN: 12 }).top.map((x) => x.causeId);
+  assert.ok(ids.includes('FR-12') && ids.includes('FR-05'));
+  const bad = IS2.map((l) => (l.label === '판매비와관리비' ? { ...l, cur: 50 } : l));
+  assert.ok(!fromFinance({ blocked: false, ratios: [], debt: null, decomposition: decompose([...bad, ...BS_]) }).some((s) => s.name === 'sga-driven-decline'), '분해가 안 맞으면 신호를 내지 않음');
 });
