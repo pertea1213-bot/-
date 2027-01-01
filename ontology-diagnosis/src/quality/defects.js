@@ -93,9 +93,9 @@ function analyze(tables, cfg = {}) {
   bh(valid.map((t) => t.p)).forEach((q, i) => { valid[i].q = q; });
   const insufficient = tests.filter((t) => t.insufficient).length;
 
-  const confound = (t) => {
+  const confoundRefs = (t) => {
     const sub = rows.filter((r) => r.dims[t.dim] === t.value);
-    const notes = [];
+    const refs = [];
     for (const e of dimNames.filter((x) => x !== t.dim)) {
       const m = new Map();
       sub.forEach((r) => { if (r.dims[e]) m.set(r.dims[e], (m.get(r.dims[e]) || 0) + r.tot); });
@@ -103,10 +103,11 @@ function analyze(tables, cfg = {}) {
       if (!tot) continue;
       const [top, share] = [...m].sort((a, b) => b[1] - a[1])[0].map((x, i) => (i ? x / tot : x));
       const overallVals = new Set(rows.map((r) => r.dims[e]).filter(Boolean));
-      if (share >= C.confoundShare && overallVals.size >= 2) notes.push(`${t.dim}=${t.value} 생산량의 ${(share * 100).toFixed(0)}%가 ${e}=${top}에 몰려 있어 두 요인의 효과를 이 데이터만으로는 구분할 수 없음`);
+      if (share >= C.confoundShare && overallVals.size >= 2) refs.push({ dim: e, value: top, share, text: `${t.dim}=${t.value} 생산량의 ${(share * 100).toFixed(0)}%가 ${e}=${top}에 몰려 있어 두 요인의 효과를 이 데이터만으로는 구분할 수 없음` });
     }
-    return notes;
+    return refs;
   };
+  const confound = (t) => confoundRefs(t).map((x) => x.text);
 
   // 다른 '집중' 요인의 데이터를 빼고 다시 검정: 차이가 사라지면 그 요인에 딸려 높아 보였을 가능성
   const stat = (subset, dim, value) => {
@@ -118,12 +119,13 @@ function analyze(tables, cfg = {}) {
     return { rate: k / n, rest: k2 / n2, p: pTwoSided((k / n - k2 / n2) / Math.sqrt(p * (1 - p) * (1 / n + 1 / n2))) };
   };
   const hot = valid.filter((x) => x.q < C.alpha && x.rate > x.restRate);
-  const explainedBy = (t) => hot.filter((u) => u.dim !== t.dim).flatMap((u) => {
+  const explainRefs = (t) => hot.filter((u) => u.dim !== t.dim).flatMap((u) => {
     const st = stat(rows.filter((r) => r.dims[u.dim] !== u.value), t.dim, t.value);
-    if (st === null) return [`${u.dim} "${u.value}"를 제외하면 비교할 표본이 남지 않아 두 요인을 구분할 수 없음`];
-    if (st.p >= C.alpha || st.rate <= st.rest) return [`${u.dim} "${u.value}"의 데이터를 제외하면 이 차이가 유의하지 않음 → 실제 원인은 ${u.dim} "${u.value}" 쪽이고 이 항목은 딸려 높아 보이는 것일 수 있음`];
+    if (st === null) return [{ dim: u.dim, value: u.value, explained: false, text: `${u.dim} "${u.value}"를 제외하면 비교할 표본이 남지 않아 두 요인을 구분할 수 없음` }];
+    if (st.p >= C.alpha || st.rate <= st.rest) return [{ dim: u.dim, value: u.value, explained: true, text: `${u.dim} "${u.value}"의 데이터를 제외하면 이 차이가 유의하지 않음 → 실제 원인은 ${u.dim} "${u.value}" 쪽이고 이 항목은 딸려 높아 보이는 것일 수 있음` }];
     return [];
   });
+  const explainedBy = (t) => explainRefs(t).map((x) => x.text);
 
   const hypotheses = [];
   for (const t of valid.filter((x) => x.q < C.alpha).sort((a, b) => a.q - b.q)) {
@@ -134,12 +136,14 @@ function analyze(tables, cfg = {}) {
         evidence: `불량률 ${pct(t.rate)} (95% 신뢰구간 ${pct(t.ci[0])}~${pct(t.ci[1])}, ${t.n}개 중 ${t.k}개) vs 나머지 ${pct(t.restRate)}${t.rr ? `, ${t.rr.toFixed(1)}배` : ''}, 다중비교 보정 q=${t.q.toFixed(4)}`,
         verify: `${t.dim} "${t.value}"의 최근 변경 이력(조건·치구·작업표준·자재 로트) 대조 → 동일 조건 시료 재측정 → 5Why/특성요인도로 원인 후보 좁히기. 원인을 제거한 뒤 불량률이 나머지 수준으로 내려가는지 확인`,
         caveats: ['상관이며 인과가 아님', ...confound(t), ...explainedBy(t)],
+        explainedBy: explainRefs(t).filter((x) => x.explained).map(({ dim, value }) => ({ dim, value })),
+        overlaps: [...confoundRefs(t), ...explainRefs(t).filter((x) => !x.explained)].map(({ dim, value }) => ({ dim, value })),
       });
     } else {
       hypotheses.push({ kind: '우수', dim: t.dim, value: t.value, rate: t.rate, ci: t.ci, restRate: t.restRate, q: t.q, units: t.n, defects: t.k,
         hypothesis: `${t.dim} "${t.value}"은(는) 불량이 유의하게 낮음 — 다른 곳에 이식할 수 있는 운영 방식이 있을 가능성`,
         evidence: `불량률 ${pct(t.rate)} (${pct(t.ci[0])}~${pct(t.ci[1])}) vs 나머지 ${pct(t.restRate)}, q=${t.q.toFixed(4)}`,
-        verify: '해당 대상의 작업표준·점검 방식·자재 조건을 불량이 높은 곳과 비교', caveats: confound(t) });
+        verify: '해당 대상의 작업표준·점검 방식·자재 조건을 불량이 높은 곳과 비교', caveats: confound(t), overlaps: confoundRefs(t).map(({ dim, value }) => ({ dim, value })) });
     }
   }
 

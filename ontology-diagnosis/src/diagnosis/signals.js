@@ -1,0 +1,53 @@
+'use strict';
+/* 기존 분석 결과(quality/flow)를 공통 "신호"로 바꾼다. 신호 = 데이터가 확인한 사실. 원인은 여기서 말하지 않는다. */
+
+const uniq = (a) => [...new Map(a.map((x) => [`${x.dim}\u0000${x.value}`, x])).values()];
+const SEP = '분리하려면 다른 요인 조합의 생산 기록(예: 같은 작업자가 다른 설비에서 한 작업)이나 교차 투입 시험이 필요함';
+const pct = (x) => `${(x * 100).toFixed(2)}%`;
+const W = { hot: 1.0, 'hot-overlap': 0.6, 'hot-explained': 0.25, 'period-out': 0.5, persistent: 0.6, diffuse: 0.6, rework: 0.6, 'process-defect': 0.8 };
+
+function fromQuality(q, { target = null } = {}) {
+  const out = [];
+  if (!q.ok) return out;
+  for (const h of q.hypotheses) {
+    if (h.kind === '집중') {
+      const ex = uniq(h.explainedBy || []), ov = uniq(h.overlaps || []).filter((o) => !ex.some((e) => e.dim === o.dim && e.value === o.value));
+      const explained = ex.length > 0, overlap = ov.length > 0;
+      out.push({
+        type: 'hot', dim: h.dim, value: h.value, target: `${h.dim} ${h.value}`, weight: explained ? W['hot-explained'] : overlap ? W['hot-overlap'] : W.hot,
+        status: explained ? 'explained' : overlap ? 'overlap' : 'clear',
+        fact: `${h.dim} ${h.value}: 불량률 ${pct(h.rate)} vs 나머지 ${pct(h.restRate)} (${h.rr ? h.rr.toFixed(1) + '배, ' : ''}q=${h.q.toFixed(4)}, ${h.units}개)`,
+        note: explained ? `${ex.map((x) => `${x.dim} ${x.value}`).join(', ')}에 딸려 높아 보일 수 있음 — 원인은 그쪽일 가능성` : overlap ? `${ov.map((x) => `${x.dim} ${x.value}`).join(', ')}와 생산이 겹쳐 효과를 분리할 수 없음(경쟁 가설). ${SEP}` : '',
+        rate: h.rate, restRate: h.restRate,
+      });
+    } else if (h.kind === '우수') {
+      out.push({ type: 'good', dim: h.dim, value: h.value, target: `${h.dim} ${h.value}`, weight: 0, status: uniq(h.overlaps || []).length ? 'overlap' : 'clear',
+        fact: `${h.dim} ${h.value}: 불량률 ${pct(h.rate)} vs 나머지 ${pct(h.restRate)} (q=${h.q.toFixed(4)})`, note: uniq(h.overlaps || []).length ? `${uniq(h.overlaps).map((x) => `${x.dim} ${x.value}`).join(', ')}와 겹쳐 있어 이 대상의 효과인지 불확실` : '' });
+    }
+  }
+  const per = q.periods || [];
+  const outs = per.filter((p) => p.out);
+  if (outs.length) {
+    out.push({ type: 'period-out', target: null, weight: W['period-out'], status: 'clear', fact: `관리한계(3σ)를 넘은 기간 ${outs.length}개: ${outs.map((p) => `${p.period}(${pct(p.rate)})`).join(', ')}`, note: '' });
+    let run = 0, best = 0;
+    for (const p of per) { run = p.out ? run + 1 : 0; best = Math.max(best, run); }
+    if (best >= 3) out.push({ type: 'persistent', target: null, weight: W.persistent, status: 'clear', fact: `관리한계 이탈이 ${best}개 기간 연속됨(일시적 변동이 아닌 지속 상태)`, note: '' });
+  }
+  const hotClear = out.filter((s) => s.type === 'hot' && s.status !== 'explained');
+  if (target !== null && q.overall.rate > target && !hotClear.length) {
+    out.push({ type: 'diffuse', target: null, weight: W.diffuse, status: 'clear', fact: `전체 불량률 ${pct(q.overall.rate)}가 목표 ${pct(target)}보다 높은데 특정 설비·작업자 등에 집중된 곳이 없음(전반적·시스템 수준 문제 가능성)`, note: '' });
+  }
+  return out;
+}
+
+function fromFlow(f) {
+  const out = [];
+  if (!f || !f.ok) return out;
+  for (const h of f.hypotheses) {
+    if (h.kind === '불량집중') out.push({ type: 'process-defect', dim: '공정', value: h.process, target: `공정 ${h.process}`, weight: W['process-defect'], status: 'clear', fact: `공정 ${h.process}: ${h.evidence}`, note: '' });
+    else if (h.kind === '재작업') out.push({ type: 'rework', target: h.process, weight: W.rework, status: 'clear', fact: `재작업 ${h.process}: ${h.evidence}`, note: '' });
+  }
+  return out;
+}
+
+module.exports = { fromQuality, fromFlow, W };

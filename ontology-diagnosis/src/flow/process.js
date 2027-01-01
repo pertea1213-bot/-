@@ -116,6 +116,7 @@ function analyze(tables, cfg = {}) {
   const hypotheses = [];
   const fmtH = (m) => (m < 60 ? `${m.toFixed(0)}분` : `${(m / 60).toFixed(1)}시간`);
   const EPS = 1;
+  const ro = (w) => { const c = [...String(w)].pop().charCodeAt(0) - 0xac00; return c >= 0 && c <= 11171 && c % 28 !== 0 && c % 28 !== 8 ? '으로' : '로'; };
 
   // (a) 대기 병목 후보: 해당 공정 앞 대기 vs 나머지 공정의 대기
   const wt = [];
@@ -168,8 +169,8 @@ function analyze(tables, cfg = {}) {
   }
   // (d) 재작업 루프(역방향 이동)
   for (const e of edges.filter((e) => e.backward && e.lots >= 5 && e.lots / lots.size >= C.reworkRate)) {
-    hypotheses.push({ kind: '재작업', process: `${e.from}→${e.to}`, hypothesis: `"${e.from}" 이후 "${e.to}"로 되돌아가는 재작업이 반복되어 리드타임과 비용을 늘리고 있을 가능성`,
-      evidence: `전체 로트의 ${(100 * e.lots / lots.size).toFixed(1)}% (${e.lots}/${lots.size}개)가 ${e.from}→${e.to}로 역행`, verify: `역행한 로트의 사유 코드(불량 유형, 규격 이탈)를 모아 상위 사유를 확인하고, 원공정(${e.to})의 조건과 대조`, caveats: ['역행 판정은 로트 내 평균 공정 순서 기준이라 정상적인 분기 공정도 역행으로 보일 수 있음'] });
+    hypotheses.push({ kind: '재작업', process: `${e.from}→${e.to}`, hypothesis: `"${e.from}" 이후 "${e.to}"${ro(e.to)} 되돌아가는 재작업이 반복되어 리드타임과 비용을 늘리고 있을 가능성`,
+      evidence: `전체 로트의 ${(100 * e.lots / lots.size).toFixed(1)}% (${e.lots}/${lots.size}개)가 ${e.from}→${e.to}${ro(e.to)} 역행`, verify: `역행한 로트의 사유 코드(불량 유형, 규격 이탈)를 모아 상위 사유를 확인하고, 원공정(${e.to})의 조건과 대조`, caveats: ['역행 판정은 로트 내 평균 공정 순서 기준이라 정상적인 분기 공정도 역행으로 보일 수 있음'] });
   }
   // (e) 흐름 효율
   const fe = median(leadFlow);

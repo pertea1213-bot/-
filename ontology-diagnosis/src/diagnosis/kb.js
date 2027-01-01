@@ -1,0 +1,37 @@
+'use strict';
+const fs = require('fs');
+
+const SIGNALS = new Set(['hot', 'period-out', 'persistent', 'diffuse', 'rework', 'process-defect']);
+const HORIZON = new Set(['즉시', '단기', '중기']);
+
+function validate(kb) {
+  const err = [];
+  if (!kb || !Array.isArray(kb.causes) || !kb.causes.length) throw new Error('지식베이스에 causes 배열이 없습니다.');
+  const ids = new Set();
+  for (const c of kb.causes) {
+    const at = `원인 ${c.id || '(id 없음)'}`;
+    if (!c.id) err.push(`${at}: id가 없습니다.`);
+    else if (ids.has(c.id)) err.push(`${at}: id가 중복됩니다.`);
+    ids.add(c.id);
+    if (!c.name) err.push(`${at}: name이 없습니다.`);
+    if (!Array.isArray(c.triggers) || !c.triggers.length) err.push(`${at}: triggers가 없습니다.`);
+    for (const t of c.triggers || []) if (!SIGNALS.has(t.signal)) err.push(`${at}: 알 수 없는 신호 "${t.signal}" (허용: ${[...SIGNALS].join(', ')})`);
+    if (!Array.isArray(c.directions) || !c.directions.length) err.push(`${at}: directions(개선 방향)가 없습니다.`);
+    for (const d of c.directions || []) if (!HORIZON.has(d.horizon)) err.push(`${at}: horizon은 즉시/단기/중기 중 하나여야 합니다 ("${d.horizon}").`);
+    const q = new Set();
+    for (const f of c.confirm || []) {
+      if (!f.id || q.has(f.id)) err.push(`${at}: 확인 질문 id가 없거나 중복됩니다.`);
+      q.add(f.id);
+      if (!['yes', 'no'].includes(f.supports)) err.push(`${at}: 질문 ${f.id}의 supports는 yes/no 여야 합니다.`);
+    }
+    if (!c.source) err.push(`${at}: source(출처·근거)가 비어 있습니다. 근거 없는 규칙은 허용하지 않습니다.`);
+  }
+  if (err.length) throw new Error('지식베이스 검증 실패:\n - ' + err.join('\n - '));
+  return kb;
+}
+
+function loadKb(file) {
+  return validate(JSON.parse(fs.readFileSync(file, 'utf8')));
+}
+
+module.exports = { loadKb, validate };

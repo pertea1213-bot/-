@@ -1,0 +1,65 @@
+'use strict';
+/* 신호 × 지식베이스 → 원인 가설 순위. 확률처럼 보이는 숫자는 내지 않고 강/중/약으로만 표시한다. */
+
+const band = (s) => (s >= 0.8 ? '강' : s >= 0.5 ? '중' : '약');
+const combine = (ws) => 1 - ws.reduce((a, w) => a * (1 - Math.min(w, 0.95)), 1);
+const fill = (t, target) => String(t).replace(/\{target\}/g, target || '해당 대상');
+
+function matches(trig, s) {
+  if (trig.signal === 'hot') return s.type === 'hot' && (trig.dim === '*' || trig.dim === s.dim);
+  return trig.signal === s.type;
+}
+
+/** answers: { "<causeId>@<target>" | "<causeId>": { q1: "yes"|"no" } } */
+function rank(kb, signals, { answers = {}, gap = null, topN = 6, perTarget = 2 } = {}) {
+  const usable = signals.filter((s) => s.type !== 'good');
+  const inst = [];
+  for (const c of kb.causes) {
+    const hit = new Map(); // target -> signals
+    const global = [];
+    for (const s of usable) {
+      if (!c.triggers.some((t) => matches(t, s))) continue;
+      if (s.target === null || s.type === 'diffuse') global.push(s);
+      else (hit.get(s.target) || hit.set(s.target, []).get(s.target)).push(s);
+    }
+    if (!hit.size && !global.length) continue;
+    const groups = hit.size ? [...hit].map(([target, ss]) => ({ target, ss: [...ss, ...global] })) : [{ target: null, ss: global }];
+    for (const g of groups) {
+      const ans = { ...(answers[c.id] || {}), ...(answers[`${c.id}@${g.target}`] || {}) };
+      let score = combine(g.ss.map((s) => s.weight));
+      const qs = c.confirm.map((q) => {
+        const a = ans[q.id] ?? null;
+        const state = a === null ? 'open' : a === q.supports ? 'supports' : 'contradicts';
+        return { id: q.id, q: fill(q.q, g.target), answer: a, state };
+      });
+      const sup = qs.filter((x) => x.state === 'supports').length, con = qs.filter((x) => x.state === 'contradicts').length;
+      score = Math.max(0, Math.min(0.99, score + 0.12 * sup - 0.25 * con));
+      const excluded = con > 0 && con >= sup + 1 && con >= Math.ceil(qs.length / 2);
+      const reqs = (c.requirements || []).map((id) => {
+        const r = gap && gap.results.find((x) => x.req.id === id);
+        return { id, title: r ? r.req.title : null, status: r ? r.status : '미점검' };
+      });
+      inst.push({
+        causeId: c.id, category: c.category, name: c.name, description: c.description, target: g.target, score, strength: excluded ? '배제 후보' : band(score),
+        signals: g.ss.map((s) => ({ type: s.type, fact: s.fact, note: s.note, status: s.status })), questions: qs,
+        openQuestions: qs.filter((x) => x.state === 'open').length,
+        directions: c.directions.map((d) => ({ horizon: d.horizon, action: fill(d.action, g.target), metric: fill(d.metric, g.target) })),
+        cross: c.cross, requirements: reqs, source: c.source, status: c.status, excluded,
+        weakEvidence: g.ss.every((s) => s.status === 'explained'),
+      });
+    }
+  }
+  inst.sort((a, b) => (a.excluded - b.excluded) || (b.score - a.score) || a.causeId.localeCompare(b.causeId) || String(a.target).localeCompare(String(b.target)));
+  // 같은 대상에 후보가 몰려 경쟁 가설을 밀어내지 않도록 대상당 최대 perTarget개만 상위에 올린다
+  const cnt = new Map(), top = [];
+  for (const x of inst.filter((y) => !y.excluded)) {
+    if (top.length >= topN) break;
+    const k = x.target ?? '';
+    if (x.target && (cnt.get(k) || 0) >= perTarget) continue;
+    cnt.set(k, (cnt.get(k) || 0) + 1);
+    top.push(x);
+  }
+  return { top, rest: inst.filter((x) => !top.includes(x)), all: inst };
+}
+
+module.exports = { rank, band };
