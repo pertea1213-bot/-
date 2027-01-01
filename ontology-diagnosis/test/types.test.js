@@ -73,3 +73,20 @@ test('품질 보고서(md/html)에 파레토와 유형 가설이 들어간다', 
   assert.ok(Q.toMarkdown(r).includes('불량 유형 (파레토)') && Q.toMarkdown(r).includes('치수불량'));
   assert.ok(Q.toHtml(r).includes('불량 유형 (파레토)'));
 });
+
+test('같은 날 같은 설비에서 같은 수량의 로트가 여러 번 생산되어도 분모를 줄이지 않는다 (유형 열이 있어도)', async () => {
+  const rows = ['일자,설비,불량유형,생산수량,불량수량'];
+  for (let d = 1; d <= 20; d++) for (const e of ['A', 'B']) for (let lot = 0; lot < 2; lot++) rows.push(`2024-01-${String(d).padStart(2, '0')},${e},외관불량,1000,${e === 'B' ? 40 : 10}`);
+  const r = Q.analyze(await csv(rows.join('\n')));
+  assert.strictEqual(r.overall.units, 80000, '로트를 한 기록으로 합쳐 분모를 줄이면 안 됨');
+  assert.ok(!r.warnings.some((w) => w.includes('한 번만 집계')));
+});
+
+test('유형별 분할 기록이 섞여 있을 때: 분할된 날만 합치고 나머지는 그대로 센다', async () => {
+  const rows = ['일자,설비,불량유형,생산수량,불량수량'];
+  for (let d = 1; d <= 10; d++) rows.push(`2024-02-${String(d).padStart(2, '0')},A,치수불량,500,5`, `2024-02-${String(d).padStart(2, '0')},A,외관불량,500,7`);
+  for (let d = 11; d <= 20; d++) rows.push(`2024-02-${String(d).padStart(2, '0')},A,치수불량,500,5`);
+  const r = Q.analyze(await csv(rows.join('\n')));
+  assert.strictEqual(r.overall.units, 10000);
+  assert.strictEqual(r.overall.defects, 10 * 12 + 10 * 5);
+});

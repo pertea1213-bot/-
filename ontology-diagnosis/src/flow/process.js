@@ -2,7 +2,7 @@
 const { normKey } = require('../util');
 const { parseNum } = require('../finance/statements');
 const { bh, pTwoSided } = require('../quality/defects');
-const { findCol, findHeader, isSummaryRow } = require('../tableutil');
+const { findCol, findHeader, isSummaryRow, isGuideSheet } = require('../tableutil');
 
 const COLS = {
   lot: ['로트', '로트번호', '로트no', '로트명', 'lot', 'lotno', 'lotid', '작업지시', '작업지시번호', '지시번호', '배치', 'batch'],
@@ -102,9 +102,10 @@ function analyze(tables, cfg = {}) {
   const warnings = [];
   const cal = C.calendar || null;
   const gapMin = (a, b) => (cal ? workMinutes(a, b, cal) : b - a);
-  const parsed = tables.map((t) => parseTable(t.rows)).filter(Boolean);
+  const parsed = tables.filter((t) => !isGuideSheet(t.sheet)).map((t) => parseTable(t.rows)).filter(Boolean);
   if (!parsed.length) return { ok: false, warnings: ['공정 흐름을 읽을 수 없습니다. 필요한 열: 로트번호, 공정, 시작시각, 종료시각 (선택: 투입수량, 불량수량, 순서).'], hypotheses: [] };
   const all = parsed.flat();
+  if (!all.length) return { ok: false, warnings: ['데이터 행이 없습니다(머리글만 있는 빈 양식인지 확인하세요).'], hypotheses: [] };
   const rows = all.filter((r) => r.lot && r.proc && r.s && r.e && r.e.min >= r.s.min);
   const dropped = all.length - rows.length;
   if (dropped) warnings.push(`로트·공정·시각이 없거나 종료가 시작보다 빠른 행 ${dropped}개를 제외했습니다.`);

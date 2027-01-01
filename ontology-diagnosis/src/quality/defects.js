@@ -1,7 +1,7 @@
 'use strict';
 const { normKey } = require('../util');
 const { parseNum } = require('../finance/statements');
-const { findHeader, isSummaryRow } = require('../tableutil');
+const { findHeader, isSummaryRow, isGuideSheet } = require('../tableutil');
 
 const COLS = {
   total: ['생산수량', '생산량', '검사수량', '검사수', '검사량', '투입수량', '투입량', '작업수량', '처리량', '총수량', '수량', 'total', 'produced', 'inspected', 'qty'],
@@ -57,24 +57,26 @@ function parseTable(rows) {
     if (def === null) continue;
     const dv = {};
     dims.forEach((d) => { const v = String(r[d.idx] ?? '').trim(); if (v) dv[d.name] = v; });
-    data.push({ def, tot, dims: dv, date: dates >= 0 ? String(r[dates] ?? '').trim().replace(/[./]/g, '-') : '' });
+    data.push({ def, tot, dims: dv, type: tyi >= 0 ? String(r[tyi] ?? '').trim() : '', date: dates >= 0 ? String(r[dates] ?? '').trim().replace(/[./]/g, '-') : '' });
   }
-  // 불량유형별로 행이 나뉜 표: 같은 날짜·구분에 생산수량이 반복되면 한 번만 센다(분모 중복 방지)
+  // 불량유형별로 나뉜 행: 같은 날짜·구분 안에서 "서로 다른 유형이 한 번씩" 나오고 생산수량이 같을 때만
+  // 한 기록을 유형별로 쪼갠 것으로 보아 생산수량을 한 번만 센다. 같은 유형이 반복되면(같은 날 같은 설비의 여러 로트 등) 별개 기록이므로 그대로 더한다.
   let collapsed = 0;
   if (tyi >= 0 && ti >= 0) {
     const m = new Map();
     for (const r of data) {
       const k = `${r.date}\u0000${Object.entries(r.dims).map(([a, b]) => `${a}=${b}`).join('|')}`;
-      const g = m.get(k);
-      if (!g) m.set(k, { ...r, _tots: [r.tot] });
-      else { g.def += r.def; g._tots.push(r.tot); }
+      (m.get(k) || m.set(k, []).get(k)).push(r);
+    }
+    const out = [];
+    for (const g of m.values()) {
+      const types = g.map((r) => r.type);
+      const split = g.length > 1 && new Set(types).size === g.length && types.every(Boolean) && g.every((r) => r.tot === g[0].tot);
+      if (split) { out.push({ def: g.reduce((a, r) => a + r.def, 0), tot: g[0].tot, dims: g[0].dims, type: '', date: g[0].date }); collapsed += g.length - 1; }
+      else out.push(...g);
     }
     data.length = 0;
-    for (const g of m.values()) {
-      const same = g._tots.every((x) => x === g._tots[0]);
-      if (g._tots.length > 1) collapsed += same ? g._tots.length - 1 : 0;
-      data.push({ def: g.def, tot: same ? g.tot : g._tots.reduce((a, b) => a + (b ?? 0), 0), dims: g.dims, date: g.date });
-    }
+    data.push(...out);
   }
   return { hasTotal: ti >= 0 || gi >= 0, dims: dims.map((d) => d.name), data, summaries, goodBasis: ti < 0 && gi >= 0, collapsed };
 }
@@ -82,10 +84,10 @@ function parseTable(rows) {
 function analyze(tables, cfg = {}) {
   const C = { ...CFG, ...cfg };
   const warnings = [];
-  const parsed = tables.map((t) => parseTable(t.rows)).filter(Boolean);
+  const parsed = tables.filter((t) => !isGuideSheet(t.sheet)).map((t) => parseTable(t.rows)).filter(Boolean);
   if (!parsed.length) return { ok: false, warnings: ['불량수량 열이 있는 표를 찾지 못했습니다. 필요한 열: 불량수량, 생산수량(또는 검사수량), 그리고 공정/설비/작업자/협력사 등 구분 열.'], hypotheses: [] };
   const col = parsed.reduce((a, p) => a + p.collapsed, 0);
-  if (col) warnings.push(`불량유형별로 나뉜 행 ${col}개의 생산수량은 같은 날짜·구분에서 한 번만 집계했습니다(분모 중복 방지). 유형별 행의 생산수량이 서로 다르면 합산했으므로 원본 확인이 필요합니다.`);
+  if (col) warnings.push(`불량유형별로 나뉜 행 ${col}개의 생산수량은 같은 날짜·구분에서 한 번만 집계했습니다(분모 중복 방지). 같은 날짜·구분에 같은 유형 행이 반복되는 경우는 별개 기록으로 보고 그대로 더했습니다.`);
   const sm = parsed.reduce((a, p) => a + p.summaries, 0);
   if (sm) warnings.push(`합계·소계 행 ${sm}개를 제외했습니다(이중 집계 방지).`);
   if (parsed.some((p) => p.goodBasis)) warnings.push('생산수량 열이 없어 분모를 양품수량 + 불량수량으로 계산했습니다.');
@@ -95,6 +97,7 @@ function analyze(tables, cfg = {}) {
   const dropped = withTotal.flatMap((p) => p.data).length - rows.length;
   if (dropped) warnings.push(`생산수량이 없거나 불량수량이 생산수량을 넘는 행 ${dropped}개를 제외했습니다.`);
   const N = rows.reduce((a, r) => a + r.tot, 0), K = rows.reduce((a, r) => a + r.def, 0);
+  if (!rows.length) return { ok: false, warnings: [...warnings, '데이터 행이 없습니다(머리글만 있는 빈 양식인지 확인하세요).'], hypotheses: [] };
   if (!N || K === 0) return { ok: true, overall: { units: N, defects: K, rate: 0 }, warnings: [...warnings, '불량이 0건이라 비교할 대상이 없습니다.'], hypotheses: [], groups: [], periods: [] };
 
   const dimNames = [...new Set(withTotal.flatMap((p) => p.dims))];

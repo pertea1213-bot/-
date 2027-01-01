@@ -108,3 +108,39 @@ test('문제 진단이 지저분한 엑셀을 끝까지 처리한다 (E2형 집�
   for (const e of ['.html', '.json', '.md']) fs.rmSync(out + e, { force: true });
   fs.rmSync(f, { force: true });
 });
+
+test('입력 양식: 생성한 빈 양식은 머리글만 있어 "데이터 없음"으로 처리되고, 채우면 그대로 분석된다', async () => {
+  const { spawnSync } = require('child_process');
+  const bin = path.join(__dirname, '..', 'bin', 'template.js');
+  const d = tmp('tpl-d.xlsx'), f = tmp('tpl-f.xlsx');
+  assert.strictEqual(spawnSync('node', [bin, 'defects', d]).status, 0);
+  assert.strictEqual(spawnSync('node', [bin, 'flow', f]).status, 0);
+  assert.strictEqual(spawnSync('node', [bin, '없는종류']).status, 2);
+  // 빈 양식: 예시 행이 데이터로 섞이지 않아야 함
+  const qe = Q.analyze(await tables(d)), fe = F.analyze(await tables(f));
+  assert.strictEqual(qe.ok, false, '예시가 데이터로 읽히면 안 됨');
+  assert.ok(qe.warnings.some((w) => w.includes('데이터 행이 없습니다')));
+  assert.strictEqual(fe.ok, false);
+  assert.ok(fe.warnings.some((w) => w.includes('데이터 행이 없습니다')));
+  // 양식에 데이터를 채우면 분석됨
+  const wb = new ExcelJS.Workbook(); await wb.xlsx.readFile(d);
+  const ws = wb.getWorksheet('불량데이터');
+  for (let i = 0; i < 40; i++) for (const e of ['E1', 'E2']) ws.addRow([`2024-01-${String(1 + (i % 28)).padStart(2, '0')}`, 'P1', e, 'W1', 'V1', '외관불량', 1000, e === 'E2' ? 50 : 10]);
+  await wb.xlsx.writeFile(d);
+  const r = Q.analyze(await tables(d));
+  assert.ok(r.ok && r.overall.units === 80000 && r.hypotheses.some((h) => h.kind === '집중' && h.value === 'E2'));
+  fs.rmSync(d, { force: true }); fs.rmSync(f, { force: true });
+});
+
+test('설명용 시트(작성법 등)는 데이터에서 제외하되, CSV 파일명에 notes가 있어도 데이터는 버리지 않는다', async () => {
+  const { isGuideSheet } = require('../src/tableutil');
+  assert.ok(isGuideSheet('a.xlsx#작성법') && isGuideSheet('a.xlsx#사용법') && isGuideSheet('a.xlsx#README'));
+  assert.ok(!isGuideSheet('a.xlsx#불량데이터') && !isGuideSheet('defect_notes.csv') && !isGuideSheet('메모.csv'));
+  const f = tmp('g.xlsx'); const wb = new ExcelJS.Workbook();
+  const a = wb.addWorksheet('설명'); a.addRow(['설비', '생산수량', '불량수량']); a.addRow(['X', 100000, 99999]);
+  const b = wb.addWorksheet('데이터'); b.addRow(['설비', '생산수량', '불량수량']); for (let i = 0; i < 20; i++) { b.addRow(['A', 1000, 10]); b.addRow(['B', 1000, 40]); }
+  await wb.xlsx.writeFile(f);
+  const r = Q.analyze(await tables(f));
+  assert.strictEqual(r.overall.units, 40000, '설명 시트의 숫자가 섞이면 안 됨');
+  fs.rmSync(f, { force: true });
+});

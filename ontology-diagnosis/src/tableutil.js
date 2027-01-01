@@ -27,4 +27,9 @@ function isSummaryRow(r) {
   return r.slice(0, 3).some((c) => { const k = normKey(String(c ?? '')); return k && (SUMMARY.has(k) || /^(합계|소계|총계|total|subtotal)\d*$/.test(k)); });
 }
 
-module.exports = { findCol, findHeader, isSummaryRow };
+/** 설명·메모용 시트(작성법, 사용법, 안내, 설명, README, 메모)는 데이터가 아니다 */
+const GUIDE_SHEET = /(작성법|사용법|안내|설명|읽어|guide|readme|instruction|메모|note)/i;
+// 엑셀 시트 이름(파일명#시트명)에만 적용한다. CSV 파일명에 'notes'가 들어 있다고 데이터를 버리면 안 된다.
+const isGuideSheet = (name) => String(name || '').includes('#') && GUIDE_SHEET.test(String(name).split('#').pop());
+
+module.exports = { findCol, findHeader, isSummaryRow, isGuideSheet };

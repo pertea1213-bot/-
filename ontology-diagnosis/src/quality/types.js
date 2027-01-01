@@ -1,6 +1,6 @@
 'use strict';
 /* 불량 유형 분석: 파레토 + "어느 요인에서 어느 유형이 두드러지는가". 분모(생산수량) 없이 불량 구성비만으로 검정한다. */
-const { findHeader, findCol, isSummaryRow } = require('../tableutil');
+const { findHeader, findCol, isSummaryRow, isGuideSheet } = require('../tableutil');
 const { parseNum } = require('../finance/statements');
 
 const TYPE_COLS = ['불량유형', '불량 유형', '불량명', '불량종류', '불량내용', '불량항목', '불량코드', '불량사유', '결함유형', '결함종류', '결함', 'defecttype', 'defectcode', 'defectname', 'ngtype', 'ngcode'];
@@ -10,6 +10,7 @@ const CFG = { alpha: 0.05, minDefectsPerValue: 30, minTypeCount: 10, minRatio: 1
 function parseRows(tables, DIMS) {
   const out = [];
   for (const t of tables) {
+    if (isGuideSheet(t.sheet)) continue;
     const h = findHeader(t.rows, [TYPE_COLS, DEF_COLS]);
     if (!h) continue;
     const ti = findCol(h.head, TYPE_COLS), di = findCol(h.head, DEF_COLS);
