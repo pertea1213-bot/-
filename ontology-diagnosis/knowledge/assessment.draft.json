@@ -453,7 +453,10 @@
    "priority": "필수",
    "action": "가동률·생산성·납기 준수율 KPI를 정의하고 주간 집계",
    "requirement": "PD02",
-   "sub": "공정관리"
+   "sub": "공정관리",
+   "requires": [
+    "PD10"
+   ]
   },
   {
    "id": "PD03",
@@ -462,7 +465,10 @@
    "priority": "필수",
    "action": "납기 지연 건을 기록하고 원인을 분류해 월간 검토",
    "requirement": "PD03",
-   "sub": "계획·일정"
+   "sub": "계획·일정",
+   "requires": [
+    "PD10"
+   ]
   },
   {
    "id": "PD04",
@@ -498,7 +504,10 @@
    "question": "수주·재고를 반영한 주간 단위 생산 일정이 공유되는가?",
    "priority": "필수",
    "action": "주간 생산 일정표를 현장과 영업이 함께 확인",
-   "requirement": null
+   "requirement": null,
+   "requires": [
+    "PD01"
+   ]
   },
   {
    "id": "PD08",
@@ -507,7 +516,10 @@
    "question": "긴급 주문·변경이 생기면 일정 조정 규칙이 있는가?",
    "priority": "권장",
    "action": "긴급 주문 접수·조정 기준과 승인자 정의",
-   "requirement": null
+   "requirement": null,
+   "requires": [
+    "PD07"
+   ]
   },
   {
    "id": "PD09",
@@ -534,7 +546,10 @@
    "question": "공정 흐름도와 병목 공정을 파악하고 있는가?",
    "priority": "권장",
    "action": "공정 흐름도 작성과 공정별 처리 시간 측정",
-   "requirement": null
+   "requirement": null,
+   "requires": [
+    "PD10"
+   ]
   },
   {
    "id": "PD12",
@@ -552,7 +567,10 @@
    "question": "설비 가동률·고장 정지 시간을 측정하는가?",
    "priority": "권장",
    "action": "설비별 정지 시간을 사유와 함께 집계",
-   "requirement": null
+   "requirement": null,
+   "requires": [
+    "PD12"
+   ]
   },
   {
    "id": "PD14",
@@ -561,7 +579,10 @@
    "question": "주요 설비의 예비품·대체 수단이 정해져 있는가?",
    "priority": "권장",
    "action": "핵심 설비별 예비품과 긴급 대응 절차 정리",
-   "requirement": null
+   "requirement": null,
+   "requires": [
+    "PD12"
+   ]
   },
   {
    "id": "PD15",
@@ -588,7 +609,10 @@
    "question": "재고 차이(전산 대비 실사)를 분석하고 원인을 조치하는가?",
    "priority": "권장",
    "action": "실사 차이 원인 분류와 재발 방지",
-   "requirement": null
+   "requirement": null,
+   "requires": [
+    "PD15"
+   ]
   },
   {
    "id": "PD18",
@@ -633,7 +657,10 @@
    "question": "외주 발주 사양·검수 기준이 문서로 전달되는가?",
    "priority": "필수",
    "action": "발주서에 사양·검수 기준을 명시",
-   "requirement": null
+   "requirement": null,
+   "requires": [
+    "PD21"
+   ]
   },
   {
    "id": "PD23",
@@ -642,7 +669,10 @@
    "question": "협력사 납기·품질 실적을 집계해 피드백하는가?",
    "priority": "권장",
    "action": "협력사별 월간 실적 집계와 면담",
-   "requirement": null
+   "requirement": null,
+   "requires": [
+    "PD21"
+   ]
   },
   {
    "id": "PD24",

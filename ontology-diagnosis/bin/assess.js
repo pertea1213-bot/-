@@ -5,7 +5,7 @@ const path = require('path');
 const { readCorpus } = require('../src/loader');
 const A = require('../src/assess');
 const R = require('../src/assess/report');
-const { loadKbFile } = require('../src/diagnosis/kb');
+const { loadKbFile, validate } = require('../src/diagnosis/kb');
 const { rank } = require('../src/diagnosis/match');
 const { fromAssess } = require('../src/diagnosis/signals');
 const DR = require('../src/diagnosis/report');
@@ -22,7 +22,7 @@ const HELP = `자체·공동 진단 (기업이 스스로, 또는 컨설턴트와
   --finance 파일...      재무제표: 재무 데이터 기반 수준과 응답·데이터 불일치 점검
     --benchmark 기준표 [--industry 업종] [--size 규모] [--stat mean|median]   (--finance와 함께)
   --bank 파일            문항 은행(기본: knowledge/assessment.draft.json — 초안)
-  --kb 파일              점검 결과 → 원인 가설 지식베이스(기본: knowledge/quality-assess-causes.draft.json — 품질 영역 초안)
+  --kb 파일              점검 결과 → 원인 가설 지식베이스(기본: knowledge/quality-assess-causes + production-assess-causes — 품질·생산 초안)
   --answers 답변.json    확인 질문 답변({"QX-02":{"q1":"yes"}})으로 원인 순위 조정
   --no-causes            원인 가설 단계를 건너뜀
   --company 이름         보고서에 표시할 이름(선택)
@@ -101,11 +101,17 @@ const HELP = `자체·공동 진단 (기업이 스스로, 또는 컨설턴트와
   }
   const rep = A.analyze(bank, resp, opts);
   if (!o.noCauses) {
-    const kb = await loadKbFile(o.kb || path.join(__dirname, '..', 'knowledge', 'quality-assess-causes.draft.json'));
+    let kb;
+    if (o.kb) kb = await loadKbFile(o.kb);
+    else {
+      const ks = [];
+      for (const f of ['quality-assess-causes.draft.json', 'production-assess-causes.draft.json']) ks.push(await loadKbFile(path.join(__dirname, '..', 'knowledge', f)));
+      kb = validate({ name: '품질·생산 체계 원인·개선 지식베이스 (초안)', version: ks.map((k) => k.version).join(' + '), note: ks.map((k) => k.note).join(' / '), causes: ks.flatMap((k) => k.causes) });
+    }
     const signals = fromAssess(rep);
     const answers = o.answers ? JSON.parse(fs.readFileSync(o.answers, 'utf8')) : {};
     const ranked = rank(kb, signals, { answers, topN: 6 });
-    const notice = ['이 결과는 자체·공동 진단의 낮은 점수에서 끌어낸 원인 후보이며 원인이 확정된 것이 아닙니다. 설문(판단)에서 나온 신호라 데이터 신호보다 약하게 다루며, "증거 강도"는 상대 표시입니다.', '원인 후보와 개선 방향은 품질 영역 초안 지식베이스에서 나옵니다. 귀사 방법론으로 교체하기 전에는 일반론입니다. 다른 영역(인사·생산·재무·마케팅)은 아직 원인 지식베이스가 없어 점수만 제공됩니다.'];
+    const notice = ['이 결과는 자체·공동 진단의 낮은 점수에서 끌어낸 원인 후보이며 원인이 확정된 것이 아닙니다. 설문(판단)에서 나온 신호라 데이터 신호보다 약하게 다루며, "증거 강도"는 상대 표시입니다.', '원인 후보와 개선 방향은 품질·생산 영역 초안 지식베이스에서 나옵니다. 귀사 방법론으로 교체하기 전에는 일반론입니다. 다른 영역(인사·재무·마케팅)은 아직 원인 지식베이스가 없어 점수만 제공됩니다.'];
     const warn = resp.warnings.slice();
     if (/draft|초안/i.test(`${kb.version} ${kb.name}`)) warn.push('지식베이스가 초안입니다.');
     const drep = DR.build({ problem: '품질 체계 약점의 원인 가설', target: null, q: null, flow: null, signals, ranked, kb, gapUsed: false, noGapWarn: true, warnings: warn, notice });

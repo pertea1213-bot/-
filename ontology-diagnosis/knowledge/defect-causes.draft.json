@@ -17,6 +17,14 @@
     {
      "signal": "hot",
      "dim": "라인"
+    },
+    {
+     "signal": "assess",
+     "item": "PD04"
+    },
+    {
+     "signal": "assess",
+     "item": "PD12"
     }
    ],
    "confirm": [
@@ -86,6 +94,14 @@
       "정밀",
       "변형"
      ]
+    },
+    {
+     "signal": "assess",
+     "item": "PD12"
+    },
+    {
+     "signal": "assess",
+     "item": "PD13"
     }
    ],
    "confirm": [
@@ -275,6 +291,14 @@
       "체결",
       "오기입"
      ]
+    },
+    {
+     "signal": "assess",
+     "item": "PD09"
+    },
+    {
+     "signal": "assess",
+     "item": "PD10"
     }
    ],
    "confirm": [
@@ -513,6 +537,14 @@
     {
      "signal": "hot",
      "dim": "협력사"
+    },
+    {
+     "signal": "assess",
+     "item": "PD22"
+    },
+    {
+     "signal": "assess",
+     "item": "PD15"
     }
    ],
    "confirm": [

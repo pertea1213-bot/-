@@ -181,3 +181,38 @@ test('원인 보고서: 설문 신호는 "데이터가 확인한 사실"이 아�
   assert.ok(!md.includes('통계적으로 유의한 집중·이탈 신호가 없습니다'));
   assert.ok(DR.toHtml(d).includes('판단이며 데이터가 아님'));
 });
+
+// ───── 생산 영역 ─────
+const pkb = loadKb(path.join(__dirname, '..', 'knowledge', 'production-assess-causes.draft.json'));
+const PIDS = bank.items.filter((i) => i.area === '생산').map((i) => i.id);
+
+test('생산 KB: 모든 생산 문항이 원인에 연결되고, 연결 대상(불량 원인·문항)이 존재한다', () => {
+  const used = new Set(pkb.causes.flatMap((c) => c.triggers.map((t) => t.item)));
+  for (const id of PIDS) assert.ok(used.has(id), `${id}가 어느 원인에도 연결되지 않음`);
+  for (const id of used) assert.ok(PIDS.includes(id), `${id}는 생산 문항이 아님`);
+  const dids = new Set(dkb.causes.map((c) => c.id));
+  for (const c of pkb.causes) { for (const r of c.related) assert.ok(dids.has(r), `${c.id} → ${r}`); assert.ok(c.source && c.confirm.length && c.directions.length); }
+  const all = new Set([...qkb.causes, ...pkb.causes].map((c) => c.id));
+  assert.strictEqual(all.size, qkb.causes.length + pkb.causes.length, '품질·생산 원인 ID가 겹치지 않음');
+});
+
+test('설비 문항만 낮으면 설비 보전 원인(PX-03)이 나오고 불량 원인 EQ-01·EQ-02와 연결된다', () => {
+  const sig = fromAssess(A.analyze(bank, resp({ PD04: 0, PD12: 0, PD13: 0, PD14: 0 }, {})));
+  const r = rank(pkb, sig, {});
+  assert.strictEqual(r.top[0].causeId, 'PX-03');
+  assert.ok(r.top.every((x) => ['PX-03', 'PX-07'].includes(x.causeId)), 'PD13(가동 손실)은 병목 원인(PX-07)에도 걸리는 것이 의도');
+  assert.ok(r.top[0].related.includes('EQ-01') && r.top[0].strength !== '강');
+  const d = rank(dkb, sig, {});
+  assert.ok(d.top.some((x) => x.causeId === 'EQ-01') && d.top.every((x) => x.strength !== '강'));
+});
+
+test('생산 설문 신호는 작업표준 불량 원인(MN-02)을 약하게 끌어올린다', () => {
+  const sig = fromAssess(A.analyze(bank, resp({ PD09: 0, PD10: 0 }, {})));
+  const d = rank(dkb, sig, {});
+  assert.ok(d.top.some((x) => x.causeId === 'MN-02'));
+});
+
+test('선행 관계(생산): 실적 기록(PD10)이 없는데 납기 준수율 측정(PD03)이 높으면 모순', () => {
+  const r = A.analyze(bank, resp({ PD10: 0, PD03: 3 }, {}, { PD03: '납기표' }));
+  assert.ok(r.flagged.find((x) => x.id === 'PD03').flags.some((f) => f.type === 'chain'));
+});
