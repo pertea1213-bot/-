@@ -7,6 +7,7 @@ const fill = (t, target) => String(t).replace(/\{target\}/g, target || '해당 �
 
 function matches(trig, s) {
   if (trig.signal === 'hot') return s.type === 'hot' && (trig.dim === '*' || trig.dim === s.dim);
+  if (trig.signal === 'defect-type') return s.type === 'defect-type' && (trig.match || []).some((k) => String(s.typeName).includes(k));
   if (trig.signal === 'gap') return s.type === 'gap' && trig.requirement === s.requirement && (!trig.status || trig.status.includes(s.status));
   return trig.signal === s.type;
 }
@@ -18,11 +19,17 @@ function rank(kb, signals, { answers = {}, gap = null, topN = 6, perTarget = 2 }
   for (const c of kb.causes) {
     const hit = new Map(); // target -> signals
     const global = [];
+    const aux = []; // 다른 종류 대상의 유형 신호: 대상 가설이 이미 있을 때만 보조 증거로 붙음
+    const hotDims = c.triggers.filter((t) => t.signal === 'hot');
     for (const s of usable) {
       if (!c.triggers.some((t) => matches(t, s))) continue;
-      if (s.target === null || s.type === 'diffuse') global.push(s);
+      // 유형 신호는 그 원인이 다루는 요인 종류(설비·공정…)의 대상에만 붙는다(설비 원인이 작업자에 붙는 어색함 방지)
+      const foreign = s.type === 'defect-type' && s.target !== null && hotDims.length > 0 && !hotDims.some((t) => t.dim === '*' || t.dim === s.dim);
+      if (foreign) aux.push(s);
+      else if (s.target === null || s.type === 'diffuse') global.push(s);
       else (hit.get(s.target) || hit.set(s.target, []).get(s.target)).push(s);
     }
+    if (hit.size) global.push(...aux);
     if (!hit.size && !global.length) continue;
     // aggregate: 여러 대상의 신호를 한 가설로 합친다(예: 제도 요건 여러 개가 한 원인을 가리킴)
     if (c.aggregate && hit.size) { global.push(...[...hit.values()].flat()); hit.clear(); }

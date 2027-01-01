@@ -1,7 +1,7 @@
 'use strict';
 const fs = require('fs');
 
-const SIGNALS = new Set(['hot', 'period-out', 'persistent', 'diffuse', 'rework', 'process-defect', 'gap']);
+const SIGNALS = new Set(['hot', 'period-out', 'persistent', 'diffuse', 'rework', 'process-defect', 'gap', 'defect-type']);
 const HORIZON = new Set(['즉시', '단기', '중기']);
 
 function validate(kb) {
@@ -17,6 +17,7 @@ function validate(kb) {
     if (!Array.isArray(c.triggers) || !c.triggers.length) err.push(`${at}: triggers가 없습니다.`);
     for (const t of c.triggers || []) {
       if (!SIGNALS.has(t.signal)) err.push(`${at}: 알 수 없는 신호 "${t.signal}" (허용: ${[...SIGNALS].join(', ')})`);
+      if (t.signal === 'defect-type' && (!Array.isArray(t.match) || !t.match.length)) err.push(`${at}: defect-type 신호에는 유형 키워드 목록(match)이 필요합니다.`);
       if (t.signal === 'gap' && !t.requirement) err.push(`${at}: gap 신호에는 요건ID(requirement)가 필요합니다.`);
     }
     if (!Array.isArray(c.directions) || !c.directions.length) err.push(`${at}: directions(개선 방향)가 없습니다.`);

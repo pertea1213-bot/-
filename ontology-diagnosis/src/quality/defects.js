@@ -45,7 +45,8 @@ function parseTable(rows) {
   const { head, body } = h;
   const ti = findCol(head, COLS.total), gi = findCol(head, COLS.good), di = findCol(head, COLS.defects);
   const dates = findCol(head, COLS.date);
-  const dims = Object.entries(DIMS).map(([name, al]) => ({ name, idx: findCol(head, al) })).filter((d) => d.idx >= 0);
+  const tyi = findCol(head, require('./types').TYPE_COLS);
+  const dims = Object.entries(DIMS).map(([name, al]) => ({ name, idx: findCol(head, al) })).filter((d) => d.idx >= 0 && d.idx !== tyi);
   const data = [];
   let summaries = 0;
   for (const r of body) {
@@ -58,7 +59,24 @@ function parseTable(rows) {
     dims.forEach((d) => { const v = String(r[d.idx] ?? '').trim(); if (v) dv[d.name] = v; });
     data.push({ def, tot, dims: dv, date: dates >= 0 ? String(r[dates] ?? '').trim().replace(/[./]/g, '-') : '' });
   }
-  return { hasTotal: ti >= 0 || gi >= 0, dims: dims.map((d) => d.name), data, summaries, goodBasis: ti < 0 && gi >= 0 };
+  // 불량유형별로 행이 나뉜 표: 같은 날짜·구분에 생산수량이 반복되면 한 번만 센다(분모 중복 방지)
+  let collapsed = 0;
+  if (tyi >= 0 && ti >= 0) {
+    const m = new Map();
+    for (const r of data) {
+      const k = `${r.date}\u0000${Object.entries(r.dims).map(([a, b]) => `${a}=${b}`).join('|')}`;
+      const g = m.get(k);
+      if (!g) m.set(k, { ...r, _tots: [r.tot] });
+      else { g.def += r.def; g._tots.push(r.tot); }
+    }
+    data.length = 0;
+    for (const g of m.values()) {
+      const same = g._tots.every((x) => x === g._tots[0]);
+      if (g._tots.length > 1) collapsed += same ? g._tots.length - 1 : 0;
+      data.push({ def: g.def, tot: same ? g.tot : g._tots.reduce((a, b) => a + (b ?? 0), 0), dims: g.dims, date: g.date });
+    }
+  }
+  return { hasTotal: ti >= 0 || gi >= 0, dims: dims.map((d) => d.name), data, summaries, goodBasis: ti < 0 && gi >= 0, collapsed };
 }
 
 function analyze(tables, cfg = {}) {
@@ -66,6 +84,8 @@ function analyze(tables, cfg = {}) {
   const warnings = [];
   const parsed = tables.map((t) => parseTable(t.rows)).filter(Boolean);
   if (!parsed.length) return { ok: false, warnings: ['불량수량 열이 있는 표를 찾지 못했습니다. 필요한 열: 불량수량, 생산수량(또는 검사수량), 그리고 공정/설비/작업자/협력사 등 구분 열.'], hypotheses: [] };
+  const col = parsed.reduce((a, p) => a + p.collapsed, 0);
+  if (col) warnings.push(`불량유형별로 나뉜 행 ${col}개의 생산수량은 같은 날짜·구분에서 한 번만 집계했습니다(분모 중복 방지). 유형별 행의 생산수량이 서로 다르면 합산했으므로 원본 확인이 필요합니다.`);
   const sm = parsed.reduce((a, p) => a + p.summaries, 0);
   if (sm) warnings.push(`합계·소계 행 ${sm}개를 제외했습니다(이중 집계 방지).`);
   if (parsed.some((p) => p.goodBasis)) warnings.push('생산수량 열이 없어 분모를 양품수량 + 불량수량으로 계산했습니다.');
@@ -192,7 +212,9 @@ function analyze(tables, cfg = {}) {
   if (skipped.length) warnings.push(`구분 열 제외: ${skipped.join(', ')}`);
   if (insufficient) warnings.push(`표본이 부족해 판단하지 못한 그룹 ${insufficient}개 (생산 ${C.minUnits}개 이상, 합산 불량 ${C.minPooledDefects}건 이상 필요). 결과 없음은 "문제 없음"이 아닙니다.`);
   warnings.push(`동시에 ${valid.length}개 그룹을 비교하므로 Benjamini–Hochberg로 보정했습니다 (기준 q<${C.alpha}). 구분 열끼리 겹치면(예: 특정 작업자가 한 설비만 담당) 요인을 분리할 수 없습니다.`);
-  return { ok: true, overall: { units: N, defects: K, rate: K / N, ci: wilson(K, N) }, warnings, hypotheses, groups: tests, periods, graph: { dims: gdims, pairs: gpairs, overall: K / N } };
+  const hotSet = new Set(hypotheses.filter((h) => h.kind === '집중').map((h) => `${h.dim}\u0000${h.value}`));
+  const ty = require('./types').analyzeTypes(tables, { DIMS, bh, pTwoSided, only: hotSet });
+  return { ok: true, overall: { units: N, defects: K, rate: K / N, ci: wilson(K, N) }, warnings, hypotheses, groups: tests, periods, graph: { dims: gdims, pairs: gpairs, overall: K / N }, types: ty.ok ? ty : null };
 }
 
 function toMarkdown(r) {
@@ -205,6 +227,14 @@ function toMarkdown(r) {
   for (const h of r.hypotheses) {
     L.push(`- [${h.kind}] ${h.hypothesis}`, `  - 근거: ${h.evidence}`, `  - 검증: ${h.verify}`);
     (h.caveats || []).forEach((c) => L.push(`  - ⚠ ${c}`));
+  }
+  if (r.types) {
+    L.push('', '## 불량 유형 (파레토)', '| 유형 | 건수 | 비중 | 누적 |', '|---|---|---|---|');
+    r.types.types.slice(0, 12).forEach((t) => L.push(`| ${t.name} | ${t.count} | ${pct(t.share)} | ${pct(t.cum)} |`));
+    if (r.types.types.length > 12) L.push(`| …외 ${r.types.types.length - 12}종 | | | |`);
+    L.push('', '### 유형 관련 가설');
+    if (!r.types.hypotheses.length) L.push('- 특정 요인에 치우친 불량 유형이 없습니다 (표본 부족 가능성 포함).');
+    for (const h of r.types.hypotheses) { L.push(`- [${h.kind}] ${h.hypothesis}`, `  - 근거: ${h.evidence}`, `  - 검증: ${h.verify}`); (h.caveats || []).forEach((c) => L.push(`  - ⚠ ${c}`)); }
   }
   return L.join('\n') + '\n';
 }
@@ -220,6 +250,7 @@ table{width:100%;border-collapse:collapse;background:#fff}th,td{padding:7px 9px;
 .note{background:#fff8e1;border-left:4px solid #9a6700;padding:8px 12px;margin:6px 0}.ev{color:#5a6475;font-size:12px;margin-top:4px}${CSS}</style></head><body><main>
 <h1>불량 관계도와 가설</h1><div class="note">"불량률"은 과거 기록의 비율이며 미래 확률의 예측이 아닙니다. 가설은 상관관계에서 나온 것으로 원인이 확정된 것이 아닙니다.</div>
 ${r.warnings.map((w) => `<div class="note">${esc(w)}</div>`).join('')}${r.ok ? qualityGraph(r).html : ''}
+${r.ok && r.types ? `<h2>불량 유형 (파레토)</h2><table><tr><th>유형</th><th>건수</th><th>비중</th><th>누적</th></tr>${r.types.types.slice(0, 12).map((t) => `<tr><td>${esc(t.name)}</td><td>${t.count}</td><td>${pct(t.share)}</td><td>${pct(t.cum)}</td></tr>`).join('')}</table>${r.types.hypotheses.length ? `<table><tr><th>구분</th><th>가설과 근거</th><th>검증 방법</th></tr>${r.types.hypotheses.map((h) => `<tr><td>${esc(h.kind)}</td><td>${esc(h.hypothesis)}<div class="ev">${esc(h.evidence)}</div>${(h.caveats || []).map((c) => `<div class="ev">⚠ ${esc(c)}</div>`).join('')}</td><td>${esc(h.verify)}</td></tr>`).join('')}</table>` : ''}` : ''}
 ${r.ok ? `<h2>검증할 가설 (${r.hypotheses.length}건)</h2>${r.hypotheses.length ? `<table><tr><th>구분</th><th>가설과 근거</th><th>검증 방법</th></tr>${hyp}</table>` : '<p>통계적으로 유의하게 집중된 요인이 없습니다 (표본 부족 가능성 포함).</p>'}` : ''}</main></body></html>`;
 }
 

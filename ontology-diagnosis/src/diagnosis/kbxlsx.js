@@ -5,13 +5,13 @@ const { validate } = require('./kb');
 
 const SHEETS = {
   원인: ['원인ID', '구분', '원인명', '설명', '출처·근거', '상태', '연계 요건ID(쉼표 구분)', '경영 영역 연계(줄바꿈 구분)', '종합 대상(예/아니오)', '적용 문제 유형(불량/제도, 쉼표 구분, 비우면 전체)'],
-  신호조건: ['원인ID', '신호', '차원 또는 요건ID', '상태(쉼표 구분, 요건 신호만)'],
+  신호조건: ['원인ID', '신호', '차원 / 요건ID / 유형 키워드(쉼표)', '상태(쉼표 구분, 요건 신호만)'],
   확인질문: ['원인ID', '질문ID', '질문 ({target}=대상)', '지지하는 답(yes/no)'],
   개선방향: ['원인ID', '시기(즉시/단기/중기)', '조치', '검증 지표'],
 };
 const HELP = [
   ['이 파일은 원인·개선 지식베이스입니다. 4개 시트는 "원인ID"로 연결됩니다.'],
-  ['신호: hot(특정 차원에 불량 집중, 차원=설비/작업자/공정 등 또는 *), period-out, persistent, diffuse, rework, process-defect, gap(제도 요건 미비, 차원란에 요건ID).'],
+  ['신호: hot(특정 차원에 불량 집중, 차원=설비/작업자/공정 등 또는 *), period-out, persistent, diffuse, rework, process-defect, gap(제도 요건 미비, 차원란에 요건ID), defect-type(불량 유형명에 포함된 키워드, 차원란에 쉼표로 나열).'],
   ['확인 질문은 "yes/no"로 답할 수 있게 쓰고, 어느 답이 이 원인을 지지하는지 적습니다.'],
   ['출처·근거가 비어 있으면 불러올 때 거부됩니다. 상태가 "초안"이면 보고서에 초안 경고가 표시됩니다.'],
 ];
@@ -34,7 +34,7 @@ async function exportKb(kb, file) {
     ws.views = [{ state: 'frozen', ySplit: 1 }];
   };
   add('원인', kb.causes.map((c) => [c.id, c.category, c.name, c.description, c.source, c.status, (c.requirements || []).join(', '), (c.cross || []).join('\n'), c.aggregate ? '예' : '아니오', (c.problemTypes || []).join(', ')]), [10, 8, 34, 50, 44, 8, 16, 40, 12, 22]);
-  add('신호조건', kb.causes.flatMap((c) => c.triggers.map((t) => [c.id, t.signal, t.dim || t.requirement || '', (t.status || []).join(', ')])), [10, 16, 18, 22]);
+  add('신호조건', kb.causes.flatMap((c) => c.triggers.map((t) => [c.id, t.signal, t.dim || t.requirement || (t.match || []).join(', ') || '', (t.status || []).join(', ')])), [10, 16, 18, 22]);
   add('확인질문', kb.causes.flatMap((c) => (c.confirm || []).map((q) => [c.id, q.id, q.q, q.supports])), [10, 10, 70, 14]);
   add('개선방향', kb.causes.flatMap((c) => c.directions.map((d) => [c.id, d.horizon, d.action, d.metric])), [10, 10, 60, 40]);
   const h = wb.addWorksheet('사용법');
@@ -73,6 +73,7 @@ async function importKb(file, meta = {}) {
     const c = owner(r[0], '신호조건', n); if (!c) continue;
     const t = { signal: r[1] };
     if (r[1] === 'hot') t.dim = r[2] || '*';
+    if (r[1] === 'defect-type') t.match = list(r[2]);
     if (r[1] === 'gap') { t.requirement = r[2]; const st = list(r[3]); if (st.length) t.status = st; }
     c.triggers.push(t);
   }

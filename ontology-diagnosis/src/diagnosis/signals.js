@@ -50,6 +50,18 @@ function fromFlow(f) {
   return out;
 }
 
+/** 불량 유형 신호: 특정 요인에 치우친 유형(대상 연결) + 전체에서 우세한 유형(전체) */
+function fromTypes(q) {
+  const t = q && q.types;
+  if (!t) return [];
+  const out = [];
+  for (const h of t.hypotheses) {
+    if (h.kind === '유형집중') out.push({ type: 'defect-type', typeName: h.type, dim: h.dim, value: h.value, target: `${h.dim} ${h.value}`, weight: 0.7, status: 'clear', fact: `${h.dim} ${h.value}: 불량 중 "${h.type}" ${(h.share * 100).toFixed(0)}% vs 나머지 ${(h.restShare * 100).toFixed(0)}% (q=${h.q.toFixed(4)})`, note: '' });
+    else if (h.kind === '유형우세') out.push({ type: 'defect-type', typeName: h.type, target: null, weight: 0.5, status: 'clear', fact: `전체 불량의 ${(h.share * 100).toFixed(0)}%가 "${h.type}" 유형`, note: '' });
+  }
+  return out;
+}
+
 const GW = { 불일치: 0.9, 부분: 0.6, 미확인: 0.3 };
 /** 표준 모델 점검 결과의 미충족 요건 → 신호. '미확인'은 문서에서 확인하지 못했다는 뜻이라 가중치를 낮게 둔다. */
 function fromGap(gap) {
@@ -62,4 +74,4 @@ function fromGap(gap) {
   }));
 }
 
-module.exports = { fromQuality, fromFlow, fromGap, W };
+module.exports = { fromQuality, fromFlow, fromGap, fromTypes, W };

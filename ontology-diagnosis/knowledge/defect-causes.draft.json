@@ -75,6 +75,17 @@
     {
      "signal": "hot",
      "dim": "공정"
+    },
+    {
+     "signal": "defect-type",
+     "match": [
+      "치수",
+      "규격",
+      "공차",
+      "편차",
+      "정밀",
+      "변형"
+     ]
     }
    ],
    "confirm": [
@@ -128,6 +139,14 @@
     {
      "signal": "hot",
      "dim": "교대조"
+    },
+    {
+     "signal": "defect-type",
+     "match": [
+      "치수",
+      "규격",
+      "편차"
+     ]
     }
    ],
    "confirm": [
@@ -244,6 +263,18 @@
     {
      "signal": "hot",
      "dim": "공정"
+    },
+    {
+     "signal": "defect-type",
+     "match": [
+      "누락",
+      "조립",
+      "오조립",
+      "미삽입",
+      "오삽입",
+      "체결",
+      "오기입"
+     ]
     }
    ],
    "confirm": [
@@ -407,6 +438,16 @@
     {
      "signal": "hot",
      "dim": "협력사"
+    },
+    {
+     "signal": "defect-type",
+     "match": [
+      "원자재",
+      "자재",
+      "재질",
+      "소재",
+      "이물"
+     ]
     }
    ],
    "confirm": [
@@ -507,6 +548,17 @@
     },
     {
      "signal": "process-defect"
+    },
+    {
+     "signal": "defect-type",
+     "match": [
+      "기능",
+      "동작",
+      "성능",
+      "작동",
+      "접촉",
+      "누설"
+     ]
     }
    ],
    "confirm": [
@@ -713,6 +765,19 @@
     {
      "signal": "hot",
      "dim": "교대조"
+    },
+    {
+     "signal": "defect-type",
+     "match": [
+      "외관",
+      "스크래치",
+      "긁힘",
+      "오염",
+      "이물",
+      "얼룩",
+      "변색",
+      "찍힘"
+     ]
     }
    ],
    "confirm": [

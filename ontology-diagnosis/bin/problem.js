@@ -8,7 +8,7 @@ const Flow = require('../src/flow/process');
 const { loadReference } = require('../src/gap/reference');
 const { analyze: gapAnalyze } = require('../src/gap/analyze');
 const { loadKbFile, validate } = require('../src/diagnosis/kb');
-const { fromQuality, fromFlow, fromGap } = require('../src/diagnosis/signals');
+const { fromQuality, fromFlow, fromGap, fromTypes } = require('../src/diagnosis/signals');
 const { rank } = require('../src/diagnosis/match');
 const R = require('../src/diagnosis/report');
 const { parseNum } = require('../src/finance/statements');
@@ -99,7 +99,7 @@ const pctArg = (s) => { const t = String(s).trim(); const n = parseNum(t.replace
     gap = gapAnalyze(await loadReference(refFile), dc.docs);
     warnings.push('기준 모델이 초안입니다. 귀사 표준 모델로 교체하기 전의 미비 항목은 참고용입니다.');
   }
-  const signals = [...(q ? fromQuality(q, { target: o.target ?? null }) : []), ...(flow ? fromFlow(flow) : []), ...fromGap(gap)];
+  const signals = [...(q ? [...fromQuality(q, { target: o.target ?? null }), ...fromTypes(q)] : []), ...(flow ? fromFlow(flow) : []), ...fromGap(gap)];
   const answers = o.answers ? JSON.parse(fs.readFileSync(o.answers, 'utf8')) : {};
   const ranked = rank(kb, signals, { answers, gap, topN: o.top });
   const rep = R.build({ problem: o.problem || (isSystem ? '제도 문제' : '불량률 문제'), target: o.target ?? null, q, flow, signals, ranked, kb, gapUsed: !!gap, warnings });
