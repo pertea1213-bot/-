@@ -1,0 +1,307 @@
+{
+ "name": "자체·공동 진단 문항 (초안)",
+ "version": "0.1-draft",
+ "note": "표준 모델 초안(HR/MK/PD/QA)과 재무 점검 문항. 귀사 방법론으로 교체하기 전에는 일반론입니다.",
+ "scale": [
+  {
+   "score": 0,
+   "label": "없음",
+   "desc": "해당 절차·기준이 없다"
+  },
+  {
+   "score": 1,
+   "label": "관행",
+   "desc": "하지만 사람마다 다르게 하거나 구두로만 한다(문서 없음)"
+  },
+  {
+   "score": 2,
+   "label": "문서화",
+   "desc": "문서·양식이 있고 실제로 쓴다"
+  },
+  {
+   "score": 3,
+   "label": "점검·개선",
+   "desc": "문서화되어 있고 정기 점검·개선 기록까지 있다"
+  }
+ ],
+ "areas": [
+  "인사",
+  "마케팅",
+  "생산",
+  "품질",
+  "재무"
+ ],
+ "items": [
+  {
+   "id": "HR01",
+   "area": "인사",
+   "question": "평가 항목마다 배점이 있고 합계가 제도상 만점(예: 100)과 일치하는가?",
+   "priority": "필수",
+   "action": "평가표의 항목별 배점을 합산해 만점과 대조하고, 수기 편집 없이 계산되는 양식으로 정리",
+   "requirement": "HR01"
+  },
+  {
+   "id": "HR02",
+   "area": "인사",
+   "question": "평가 항목마다 척도(등급) 정의가 문서로 작성되어 있는가?",
+   "priority": "필수",
+   "action": "항목별 5단계(또는 4단계) 척도 정의와 행동 예시를 평가표에 작성",
+   "requirement": "HR02"
+  },
+  {
+   "id": "HR03",
+   "area": "인사",
+   "question": "평가 점수에 대해 증빙(근거) 제출·기록 요구가 있는가?",
+   "priority": "권장",
+   "action": "항목별 증빙 유형을 정하고 평가 시 근거 기재를 필수화",
+   "requirement": "HR03"
+  },
+  {
+   "id": "HR04",
+   "area": "인사",
+   "question": "등급(S/A/B/C 등)의 정의와 분포 기준이 있는가?",
+   "priority": "필수",
+   "action": "등급 정의·목표 분포·예외 처리 기준을 문서화",
+   "requirement": "HR04"
+  },
+  {
+   "id": "HR05",
+   "area": "인사",
+   "question": "평가자 교육이나 평가자 간 보정(캘리브레이션) 절차가 있는가?",
+   "priority": "필수",
+   "action": "평가 전 평가자 교육과 결과 확정 전 보정 회의를 정례화",
+   "requirement": "HR05"
+  },
+  {
+   "id": "HR06",
+   "area": "인사",
+   "question": "피평가자 피드백 면담을 하고 기록하는가?",
+   "priority": "필수",
+   "action": "면담 양식과 시기를 정하고 면담 실시 여부를 점검",
+   "requirement": "HR06"
+  },
+  {
+   "id": "HR07",
+   "area": "인사",
+   "question": "평가 결과에 대한 이의신청·재심 절차가 있는가?",
+   "priority": "필수",
+   "action": "이의신청 기한·접수처·재심 주체를 규정에 명시",
+   "requirement": "HR07"
+  },
+  {
+   "id": "HR08",
+   "area": "인사",
+   "question": "평가 결과의 활용처(보상·승진·육성)가 명시되어 있는가?",
+   "priority": "필수",
+   "action": "결과 활용 규정을 명시하고 실제 반영 내역을 기록",
+   "requirement": "HR08"
+  },
+  {
+   "id": "HR09",
+   "area": "인사",
+   "question": "평가 주기와 일정(중간 점검 포함)이 정해져 있는가?",
+   "priority": "권장",
+   "action": "연간 평가 일정표와 중간 점검 시기를 공지",
+   "requirement": "HR09"
+  },
+  {
+   "id": "MK01",
+   "area": "마케팅",
+   "question": "표적 시장·고객 세분화 기준이 정의되어 있는가?",
+   "priority": "필수",
+   "action": "주요 고객군을 기준(업종·규모·구매 패턴)으로 나누고 우선순위 설정",
+   "requirement": "MK01"
+  },
+  {
+   "id": "MK02",
+   "area": "마케팅",
+   "question": "마케팅 KPI(전환율, 고객획득비용, 리드 수 등)와 목표값이 있는가?",
+   "priority": "필수",
+   "action": "핵심 KPI 3~5개와 월별 목표를 정해 측정 시작",
+   "requirement": "MK02"
+  },
+  {
+   "id": "MK03",
+   "area": "마케팅",
+   "question": "채널별 성과를 구분해 측정하는가?",
+   "priority": "권장",
+   "action": "채널별 유입·전환·비용을 같은 양식으로 집계",
+   "requirement": "MK03"
+  },
+  {
+   "id": "MK04",
+   "area": "마케팅",
+   "question": "캠페인이 끝나면 성과를 회고하고 기록하는가?",
+   "priority": "필수",
+   "action": "캠페인 종료 후 2주 내 회고 양식(목표 대비, 원인, 다음 조치) 작성",
+   "requirement": "MK04"
+  },
+  {
+   "id": "MK05",
+   "area": "마케팅",
+   "question": "마케팅 예산 배분 기준이 있는가?",
+   "priority": "권장",
+   "action": "채널·캠페인별 배분 기준과 사후 성과 대비 조정 규칙 설정",
+   "requirement": "MK05"
+  },
+  {
+   "id": "PD01",
+   "area": "생산",
+   "question": "수요나 수주에 기반한 생산 계획(물량·일정)이 수립되는가?",
+   "priority": "필수",
+   "action": "주간·월간 생산계획표를 수주·재고와 연동해 작성",
+   "requirement": "PD01"
+  },
+  {
+   "id": "PD02",
+   "area": "생산",
+   "question": "생산성·설비가동률 등 생산 KPI와 목표값이 있는가?",
+   "priority": "필수",
+   "action": "가동률·생산성·납기 준수율 KPI를 정의하고 주간 집계",
+   "requirement": "PD02"
+  },
+  {
+   "id": "PD03",
+   "area": "생산",
+   "question": "납기 준수율을 측정하고 관리하는가?",
+   "priority": "필수",
+   "action": "납기 지연 건을 기록하고 원인을 분류해 월간 검토",
+   "requirement": "PD03"
+  },
+  {
+   "id": "PD04",
+   "area": "생산",
+   "question": "설비 예방 보전(점검·정비) 계획이 있는가?",
+   "priority": "필수",
+   "action": "설비별 점검 주기표와 고장·정비 이력 기록 체계 마련",
+   "requirement": "PD04"
+  },
+  {
+   "id": "PD05",
+   "area": "생산",
+   "question": "작업 안전 관리 기준과 점검이 있는가?",
+   "priority": "필수",
+   "action": "작업별 위험요인과 안전 수칙, 정기 점검 기록 정리",
+   "requirement": "PD05"
+  },
+  {
+   "id": "PD06",
+   "area": "생산",
+   "question": "재고 관리 기준(적정 재고, 실사)이 있는가?",
+   "priority": "권장",
+   "action": "품목별 적정 재고·재주문 기준과 정기 실사, 장기 재고 분석",
+   "requirement": "PD06"
+  },
+  {
+   "id": "QA01",
+   "area": "품질",
+   "question": "품질 목표(불량률, 클레임 건수 등)가 수치로 정해져 있는가?",
+   "priority": "필수",
+   "action": "불량률·클레임 목표를 정하고 월간 실적과 비교",
+   "requirement": "QA01"
+  },
+  {
+   "id": "QA02",
+   "area": "품질",
+   "question": "수입·공정·출하 검사 기준과 합격 판정 기준이 있는가?",
+   "priority": "필수",
+   "action": "검사 단계별 기준서와 합격·불합격 판정 기준 작성",
+   "requirement": "QA02"
+  },
+  {
+   "id": "QA03",
+   "area": "품질",
+   "question": "부적합 처리와 시정·예방조치(CAPA) 절차가 있는가?",
+   "priority": "필수",
+   "action": "부적합 발생 시 원인 분석·시정조치·재발 방지 확인 양식 운영",
+   "requirement": "QA03"
+  },
+  {
+   "id": "QA04",
+   "area": "품질",
+   "question": "고객 불만 접수·처리 절차와 처리 기한이 있는가?",
+   "priority": "필수",
+   "action": "불만 접수 대장과 처리 기한, 원인·조치 회신 기록",
+   "requirement": "QA04"
+  },
+  {
+   "id": "QA05",
+   "area": "품질",
+   "question": "계측기 교정 관리가 있는가?",
+   "priority": "권장",
+   "action": "계측기 목록과 교정 주기·성적서 관리",
+   "requirement": "QA05"
+  },
+  {
+   "id": "QA06",
+   "area": "품질",
+   "question": "품질 문서·기록의 관리(개정, 보존) 규정이 있는가?",
+   "priority": "권장",
+   "action": "문서 개정 이력과 기록 보존 기간을 규정에 명시",
+   "requirement": "QA06"
+  },
+  {
+   "id": "FN01",
+   "area": "재무",
+   "question": "재무 결산·재무제표(재무상태표·손익계산서)를 월 또는 분기 단위로 작성해 경영진이 검토하는가?",
+   "priority": "권장",
+   "action": "월 또는 분기 결산 일정과 검토 회의를 정례화",
+   "requirement": null,
+   "ratio": null
+  },
+  {
+   "id": "FN02",
+   "area": "재무",
+   "question": "향후 3개월 이상의 현금 유입·유출 예측표가 있는가?",
+   "priority": "필수",
+   "action": "13주 현금흐름 예측표 작성과 월간 갱신",
+   "requirement": null,
+   "ratio": null
+  },
+  {
+   "id": "FN03",
+   "area": "재무",
+   "question": "제품·고객별 원가와 손익을 집계해 보는가?",
+   "priority": "필수",
+   "action": "제품·고객별 손익 분석을 분기 1회 시작",
+   "requirement": null,
+   "ratio": "매출액영업이익률"
+  },
+  {
+   "id": "FN04",
+   "area": "재무",
+   "question": "매출채권 연령(30/60/90일)과 거래처별 여신한도를 관리하는가?",
+   "priority": "필수",
+   "action": "채권 연령 분석과 거래처별 여신한도·결제조건 표준화",
+   "requirement": null,
+   "ratio": "매출채권회전율"
+  },
+  {
+   "id": "FN05",
+   "area": "재무",
+   "question": "재고 실사와 장기 재고(예: 6개월 이상 미출고) 분석을 하는가?",
+   "priority": "권장",
+   "action": "품목별 재고 연령 분석과 정기 실사",
+   "requirement": null,
+   "ratio": "재고자산회전율"
+  },
+  {
+   "id": "FN06",
+   "area": "재무",
+   "question": "차입금의 약정서·이자율·만기·상환 계획이 문서로 정리되어 있는가?",
+   "priority": "필수",
+   "action": "차입금 명세(대여인·금리·만기·상환 계획)와 만기 캘린더 작성",
+   "requirement": null,
+   "ratio": "부채비율"
+  },
+  {
+   "id": "FN07",
+   "area": "재무",
+   "question": "주주·임원 등 특수관계자와의 자금 거래(차입·대여)에 약정과 이자 처리가 정리되어 있는가?",
+   "priority": "필수",
+   "action": "특수관계자 거래 약정서·이자 조건을 정리하고 세무 전문가와 처리 확인",
+   "requirement": null,
+   "ratio": null
+  }
+ ]
+}
