@@ -448,6 +448,14 @@
       "소재",
       "이물"
      ]
+    },
+    {
+     "signal": "assess",
+     "item": "QA10"
+    },
+    {
+     "signal": "assess",
+     "item": "QA18"
     }
    ],
    "confirm": [
@@ -703,6 +711,14 @@
     {
      "signal": "hot",
      "dim": "작업자"
+    },
+    {
+     "signal": "assess",
+     "item": "QA19"
+    },
+    {
+     "signal": "assess",
+     "item": "QA21"
     }
    ],
    "confirm": [
@@ -823,6 +839,14 @@
     },
     {
      "signal": "rework"
+    },
+    {
+     "signal": "assess",
+     "item": "QA03"
+    },
+    {
+     "signal": "assess",
+     "item": "QA14"
     }
    ],
    "confirm": [
@@ -879,6 +903,14 @@
     },
     {
      "signal": "persistent"
+    },
+    {
+     "signal": "assess",
+     "item": "QA01"
+    },
+    {
+     "signal": "assess",
+     "item": "QA09"
     }
    ],
    "confirm": [
@@ -922,6 +954,14 @@
    "triggers": [
     {
      "signal": "rework"
+    },
+    {
+     "signal": "assess",
+     "item": "QA11"
+    },
+    {
+     "signal": "assess",
+     "item": "QA12"
     }
    ],
    "confirm": [

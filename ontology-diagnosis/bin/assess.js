@@ -5,6 +5,10 @@ const path = require('path');
 const { readCorpus } = require('../src/loader');
 const A = require('../src/assess');
 const R = require('../src/assess/report');
+const { loadKbFile } = require('../src/diagnosis/kb');
+const { rank } = require('../src/diagnosis/match');
+const { fromAssess } = require('../src/diagnosis/signals');
+const DR = require('../src/diagnosis/report');
 
 const HELP = `자체·공동 진단 (기업이 스스로, 또는 컨설턴트와 함께 운영 수준을 평가)
 
@@ -18,6 +22,9 @@ const HELP = `자체·공동 진단 (기업이 스스로, 또는 컨설턴트와
   --finance 파일...      재무제표: 재무 데이터 기반 수준과 응답·데이터 불일치 점검
     --benchmark 기준표 [--industry 업종] [--size 규모] [--stat mean|median]   (--finance와 함께)
   --bank 파일            문항 은행(기본: knowledge/assessment.draft.json — 초안)
+  --kb 파일              점검 결과 → 원인 가설 지식베이스(기본: knowledge/quality-assess-causes.draft.json — 품질 영역 초안)
+  --answers 답변.json    확인 질문 답변({"QX-02":{"q1":"yes"}})으로 원인 순위 조정
+  --no-causes            원인 가설 단계를 건너뜀
   --company 이름         보고서에 표시할 이름(선택)
   --out 경로             기본 ontology-report/assess  (.html .md .json)
 
@@ -41,6 +48,9 @@ const HELP = `자체·공동 진단 (기업이 스스로, 또는 컨설턴트와
     else if (k === '--industry') o.industry = a[++i];
     else if (k === '--size') o.size = a[++i];
     else if (k === '--stat') o.stat = a[++i];
+    else if (k === '--kb') o.kb = a[++i];
+    else if (k === '--answers') o.answers = a[++i];
+    else if (k === '--no-causes') o.noCauses = true;
     else if (k === '--self-only') o.selfOnly = true;
     else if (k.startsWith('--')) { console.error(`알 수 없는 옵션: ${k}`); process.exit(2); }
     else cur.push(k);
@@ -90,6 +100,21 @@ const HELP = `자체·공동 진단 (기업이 스스로, 또는 컨설턴트와
     if (opts.finance.blocked) resp.warnings.push('재무제표 입력 검증 오류로 재무 데이터 대조는 하지 않았습니다.');
   }
   const rep = A.analyze(bank, resp, opts);
+  if (!o.noCauses) {
+    const kb = await loadKbFile(o.kb || path.join(__dirname, '..', 'knowledge', 'quality-assess-causes.draft.json'));
+    const signals = fromAssess(rep);
+    const answers = o.answers ? JSON.parse(fs.readFileSync(o.answers, 'utf8')) : {};
+    const ranked = rank(kb, signals, { answers, topN: 6 });
+    const notice = ['이 결과는 자체·공동 진단의 낮은 점수에서 끌어낸 원인 후보이며 원인이 확정된 것이 아닙니다. 설문(판단)에서 나온 신호라 데이터 신호보다 약하게 다루며, "증거 강도"는 상대 표시입니다.', '원인 후보와 개선 방향은 품질 영역 초안 지식베이스에서 나옵니다. 귀사 방법론으로 교체하기 전에는 일반론입니다. 다른 영역(인사·생산·재무·마케팅)은 아직 원인 지식베이스가 없어 점수만 제공됩니다.'];
+    const warn = resp.warnings.slice();
+    if (/draft|초안/i.test(`${kb.version} ${kb.name}`)) warn.push('지식베이스가 초안입니다.');
+    const drep = DR.build({ problem: '품질 체계 약점의 원인 가설', target: null, q: null, flow: null, signals, ranked, kb, gapUsed: false, noGapWarn: true, warnings: warn, notice });
+    fs.mkdirSync(path.dirname(path.resolve(o.out)), { recursive: true });
+    fs.writeFileSync(o.out + '-causes.html', DR.toHtml(drep));
+    fs.writeFileSync(o.out + '-causes.json', JSON.stringify(drep, null, 2));
+    fs.writeFileSync(o.out + '-causes.md', DR.toMarkdown(drep));
+    rep.diagnosis = { file: path.basename(o.out) + '-causes.md', htmlFile: path.basename(o.out) + '-causes.html', top: ranked.top.map((x) => ({ causeId: x.causeId, name: x.name, strength: x.strength, items: x.signals.map((s) => s.label), related: x.related })) };
+  }
   fs.mkdirSync(path.dirname(path.resolve(o.out)), { recursive: true });
   const meta = { company: o.company };
   fs.writeFileSync(o.out + '.html', R.toHtml(rep, meta));

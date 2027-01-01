@@ -8,7 +8,7 @@ const Flow = require('../src/flow/process');
 const { loadReference } = require('../src/gap/reference');
 const { analyze: gapAnalyze } = require('../src/gap/analyze');
 const { loadKbFile, validate } = require('../src/diagnosis/kb');
-const { fromQuality, fromFlow, fromGap, fromTypes } = require('../src/diagnosis/signals');
+const { fromQuality, fromFlow, fromGap, fromTypes, fromAssess } = require('../src/diagnosis/signals');
 const { rank } = require('../src/diagnosis/match');
 const R = require('../src/diagnosis/report');
 const { parseNum } = require('../src/finance/statements');
@@ -27,6 +27,7 @@ const HELP = `문제 진단 — 불량률 문제의 원인 가설과 개선 방�
   --answers 답변.json      확인 질문 답변 (순위 조정)
   --answers-template 경로  확인 질문 답변 템플릿 생성
   --kb 지식베이스.json|xlsx 불량 원인·개선 지식베이스 (기본: knowledge/defect-causes.draft.json — 초안)
+  --assess 결과.json      자체·공동 진단 결과(assess.js가 만든 .json): 낮은 품질 문항을 약한 신호로 더해 불량 원인 순위에 반영
   --system-kb 파일        제도 원인·개선 지식베이스 (기본: knowledge/system-causes.draft.json — 초안)
   --reference 기준모델     표준 모델 (기본: reference/standard-model.draft.json — 초안)
   --top 6                 상위 가설 개수
@@ -50,6 +51,7 @@ const pctArg = (s) => { const t = String(s).trim(); const n = parseNum(t.replace
     else if (k === '--answers-template') o.tpl = a[++i];
     else if (k === '--kb') o.kb = a[++i];
     else if (k === '--system-kb') o.skb = a[++i];
+    else if (k === '--assess') o.assess = a[++i];
     else if (k === '--reference') o.ref = a[++i];
     else if (k === '--type') { o.type = a[++i]; if (!['불량', '제도'].includes(o.type)) { console.error('--type은 불량 또는 제도여야 합니다.'); process.exit(2); } }
     else if (k === '--top') o.top = Number(a[++i]);
@@ -100,6 +102,12 @@ const pctArg = (s) => { const t = String(s).trim(); const n = parseNum(t.replace
     warnings.push('기준 모델이 초안입니다. 귀사 표준 모델로 교체하기 전의 미비 항목은 참고용입니다.');
   }
   const signals = [...(q ? [...fromQuality(q, { target: o.target ?? null }), ...fromTypes(q)] : []), ...(flow ? fromFlow(flow) : []), ...fromGap(gap)];
+  if (o.assess) {
+    const ar = JSON.parse(fs.readFileSync(o.assess, 'utf8'));
+    const as = fromAssess(ar);
+    signals.push(...as);
+    warnings.push(as.length ? `자체·공동 진단 결과에서 낮은 문항 ${as.length}개를 약한 신호로 반영했습니다(설문은 판단이므로 데이터 신호보다 약하게 다룸).` : '자체·공동 진단 결과에 낮은 점수(1.5점 이하) 문항이 없어 반영할 신호가 없습니다.');
+  }
   const answers = o.answers ? JSON.parse(fs.readFileSync(o.answers, 'utf8')) : {};
   const ranked = rank(kb, signals, { answers, gap, topN: o.top });
   const rep = R.build({ problem: o.problem || (isSystem ? '제도 문제' : '불량률 문제'), target: o.target ?? null, q, flow, signals, ranked, kb, gapUsed: !!gap, warnings });

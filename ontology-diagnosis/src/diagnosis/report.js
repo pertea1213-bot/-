@@ -17,7 +17,7 @@ const NOTICE = [
 
 function build({ problem, target, q, flow, signals, ranked, kb, gapUsed, warnings: warn, notice, noGapWarn }) {
   const warnings = [...warn, ...(gapUsed || noGapWarn ? [] : ['규정·절차 문서(--docs)를 주지 않아 경영 영역(표준 모델) 연계 점검은 하지 않았습니다.'])];
-  return { problem, target, overall: q && q.ok ? q.overall : null, facts: signals.filter((s) => s.type !== 'good'), good: signals.filter((s) => s.type === 'good'), ranked, kbName: kb.name, kbVersion: kb.version, kbNote: kb.note, gapUsed, warnings, notice: notice || NOTICE, flowUsed: !!(flow && flow.ok) };
+  return { problem, target, overall: q && q.ok ? q.overall : null, facts: signals.filter((s) => s.type !== 'good' && s.type !== 'assess'), survey: signals.filter((s) => s.type === 'assess'), good: signals.filter((s) => s.type === 'good'), ranked, kbName: kb.name, kbVersion: kb.version, kbNote: kb.note, gapUsed, warnings, notice: notice || NOTICE, flowUsed: !!(flow && flow.ok) };
 }
 
 // 경고가 5개씩 쌓이면 본문이 밀린다. 결과 해석을 바꾸는 경고만 위에 두고 나머지는 접는다.
@@ -34,11 +34,14 @@ function toMarkdown(r) {
   P.head.forEach((n) => L.push(`> ${n.replace(/\*\*/g, '')}`));
   L.push('', '## 1. 문제 정의', `- ${r.problem || '문제'}`);
   if (r.overall) L.push(`- 전체 불량률 ${pct(r.overall.rate)} (${r.overall.units}개 중 ${r.overall.defects}개)${r.target !== null ? `, 목표 ${pct(r.target)}` : ''}`);
-  L.push('', '## 2. 데이터가 확인한 사실');
+  const survey = r.survey || [];
+  L.push('', '## 2. ' + (survey.length && !r.facts.length ? '자체·공동 진단 응답에서 나온 신호 (판단이며 데이터가 아님)' : '데이터가 확인한 사실'));
   const F = splitFacts(r.facts);
-  if (!r.facts.length) L.push('- 통계적으로 유의한 집중·이탈 신호가 없습니다 (표본 부족 가능성 포함).');
+  if (!r.facts.length && !survey.length) L.push('- 통계적으로 유의한 집중·이탈 신호가 없습니다 (표본 부족 가능성 포함).');
   F.shown.forEach((s) => L.push(`- ${s.fact}${s.note ? ` — ⚠ ${s.note}` : ''}`));
   if (F.unknownLine) L.push(`- ${F.unknownLine}`);
+  if (survey.length && r.facts.length) L.push('', '### 자체·공동 진단 응답에서 나온 신호 (판단이며 데이터가 아님)');
+  survey.forEach((s) => L.push(`- ${s.fact}${s.note ? ` — ⚠ ${s.note}` : ''}`));
   L.push('', `## 3. 원인 가설 상위 ${r.ranked.top.length}건`);
   if (!r.ranked.top.length) L.push('- 신호에 대응하는 원인 후보가 지식베이스에 없습니다.');
   r.ranked.top.forEach((h, i) => {
@@ -79,7 +82,7 @@ table{width:100%;border-collapse:collapse}th,td{padding:5px 8px;border-bottom:1p
 h4{margin:12px 0 4px}.q{list-style:none;padding-left:4px}.q .supports{color:#1b7f3b}.q .contradicts{color:#b3261e}.src{color:#5a6475;font-size:12px;margin-top:8px}</style></head><body><main>
 <h1>문제 진단: 원인 가설과 개선 방향</h1>${P.head.map((n) => `<div class="note">${esc(n).replace(/\*\*(.+?)\*\*/g, '$1')}</div>`).join('')}<details class="more"><summary>읽기 전 참고 사항 ${P.more.length}건 (지식베이스 초안 여부, 분모 집계 방식 등)</summary>${P.more.map((n) => `<div class="note">${esc(n).replace(/\*\*(.+?)\*\*/g, '$1')}</div>`).join('')}</details>
 <h2>1. 문제 정의</h2><p>${esc(r.problem || '문제')}${r.overall ? `<br>전체 불량률 <b>${pct(r.overall.rate)}</b> (${r.overall.units}개 중 ${r.overall.defects}개)${r.target !== null ? `, 목표 ${pct(r.target)}` : ''}` : ''}</p>
-<h2>2. 데이터가 확인한 사실</h2>${r.facts.length ? `<ul>${splitFacts(r.facts).shown.map((s) => `<li>${esc(s.fact)}${s.note ? `<div class="warn">⚠ ${esc(s.note)}</div>` : ''}</li>`).join('')}${splitFacts(r.facts).unknownLine ? `<li class="warn">${esc(splitFacts(r.facts).unknownLine)}</li>` : ''}</ul>` : '<p>통계적으로 유의한 집중·이탈 신호가 없습니다 (표본 부족 가능성 포함).</p>'}
+<h2>2. ${(r.survey || []).length && !r.facts.length ? '자체·공동 진단 응답에서 나온 신호 <small>(판단이며 데이터가 아님)</small>' : '데이터가 확인한 사실'}</h2>${(r.survey || []).length && !r.facts.length ? '' : ''}${r.facts.length ? `<ul>${splitFacts(r.facts).shown.map((s) => `<li>${esc(s.fact)}${s.note ? `<div class="warn">⚠ ${esc(s.note)}</div>` : ''}</li>`).join('')}${splitFacts(r.facts).unknownLine ? `<li class="warn">${esc(splitFacts(r.facts).unknownLine)}</li>` : ''}</ul>` : (r.survey || []).length ? '' : '<p>통계적으로 유의한 집중·이탈 신호가 없습니다 (표본 부족 가능성 포함).</p>'}${(r.survey || []).length ? `${r.facts.length ? '<h3>자체·공동 진단 응답에서 나온 신호 <small>(판단이며 데이터가 아님)</small></h3>' : ''}<ul>${r.survey.map((s) => `<li>${esc(s.fact)}${s.note ? `<div class="warn">⚠ ${esc(s.note)}</div>` : ''}</li>`).join('')}</ul>` : ''}
 <h2>3. 원인 가설 상위 ${r.ranked.top.length}건</h2>${r.ranked.top.map(card).join('') || '<p>신호에 대응하는 원인 후보가 지식베이스에 없습니다.</p>'}
 ${r.ranked.rest.length ? `<h2>4. 그 밖의 후보 ${r.ranked.rest.length}건</h2><details><summary>펼치기</summary><ul>${r.ranked.rest.map((h) => `<li>[${esc(h.category)}] ${h.target ? esc(h.target) + ' — ' : ''}${esc(h.name)} (${esc(h.strength)})</li>`).join('')}</ul></details>` : ''}
 ${r.good.length ? `<h2>5. 내부 우수 사례 (이식 후보)</h2><ul>${r.good.map((s) => `<li>${esc(s.fact)}${s.note ? `<div class="warn">⚠ ${esc(s.note)}</div>` : ''}</li>`).join('')}</ul>` : ''}

@@ -101,4 +101,22 @@ function fromGap(gap) {
   }));
 }
 
-module.exports = { fromQuality, fromFlow, fromGap, fromTypes, fromFinance, W };
+/**
+ * 자체·공동 진단 결과(assess.analyze 반환값 또는 그 JSON)에서 낮은 문항을 신호로 만든다.
+ * 설문은 판단이라 데이터 신호보다 약하게 다룬다: 0.5/0.4/0.25. 한 원인에 여러 문항이 걸려도 단독으로 '강'이 되지 않는다.
+ */
+function fromAssess(rep) {
+  if (!rep || !Array.isArray(rep.rows)) return [];
+  const out = [];
+  for (const r of rep.rows) {
+    if (!r.answered || r.basis === null || r.basis > 1.5) continue;
+    const weight = r.basis <= 0.5 ? 0.5 : r.basis <= 1 ? 0.4 : 0.25;
+    const who = r.self !== null && r.consultant !== null ? ` (자체 ${r.self} / 컨설턴트 ${r.consultant})` : r.self !== null ? ' (자체평가만)' : ' (컨설턴트 평가만)';
+    const disputed = r.flags.some((f) => f.type === 'gap');
+    out.push({ type: 'assess', item: r.id, label: `${r.id} ${r.sub || ''}`.trim(), target: null, status: r.basis <= 0.5 ? '없음' : r.basis <= 1 ? '관행' : '미흡', weight,
+      fact: `${r.id} ${r.question} — ${r.basis}점${who}`, note: disputed ? '평가자 간 2점 이상 차이가 있어 점수가 확정적이지 않음' : '설문 응답(판단)에서 나온 신호입니다. 문서·현장으로 확인하세요' });
+  }
+  return out;
+}
+
+module.exports = { fromQuality, fromFlow, fromGap, fromTypes, fromFinance, fromAssess, W };

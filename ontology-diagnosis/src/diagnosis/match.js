@@ -10,6 +10,7 @@ function matches(trig, s) {
   if (trig.signal === 'defect-type') return s.type === 'defect-type' && (trig.match || []).some((k) => String(s.typeName).includes(k));
   if (trig.signal === 'ratio') return s.type === 'ratio' && trig.metric === s.metric && (!trig.status || trig.status.includes(s.status));
   if (trig.signal === 'pattern') return s.type === 'pattern' && trig.name === s.name;
+  if (trig.signal === 'assess') return s.type === 'assess' && trig.item === s.item;
   if (trig.signal === 'gap') return s.type === 'gap' && trig.requirement === s.requirement && (!trig.status || trig.status.includes(s.status));
   return trig.signal === s.type;
 }
@@ -57,7 +58,7 @@ function rank(kb, signals, { answers = {}, gap = null, topN = 6, perTarget = 2 }
         signals: g.ss.map((s) => ({ type: s.type, label: s.label, fact: s.fact, note: s.note, status: s.status })), questions: qs,
         openQuestions: qs.filter((x) => x.state === 'open').length,
         directions: c.directions.map((d) => ({ horizon: d.horizon, action: fill(d.action, g.target), metric: fill(d.metric, g.target) })),
-        cross: c.cross, requirements: reqs, source: c.source, status: c.status, excluded,
+        cross: [...(c.cross || []), ...((c.related || []).length ? [`불량 데이터 진단의 원인 후보와 연결: ${c.related.join(', ')} (같은 약점이 불량 데이터에서도 보이면 우선순위를 올려 확인)`] : [])], requirements: reqs, related: c.related || [], source: c.source, status: c.status, excluded,
         weakEvidence: g.ss.every((s) => s.status === 'explained'),
       });
     }

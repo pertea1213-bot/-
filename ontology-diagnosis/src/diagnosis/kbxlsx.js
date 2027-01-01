@@ -11,7 +11,7 @@ const SHEETS = {
 };
 const HELP = [
   ['이 파일은 원인·개선 지식베이스입니다. 4개 시트는 "원인ID"로 연결됩니다.'],
-  ['신호: hot(특정 차원에 불량 집중, 차원=설비/작업자/공정 등 또는 *), period-out, persistent, diffuse, rework, process-defect, gap(제도 요건 미비, 차원란에 요건ID), defect-type(불량 유형명에 포함된 키워드, 차원란에 쉼표로 나열), ratio(재무비율 판정: 차원란에 지표명, 상태란에 미흡/주의), pattern(복합 재무 패턴명).'],
+  ['신호: hot(특정 차원에 불량 집중, 차원=설비/작업자/공정 등 또는 *), period-out, persistent, diffuse, rework, process-defect, gap(제도 요건 미비, 차원란에 요건ID), defect-type(불량 유형명에 포함된 키워드, 차원란에 쉼표로 나열), ratio(재무비율 판정: 차원란에 지표명, 상태란에 미흡/주의), pattern(복합 재무 패턴명), assess(자체·공동 진단 문항ID가 낮음: 차원란에 문항ID).'],
   ['확인 질문은 "yes/no"로 답할 수 있게 쓰고, 어느 답이 이 원인을 지지하는지 적습니다.'],
   ['출처·근거가 비어 있으면 불러올 때 거부됩니다. 상태가 "초안"이면 보고서에 초안 경고가 표시됩니다.'],
 ];
@@ -34,7 +34,7 @@ async function exportKb(kb, file) {
     ws.views = [{ state: 'frozen', ySplit: 1 }];
   };
   add('원인', kb.causes.map((c) => [c.id, c.category, c.name, c.description, c.source, c.status, (c.requirements || []).join(', '), (c.cross || []).join('\n'), c.aggregate ? '예' : '아니오', (c.problemTypes || []).join(', ')]), [10, 8, 34, 50, 44, 8, 16, 40, 12, 22]);
-  add('신호조건', kb.causes.flatMap((c) => c.triggers.map((t) => [c.id, t.signal, t.dim || t.requirement || (t.match || []).join(', ') || t.metric || t.name || '', (t.status || []).join(', ')])), [10, 16, 18, 22]);
+  add('신호조건', kb.causes.flatMap((c) => c.triggers.map((t) => [c.id, t.signal, t.dim || t.requirement || (t.match || []).join(', ') || t.metric || t.name || t.item || '', (t.status || []).join(', ')])), [10, 16, 18, 22]);
   add('확인질문', kb.causes.flatMap((c) => (c.confirm || []).map((q) => [c.id, q.id, q.q, q.supports])), [10, 10, 70, 14]);
   add('개선방향', kb.causes.flatMap((c) => c.directions.map((d) => [c.id, d.horizon, d.action, d.metric])), [10, 10, 60, 40]);
   const h = wb.addWorksheet('사용법');
@@ -76,6 +76,7 @@ async function importKb(file, meta = {}) {
     if (r[1] === 'defect-type') t.match = list(r[2]);
     if (r[1] === 'ratio') { t.metric = r[2]; const st = list(r[3]); if (st.length) t.status = st; }
     if (r[1] === 'pattern') t.name = r[2];
+    if (r[1] === 'assess') t.item = r[2];
     if (r[1] === 'gap') { t.requirement = r[2]; const st = list(r[3]); if (st.length) t.status = st; }
     c.triggers.push(t);
   }

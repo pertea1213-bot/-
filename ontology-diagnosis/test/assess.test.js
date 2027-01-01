@@ -106,3 +106,78 @@ test('응답이 없는 하위 영역은 "미진단"으로 드러나고 종합 �
   assert.ok(R.toMarkdown(r).includes('미진단'));
   assert.ok(R.toMarkdown(r).includes('종합에 반영되지 않았습니다'));
 });
+
+// ───── 온톨로지 엔진 연결(품질 영역) ─────
+const { rank } = require('../src/diagnosis/match');
+const { fromAssess } = require('../src/diagnosis/signals');
+const { loadKb } = require('../src/diagnosis/kb');
+const DR = require('../src/diagnosis/report');
+const qkb = loadKb(path.join(__dirname, '..', 'knowledge', 'quality-assess-causes.draft.json'));
+const dkb = loadKb(path.join(__dirname, '..', 'knowledge', 'defect-causes.draft.json'));
+const QIDS = bank.items.filter((i) => i.area === '품질').map((i) => i.id);
+
+test('품질 KB: 모든 품질 문항이 적어도 한 원인에 연결되고, 연결 대상(문항·불량 원인)이 실제로 존재한다', () => {
+  const used = new Set(qkb.causes.flatMap((c) => c.triggers.map((t) => t.item)));
+  for (const id of QIDS) assert.ok(used.has(id), `${id}가 어느 원인에도 연결되지 않음`);
+  for (const id of used) assert.ok(QIDS.includes(id), `${id}는 품질 문항이 아님`);
+  const dids = new Set(dkb.causes.map((c) => c.id));
+  for (const c of qkb.causes) for (const r of c.related) assert.ok(dids.has(r), `${c.id} → ${r} 불량 원인이 없음`);
+  const ids = new Set(bank.items.map((i) => i.id));
+  for (const i of bank.items) for (const r of i.requires || []) assert.ok(ids.has(r), `${i.id} requires ${r}`);
+});
+
+test('설문 신호: 1.5점 이하만, 점수가 낮을수록 강하지만 모두 0.5 이하(데이터 신호보다 약함)', () => {
+  const rep = A.analyze(bank, resp({ QA03: 0, QA04: 1, QA05: 1, QA06: 2, QA10: 3 }, {}));
+  const s = fromAssess(rep);
+  assert.deepStrictEqual(s.map((x) => x.item).sort(), ['QA03', 'QA04', 'QA05']);
+  assert.ok(s.every((x) => x.weight <= 0.5 && x.type === 'assess'));
+  assert.ok(s.find((x) => x.item === 'QA03').weight > s.find((x) => x.item === 'QA04').weight);
+});
+
+test('설문만으로는 "강"이 되지 않고, 확인 질문에 예(근거)가 쌓여야 강해진다', () => {
+  const low = Object.fromEntries(QIDS.map((id) => [id, 0]));
+  const sig = fromAssess(A.analyze(bank, resp(low, {})));
+  const r0 = rank(qkb, sig, {});
+  assert.ok(r0.top.length >= 6);
+  assert.ok(r0.top.every((x) => x.strength !== '강'), '전부 0점이어도 설문만으로는 강이 아님');
+  const ans = { 'QX-02': { q1: 'yes', q2: 'no', q3: 'yes' } };
+  const r1 = rank(qkb, sig, { answers: ans });
+  assert.strictEqual(r1.top.find((x) => x.causeId === 'QX-02').strength, '강');
+});
+
+test('문항이 연결된 원인만 나온다: 계측기 문항만 낮으면 QX-03 계열만', () => {
+  const sig = fromAssess(A.analyze(bank, resp({ QA05: 0, QA19: 0, QA20: 0, QA21: 0 }, {})));
+  const r = rank(qkb, sig, {});
+  assert.strictEqual(r.top[0].causeId, 'QX-03');
+  assert.ok(r.top.every((x) => ['QX-03'].includes(x.causeId)));
+  assert.deepStrictEqual(r.top[0].related, ['MS-01']);
+  assert.ok(r.top[0].cross.some((t) => t.includes('MS-01')));
+});
+
+test('불량 KB에 연결: 같은 설문 신호가 불량 원인(측정·유출)을 약하게 끌어올리되 데이터 신호를 대체하지 않는다', () => {
+  const sig = fromAssess(A.analyze(bank, resp({ QA19: 0, QA21: 0, QA11: 0, QA12: 0 }, {})));
+  const r = rank(dkb, sig, {});
+  const ids = r.top.map((x) => x.causeId);
+  assert.ok(ids.includes('MS-01') && ids.includes('RW-01'));
+  assert.ok(r.top.every((x) => x.strength !== '강'));
+});
+
+test('선행 관계: 기록(QA11)이 거의 없는데 원인 분석(QA14)이 높다는 응답은 모순으로 표시', () => {
+  const r = A.analyze(bank, resp({ QA11: 0, QA15: 0, QA14: 3 }, {}, { QA14: '시정조치서' }));
+  const f = r.flagged.find((x) => x.id === 'QA14');
+  assert.ok(f && f.flags.some((x) => x.type === 'chain' && x.text.includes('QA11')));
+  const ok = A.analyze(bank, resp({ QA11: 2, QA15: 2, QA14: 3 }, {}, { QA14: '시정조치서' }));
+  assert.ok(!ok.flagged.some((x) => x.id === 'QA14'));
+});
+
+test('원인 보고서: 설문 신호는 "데이터가 확인한 사실"이 아니라 판단으로 구분해 표시', () => {
+  const sig = fromAssess(A.analyze(bank, resp({ QA19: 0, QA21: 0 }, {})));
+  const ranked = rank(qkb, sig, {});
+  const d = DR.build({ problem: 'x', target: null, q: null, flow: null, signals: sig, ranked, kb: qkb, gapUsed: false, noGapWarn: true, warnings: [], notice: ['a'] });
+  assert.strictEqual(d.facts.length, 0);
+  assert.strictEqual(d.survey.length, 2);
+  const md = DR.toMarkdown(d);
+  assert.ok(md.includes('판단이며 데이터가 아님'));
+  assert.ok(!md.includes('통계적으로 유의한 집중·이탈 신호가 없습니다'));
+  assert.ok(DR.toHtml(d).includes('판단이며 데이터가 아님'));
+});

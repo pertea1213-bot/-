@@ -76,6 +76,13 @@ function analyze(bank, resp, opts = {}) {
     return { ...it, self: s, consultant: c, basis, answered: have.length > 0, evidence: resp.evidence[it.id] || '', flags, docStatus: gs || null };
   });
 
+  // 선행 관계(requires): 앞 단계가 사실상 없는데 뒤 단계가 잘 운영된다는 응답은 서로 모순되기 쉽다
+  const byId = new Map(rows.map((r) => [r.id, r]));
+  for (const r of rows) {
+    if (!r.answered || r.basis < 2 || !r.requires) continue;
+    const weak = r.requires.map((id) => byId.get(id)).filter((p) => p && p.answered && p.basis <= 0.5);
+    if (weak.length) r.flags.push({ type: 'chain', text: `선행 항목 ${weak.map((p) => `${p.id}(${p.basis}점)`).join(', ')}이(가) 거의 없는데 이 항목은 ${r.basis}점 — 앞 단계 없이 운영되기 어려우니 응답 근거를 확인` });
+  }
   const areas = bank.areas.map((a) => {
     const xs = rows.filter((r) => r.area === a);
     const ans = xs.filter((r) => r.answered);

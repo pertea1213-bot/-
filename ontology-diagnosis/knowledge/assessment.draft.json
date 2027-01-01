@@ -732,7 +732,11 @@
    "question": "품질 실적(불량률·클레임)을 정기 회의에서 검토하는가?",
    "priority": "권장",
    "action": "월 1회 품질 검토 회의와 조치 추적",
-   "requirement": null
+   "requirement": null,
+   "requires": [
+    "QA01",
+    "QA15"
+   ]
   },
   {
    "id": "QA10",
@@ -741,7 +745,10 @@
    "question": "수입검사 결과와 불합격 처리가 기록되는가?",
    "priority": "필수",
    "action": "수입검사 기록과 불합격 자재 격리 규칙",
-   "requirement": null
+   "requirement": null,
+   "requires": [
+    "QA02"
+   ]
   },
   {
    "id": "QA11",
@@ -750,7 +757,10 @@
    "question": "공정 중 검사(초·중·종물)와 기록이 현장에서 이루어지는가?",
    "priority": "필수",
    "action": "공정 검사 항목·주기·기록 양식 표준화",
-   "requirement": null
+   "requirement": null,
+   "requires": [
+    "QA02"
+   ]
   },
   {
    "id": "QA12",
@@ -759,7 +769,10 @@
    "question": "출하검사와 출하 승인 기록이 있는가?",
    "priority": "권장",
    "action": "출하 전 검사 체크리스트와 승인 기록",
-   "requirement": null
+   "requirement": null,
+   "requires": [
+    "QA02"
+   ]
   },
   {
    "id": "QA13",
@@ -777,7 +790,11 @@
    "question": "불량 발생 시 원인 분석(5Why 등)과 재발 방지 확인을 하는가?",
    "priority": "필수",
    "action": "원인 분석 양식과 조치 후 효과 확인 규칙",
-   "requirement": null
+   "requirement": null,
+   "requires": [
+    "QA11",
+    "QA15"
+   ]
   },
   {
    "id": "QA15",
@@ -786,7 +803,11 @@
    "question": "불량 유형·공정·설비별로 데이터를 집계해 파레토로 보는가?",
    "priority": "권장",
    "action": "불량 기록을 유형·설비·공정 기준으로 월간 집계",
-   "requirement": null
+   "requirement": null,
+   "requires": [
+    "QA10",
+    "QA11"
+   ]
   },
   {
    "id": "QA16",
@@ -795,7 +816,10 @@
    "question": "고객 클레임 원인 분석 결과를 고객에게 회신하는가?",
    "priority": "필수",
    "action": "클레임 회신 기한과 양식 운영",
-   "requirement": null
+   "requirement": null,
+   "requires": [
+    "QA14"
+   ]
   },
   {
    "id": "QA17",
@@ -813,7 +837,10 @@
    "question": "협력사 불량을 협력사에 통보하고 시정 요구하는 절차가 있는가?",
    "priority": "권장",
    "action": "협력사 불량 통보·시정 요구 양식 운영",
-   "requirement": null
+   "requirement": null,
+   "requires": [
+    "QA10"
+   ]
   },
   {
    "id": "QA19",
@@ -831,7 +858,10 @@
    "question": "계측기 사용·보관 기준과 이상 시 조치가 있는가?",
    "priority": "권장",
    "action": "계측기 사용 기준과 교정 불합격 시 영향 제품 조사",
-   "requirement": null
+   "requirement": null,
+   "requires": [
+    "QA19"
+   ]
   },
   {
    "id": "QA21",
@@ -840,7 +870,10 @@
    "question": "측정 결과의 신뢰성(측정 오차·재현성)을 확인하는가?",
    "priority": "권장",
    "action": "주요 측정에 대한 반복 측정 점검",
-   "requirement": null
+   "requirement": null,
+   "requires": [
+    "QA19"
+   ]
   },
   {
    "id": "QA22",
@@ -849,7 +882,10 @@
    "question": "품질 기록(검사·시험 성적)의 보존 기간이 정해져 있는가?",
    "priority": "필수",
    "action": "기록 종류별 보존 기간과 폐기 규칙",
-   "requirement": null
+   "requirement": null,
+   "requires": [
+    "QA06"
+   ]
   },
   {
    "id": "QA23",
@@ -858,7 +894,10 @@
    "question": "제품 추적성(로트·공급자 정보)이 확보되는가?",
    "priority": "권장",
    "action": "로트 번호 체계와 자재·제품 연결 기록",
-   "requirement": null
+   "requirement": null,
+   "requires": [
+    "QA06"
+   ]
   },
   {
    "id": "QA24",
@@ -867,7 +906,10 @@
    "question": "현장에서 구버전 문서가 쓰이지 않도록 관리되는가?",
    "priority": "권장",
    "action": "문서 배포·회수 기록과 최신본 표시",
-   "requirement": null
+   "requirement": null,
+   "requires": [
+    "QA06"
+   ]
   },
   {
    "id": "FN01",
