@@ -22,6 +22,7 @@ const HELP = `문제 진단 — 불량률 문제의 원인 가설과 개선 방�
   --problem "문장"        문제 설명 (보고서에 기록)
   --target 1%             불량률 목표 (없으면 전반적 문제 신호를 만들지 않음)
   --flow 공정이력.xlsx     로트×공정 시각 기록 (재작업·공정 불량 신호 추가)
+  --calendar "월-금 08:00-17:00 12:00-13:00"  (--flow와 함께) 대기시간을 근무 시간 기준으로 계산
   --docs 규정.docx ...    회사 규정·절차 문서 (표준 모델 점검으로 경영 영역 연계 표시). --docs 뒤 파일은 모두 문서로 취급
   --answers 답변.json      확인 질문 답변 (순위 조정)
   --answers-template 경로  확인 질문 답변 템플릿 생성
@@ -43,6 +44,7 @@ const pctArg = (s) => { const t = String(s).trim(); const n = parseNum(t.replace
     if (k === '--problem') o.problem = a[++i];
     else if (k === '--target') { o.target = pctArg(a[++i]); if (o.target === null || !(o.target > 0 && o.target < 1)) { console.error('--target은 0~100% 사이 값이어야 합니다 (예: 1% 또는 0.01).'); process.exit(2); } }
     else if (k === '--flow') o.flow.push(a[++i]);
+    else if (k === '--calendar') o.cal = a[++i];
     else if (k === '--docs') mode = 'docs';
     else if (k === '--answers') o.answers = a[++i];
     else if (k === '--answers-template') o.tpl = a[++i];
@@ -84,7 +86,9 @@ const pctArg = (s) => { const t = String(s).trim(); const n = parseNum(t.replace
     if (o.flow.length) {
       const fc = await readCorpus(o.flow.map((file) => ({ file })));
       warnings.push(...fc.warnings);
-      flow = Flow.analyze(fc.docs.flatMap((d) => d.tables));
+      let cfg = {};
+      if (o.cal) { try { cfg.calendar = Flow.parseCalendar(o.cal); } catch (e) { console.error(e.message); process.exit(2); } }
+      flow = Flow.analyze(fc.docs.flatMap((d) => d.tables), cfg);
       if (!flow.ok) warnings.push('공정 이력을 분석하지 못해 공정 신호는 제외했습니다: ' + flow.warnings.join(' '));
     }
   }

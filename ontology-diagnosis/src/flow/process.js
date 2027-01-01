@@ -14,6 +14,41 @@ const COLS = {
   def: ['불량수량', '불량수', '불량량', '불량개수', '불량', 'defects', 'ng'],
   seq: ['순서', '공정순서', 'seq', 'stepno'],
 };
+/** 근무 달력: { days:[0~6, 일=0], start:분, end:분, breaks:[[분,분]], holidays:Set('YYYY-MM-DD') }. 대기시간을 '근무 시간' 기준으로 센다. */
+function workMinutes(a, b, cal) {
+  if (b <= a) return 0;
+  let total = 0;
+  const day0 = Math.floor(a / 1440), day1 = Math.floor(b / 1440);
+  if (day1 - day0 > 800) return b - a; // 비정상적으로 긴 구간은 계산을 포기하고 원시값 사용
+  for (let d = day0; d <= day1; d++) {
+    const date = new Date(d * 86400000), dow = date.getUTCDay();
+    if (!cal.days.includes(dow) || cal.holidays.has(date.toISOString().slice(0, 10))) continue;
+    const base = d * 1440;
+    const segs = [[cal.start, cal.end]];
+    let cur = segs;
+    for (const [bs, be] of cal.breaks) cur = cur.flatMap(([s0, e0]) => (be <= s0 || bs >= e0 ? [[s0, e0]] : [[s0, Math.max(s0, bs)], [Math.min(e0, be), e0]].filter(([x, y]) => y > x)));
+    for (const [s0, e0] of cur) total += Math.max(0, Math.min(b, base + e0) - Math.max(a, base + s0));
+  }
+  return total;
+}
+
+const DAYS = { 일: 0, 월: 1, 화: 2, 수: 3, 목: 4, 금: 5, 토: 6 };
+/** "월-금 08:00-17:00 12:00-13:00" → 첫 시간대=근무시간, 이후=휴게. 요일은 "월-금" 또는 "월,수,금", 휴일은 holidays 인자(YYYY-MM-DD 쉼표 구분) */
+function parseCalendar(text, holidays = '') {
+  const t = String(text || '').trim();
+  const dm = /([월화수목금토일])\s*[-~]\s*([월화수목금토일])|([월화수목금토일](?:\s*,\s*[월화수목금토일])*)/.exec(t);
+  if (!dm) throw new Error('근무 달력에 요일이 없습니다. 예: "월-금 08:00-17:00 12:00-13:00"');
+  let days = [];
+  if (dm[1]) { let d = DAYS[dm[1]]; const e = DAYS[dm[2]]; for (let i = 0; i < 8; i++) { days.push(d); if (d === e) break; d = (d + 1) % 7; } }
+  else days = dm[3].split(',').map((x) => DAYS[x.trim()]);
+  const tm = (x) => { const [h, m] = x.split(':').map(Number); return h * 60 + m; };
+  const ranges = [...t.matchAll(/(\d{1,2}:\d{2})\s*[-~]\s*(\d{1,2}:\d{2})/g)].map((m) => [tm(m[1]), tm(m[2])]);
+  if (!ranges.length) throw new Error('근무 달력에 시간대가 없습니다. 예: "월-금 08:00-17:00 12:00-13:00"');
+  if (ranges.some(([a, b]) => !(b > a) || b > 1440)) throw new Error('근무 달력의 시간대가 올바르지 않습니다(종료가 시작보다 늦어야 하며 24:00까지).');
+  const hol = new Set(String(holidays).split(',').map((x) => x.trim()).filter(Boolean));
+  return { days, start: ranges[0][0], end: ranges[0][1], breaks: ranges.slice(1), holidays: hol, text: t };
+}
+
 const CFG = { minLots: 30, alpha: 0.05, waitRatio: 2, cycleRatio: 1.5, reworkRate: 0.05, flowEff: 0.2, minUnits: 100, minPooledDefects: 5, maxProcesses: 14 };
 
 /** 시각 → 분 (UTC 기준이라 서머타임 영향 없음). 날짜만 있으면 dateOnly. */
@@ -65,6 +100,8 @@ function parseTable(rows) {
 function analyze(tables, cfg = {}) {
   const C = { ...CFG, ...cfg };
   const warnings = [];
+  const cal = C.calendar || null;
+  const gapMin = (a, b) => (cal ? workMinutes(a, b, cal) : b - a);
   const parsed = tables.map((t) => parseTable(t.rows)).filter(Boolean);
   if (!parsed.length) return { ok: false, warnings: ['공정 흐름을 읽을 수 없습니다. 필요한 열: 로트번호, 공정, 시작시각, 종료시각 (선택: 투입수량, 불량수량, 순서).'], hypotheses: [] };
   const all = parsed.flat();
@@ -93,8 +130,9 @@ function analyze(tables, cfg = {}) {
       if (seen.has(r.proc)) dup = true;
       seen.add(r.proc);
       if (i > 0) {
-        const prev = ev[i - 1], w = r.s.min - prev.e.min;
-        if (w < 0) { overlaps++; return; }
+        const prev = ev[i - 1];
+        if (r.s.min - prev.e.min < 0) { overlaps++; return; }
+        const w = gapMin(prev.e.min, r.s.min);
         p.waits.push(w);
         const k = `${prev.proc}\u0000${r.proc}`;
         const t = T.get(k) || T.set(k, { from: prev.proc, to: r.proc, lots: new Set(), waits: [] }).get(k);
@@ -102,7 +140,7 @@ function analyze(tables, cfg = {}) {
       }
     });
     if (dup) reworkLots++;
-    const lead = ev[ev.length - 1].e.min - ev[0].s.min;
+    const lead = cal ? ev.reduce((a, r) => a + (r.e.min - r.s.min), 0) + ev.slice(1).reduce((a, r, i) => a + gapMin(ev[i].e.min, r.s.min), 0) : ev[ev.length - 1].e.min - ev[0].s.min;
     const busy = ev.reduce((a, r) => a + (r.e.min - r.s.min), 0);
     if (lead > 0 && ev.length > 1) leadFlow.push(Math.min(1, busy / lead));
   }
@@ -140,8 +178,8 @@ function analyze(tables, cfg = {}) {
     waitFlag.add(x.name);
     hypotheses.push({ kind: '대기병목', process: x.name, hypothesis: `공정 "${x.name}" 앞에서 로트가 쌓여 기다리는 구조적 원인(처리 능력 부족, 투입 순서·배치 방식, 가동시간 제약)이 있을 가능성`,
       evidence: `이 공정 앞 대기 중앙값 ${fmtH(x.med)} vs 다른 공정 ${fmtH(x.medOthers)} (${x.ratio.toFixed(1)}배, ${x.n}건, 다중비교 보정 q=${x.q.toFixed(4)})`,
-      verify: `"${x.name}"의 설비·인력 가동률과 가동시간표, 대기 중인 재공품(WIP) 수량 추이를 확인하고, 야간·주말·교대 공백을 뺀 대기시간으로 다시 계산. 공정 능력을 일시적으로 늘렸을 때 전체 리드타임이 줄어드는지 시험`,
-      caveats: ['대기시간에는 야간·주말·교대 공백이 포함되어 있어 병목이 아니어도 길게 나올 수 있음', '상관이며 인과가 아님'] });
+      verify: `"${x.name}"의 설비·인력 가동률과 가동시간표, 대기 중인 재공품(WIP) 수량 추이를 확인${cal ? '' : '하고, 야간·주말·교대 공백을 뺀 대기시간으로 다시 계산(--calendar)'}. 공정 능력을 일시적으로 늘렸을 때 전체 리드타임이 줄어드는지 시험`,
+      caveats: [cal ? '근무 달력 밖의 야간 작업이나 휴일 특근은 반영되지 않음' : '대기시간에는 야간·주말·교대 공백이 포함되어 있어 병목이 아니어도 길게 나올 수 있음', '상관이며 인과가 아님'] });
   }
   // (b) 처리시간 병목 후보: 단위당(또는 로트당) 처리시간이 공정 중앙값들의 중앙값보다 크게 긺
   const basis = stat.every((s) => s.perUnitMin !== null) ? 'unit' : 'lot';
@@ -185,12 +223,20 @@ function analyze(tables, cfg = {}) {
     hypotheses.push({ kind: '대기지배', process: '전체', hypothesis: `로트가 공정을 통과하는 시간의 대부분이 대기여서, 개별 공정의 속도를 높여도 전체 리드타임이 크게 줄지 않을 가능성`,
       evidence: `흐름 효율(실제 작업시간 ÷ 전체 리드타임) 중앙값 ${(fe * 100).toFixed(0)}% (${leadFlow.length}개 로트)`, verify: '대기가 큰 구간(관계도의 붉은 선)부터 투입 순서, 배치 크기, 공정 간 이동 방식을 점검', caveats: ['야간·주말 공백이 포함되면 흐름 효율이 실제보다 낮게 나옴'] });
   }
+  let outsideShare = null;
+  if (cal) {
+    const busyAll = rows.reduce((a, r) => a + (r.e.min - r.s.min), 0), busyIn = rows.reduce((a, r) => a + workMinutes(r.s.min, r.e.min, cal), 0);
+    outsideShare = busyAll > 0 ? 1 - busyIn / busyAll : 0;
+    if (outsideShare > 0.1) warnings.push(`⚠ 기록된 작업 시간의 ${(outsideShare * 100).toFixed(0)}%가 지정한 근무 달력 밖에서 이루어졌습니다. 야간조·특근이 있는 사업장이면 달력이 실제와 달라 대기시간이 과소 계산되고 병목이 누락될 수 있습니다. 달력을 실제 가동 시간에 맞게 수정하거나(예: 24시간 가동이면 "월-일 00:00-24:00") 적용하지 마세요.`);
+  }
+  if (cal) warnings.push(`근무 달력(${cal.text}${cal.holidays.size ? `, 휴일 ${cal.holidays.size}일` : ''})을 적용해 대기시간을 근무 시간 기준으로 계산했습니다. 처리시간은 실제 경과 시간 그대로입니다.`);
+  else warnings.push('근무 달력을 적용하지 않아 대기시간에 야간·주말·휴일이 포함됩니다. --calendar "월-금 08:00-17:00 12:00-13:00"처럼 주면 근무 시간 기준으로 다시 계산합니다.');
   warnings.push(`동시에 여러 공정을 비교하므로 Benjamini–Hochberg로 보정했습니다 (기준 q<${C.alpha}). 결과가 없는 것은 "문제 없음"이 아니라 표본 부족일 수 있습니다.`);
   const shown = new Set([...stat].sort((a, b) => b.lots - a.lots).slice(0, C.maxProcesses).map((s) => s.name));
   const flagged = new Map();
   hypotheses.forEach((h) => { const k = h.process; (flagged.get(k) || flagged.set(k, new Set()).get(k)).add(h.kind); });
   return {
-    ok: true, summary: { lots: lots.size, events: rows.length, rework: reworkLots / lots.size, flowEfficiency: fe, basis },
+    ok: true, calendar: cal ? cal.text : null, outsideShare, summary: { lots: lots.size, events: rows.length, rework: reworkLots / lots.size, flowEfficiency: fe, basis },
     processes: stat, edges, hypotheses, warnings,
     graph: { nodes: stat.filter((s) => shown.has(s.name)).map((s) => ({ ...s, flags: [...(flagged.get(s.name) || [])] })), edges: edges.filter((e) => shown.has(e.from) && shown.has(e.to)), waitBase: median(stat.map((s) => s.waitMed).filter((x) => x !== null)) },
   };
@@ -198,7 +244,7 @@ function analyze(tables, cfg = {}) {
 
 const fmtMin = (m) => (m === null || m === undefined ? '-' : m < 60 ? `${m.toFixed(0)}분` : `${(m / 60).toFixed(1)}시간`);
 function toMarkdown(r) {
-  const L = ['# 공정 흐름 분석 (병목 후보 가설)', '', '> 대기시간에는 야간·주말·교대 공백이 포함됩니다. 아래 항목은 원인이 확정된 것이 아니라 확인할 가설입니다.'];
+  const L = ['# 공정 흐름 분석 (병목 후보 가설)', '', `> ${r.calendar ? '대기시간은 지정한 근무 달력 기준입니다.' : '대기시간에는 야간·주말·교대 공백이 포함됩니다.'} 아래 항목은 원인이 확정된 것이 아니라 확인할 가설입니다.`];
   r.warnings.forEach((w) => L.push(`> ${w}`));
   if (!r.ok) return L.join('\n') + '\n';
   L.push('', `- 로트 ${r.summary.lots}개, 이벤트 ${r.summary.events}건, 재작업 로트 ${(r.summary.rework * 100).toFixed(1)}%${r.summary.flowEfficiency !== null ? `, 흐름 효율 중앙값 ${(r.summary.flowEfficiency * 100).toFixed(0)}%` : ''}`, '', '## 공정별 요약', '| 공정 | 로트 | 처리(중앙) | 앞 대기(중앙/p90) | 불량률 |', '|---|---|---|---|---|');
@@ -219,9 +265,9 @@ function toHtml(r) {
 body{font:14px/1.55 -apple-system,"Malgun Gothic",sans-serif;margin:0;background:#f6f7f9;color:#1d2330}main{max-width:1300px;margin:0 auto;padding:24px}
 table{width:100%;border-collapse:collapse;background:#fff;margin-bottom:12px}th,td{padding:7px 9px;border-bottom:1px solid #e3e6eb;text-align:left;vertical-align:top}th{background:#eef0f4;font-size:12px}
 .note{background:#fff8e1;border-left:4px solid #9a6700;padding:8px 12px;margin:6px 0}.ev{color:#5a6475;font-size:12px;margin-top:4px}${CSS}</style></head><body><main>
-<h1>공정 흐름 관계도와 병목 가설</h1><div class="note">대기시간에는 야간·주말·교대 공백이 포함됩니다. 병목 후보와 불량 집중은 통계적 신호일 뿐 원인이 확정된 것이 아니며, 현장 확인이 필요합니다.</div>
+<h1>공정 흐름 관계도와 병목 가설</h1><div class="note">${r.calendar ? '대기시간은 지정한 근무 달력 기준입니다.' : '대기시간에는 야간·주말·교대 공백이 포함됩니다.'} 병목 후보와 불량 집중은 통계적 신호일 뿐 원인이 확정된 것이 아니며, 현장 확인이 필요합니다.</div>
 ${r.warnings.map((w) => `<div class="note">${esc(w)}</div>`).join('')}${r.ok ? flowGraph(r).html : ''}
 ${r.ok ? `<h2>공정별 요약</h2><table><tr><th>공정</th><th>로트</th><th>처리(중앙)</th><th>앞 대기(중앙/p90)</th><th>불량률</th></tr>${rowsP}</table><h2>검증할 가설 (${r.hypotheses.length}건)</h2>${r.hypotheses.length ? `<table><tr><th>구분</th><th>가설과 근거</th><th>검증 방법</th></tr>${hyp}</table>` : '<p>통계적으로 유의한 병목·불량 집중이 없습니다 (표본 부족 가능성 포함).</p>'}` : ''}</main></body></html>`;
 }
 
-module.exports = { analyze, toMarkdown, toHtml, mwu, parseTs };
+module.exports = { analyze, toMarkdown, toHtml, mwu, parseTs, workMinutes, parseCalendar };
