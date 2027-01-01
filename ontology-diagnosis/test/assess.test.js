@@ -298,3 +298,40 @@ test('선행 관계(인사·마케팅)', () => {
   const r = A.analyze(bank, resp({ HR18: 0, HR19: 3, MK13: 0, MK14: 3 }, {}, { HR19: 'a', MK14: 'b' }));
   for (const id of ['HR19', 'MK14']) assert.ok(r.flagged.find((x) => x.id === id).flags.some((f) => f.type === 'chain'), id);
 });
+
+// ───── 순위 변별력 ─────
+test('설문 종합 원인: 낮은 문항이 많고 점수가 낮을수록 강해지고, 설문만으로는 0.7(중)을 넘지 않는다', () => {
+  const score = (resps) => rank(qkb, fromAssess(A.analyze(bank, resp(resps, {}))), { topN: 20 }).top.find((x) => x.causeId === 'QX-03');
+  const one = score({ QA05: 1 });
+  const two = score({ QA05: 0, QA19: 0 });
+  const all = score({ QA05: 0, QA19: 0, QA20: 0, QA21: 0 });
+  assert.ok(one.score < two.score && two.score < all.score, '범위가 넓을수록 강해짐');
+  assert.strictEqual(one.strength, '약');
+  assert.strictEqual(all.strength, '중');
+  assert.ok(all.score <= 0.7 + 1e-9, '설문만으로 0.7 초과 금지');
+  const mild = score({ QA05: 1.5, QA19: 1.5, QA20: 1.5, QA21: 1.5 });
+  assert.ok(mild.score < all.score, '점수가 덜 낮으면 덜 강함');
+});
+
+test('평가자 간 2점 이상 차이가 있는 문항은 신호가 20% 약해진다', () => {
+  const agree = fromAssess(A.analyze(bank, resp({ QA05: 0 }, { QA05: 0 })));
+  const dispute = fromAssess(A.analyze(bank, resp({ QA05: 2 }, { QA05: 0 })));
+  const quiet = fromAssess(A.analyze(bank, resp({ QA05: 0 }, {})));
+  assert.strictEqual(quiet[0].weight, 0.5);
+  assert.strictEqual(agree[0].weight, 0.5);
+  assert.strictEqual(dispute.length, 1);
+  assert.strictEqual(dispute[0].weight, 0.32, '자체 2·컨설턴트 0 → 평균 1점(0.4) × 0.8');
+});
+
+test('양식 분할: 영역·필수만 지정하면 해당 문항만 들어가고, 없는 조건은 실패', async () => {
+  const bin = path.join(__dirname, '..', 'bin', 'assess.js');
+  const { spawnSync } = require('child_process');
+  const f = path.join(os.tmpdir(), `tpl-${process.pid}.xlsx`);
+  const r = spawnSync('node', [bin, 'template', f, '--area', '품질', '--required-only'], { encoding: 'utf8' });
+  assert.strictEqual(r.status, 0);
+  const wb = new ExcelJS.Workbook(); await wb.xlsx.readFile(f); fs.rmSync(f);
+  const ids = []; wb.getWorksheet('진단문항').eachRow((row, n) => { if (n > 1) ids.push(String(row.getCell(1).value)); });
+  const expect = bank.items.filter((i) => i.area === '품질' && i.priority === '필수').map((i) => i.id);
+  assert.deepStrictEqual(ids, expect);
+  assert.notStrictEqual(spawnSync('node', [bin, 'template', f, '--area', '없는영역'], { encoding: 'utf8' }).status, 0);
+});

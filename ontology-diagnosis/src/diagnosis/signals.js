@@ -110,9 +110,10 @@ function fromAssess(rep) {
   const out = [];
   for (const r of rep.rows) {
     if (!r.answered || r.basis === null || r.basis > 1.5) continue;
-    const weight = r.basis <= 0.5 ? 0.5 : r.basis <= 1 ? 0.4 : 0.25;
-    const who = r.self !== null && r.consultant !== null ? ` (자체 ${r.self} / 컨설턴트 ${r.consultant})` : r.self !== null ? ' (자체평가만)' : ' (컨설턴트 평가만)';
     const disputed = r.flags.some((f) => f.type === 'gap');
+    // 평가자 간 2점 이상 차이가 있으면 점수가 확정적이지 않으므로 20% 낮춘다
+    const weight = Math.round((r.basis <= 0.5 ? 0.5 : r.basis <= 1 ? 0.4 : 0.25) * (disputed ? 0.8 : 1) * 1000) / 1000;
+    const who = r.self !== null && r.consultant !== null ? ` (자체 ${r.self} / 컨설턴트 ${r.consultant})` : r.self !== null ? ' (자체평가만)' : ' (컨설턴트 평가만)';
     out.push({ type: 'assess', item: r.id, label: `${r.id} ${r.sub || ''}`.trim(), target: null, status: r.basis <= 0.5 ? '없음' : r.basis <= 1 ? '관행' : '미흡', weight,
       fact: `${r.id} ${r.question} — ${r.basis}점${who}`, note: disputed ? '평가자 간 2점 이상 차이가 있어 점수가 확정적이지 않음' : '설문 응답(판단)에서 나온 신호입니다. 문서·현장으로 확인하세요' });
   }

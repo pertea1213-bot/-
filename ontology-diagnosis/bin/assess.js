@@ -12,7 +12,7 @@ const DR = require('../src/diagnosis/report');
 
 const HELP = `자체·공동 진단 (기업이 스스로, 또는 컨설턴트와 함께 운영 수준을 평가)
 
-  1) 양식 만들기   node bin/assess.js template [출력.xlsx] [--self-only]
+  1) 양식 만들기   node bin/assess.js template [출력.xlsx] [--self-only] [--area 품질] [--required-only]
   2) 결과 만들기   node bin/assess.js run <응답.xlsx...> [옵션]
 
 옵션 (run):
@@ -52,6 +52,8 @@ const HELP = `자체·공동 진단 (기업이 스스로, 또는 컨설턴트와
     else if (k === '--answers') o.answers = a[++i];
     else if (k === '--no-causes') o.noCauses = true;
     else if (k === '--self-only') o.selfOnly = true;
+    else if (k === '--area') o.area = a[++i];
+    else if (k === '--required-only') o.requiredOnly = true;
     else if (k.startsWith('--')) { console.error(`알 수 없는 옵션: ${k}`); process.exit(2); }
     else cur.push(k);
   }
@@ -62,8 +64,10 @@ const HELP = `자체·공동 진단 (기업이 스스로, 또는 컨설턴트와
   if (cmd === 'template') {
     const out = o.files[0] || 'ontology-report/진단양식.xlsx';
     fs.mkdirSync(path.dirname(path.resolve(out)), { recursive: true });
-    await R.writeTemplate(bank, out, { withConsultant: !o.selfOnly });
-    console.log(`양식: ${out} (${bank.items.length}문항). 점수 열을 채워 run에 넣으세요.`);
+    const items = bank.items.filter((i) => (!o.area || i.area === o.area) && (!o.requiredOnly || i.priority === '필수'));
+    if (!items.length) { console.error(`조건에 맞는 문항이 없습니다(영역: ${bank.areas.join(', ')}).`); process.exit(2); }
+    await R.writeTemplate({ ...bank, items }, out, { withConsultant: !o.selfOnly });
+    console.log(`양식: ${out} (${items.length}문항${o.area ? `, ${o.area}` : ''}${o.requiredOnly ? ', 필수만' : ''}). 점수 열을 채워 run에 넣으세요. 양식에 없는 문항은 미응답으로 처리되며, 하위 영역이 비면 "미진단"으로 표시됩니다.`);
     return;
   }
   if (cmd !== 'run') { console.log(HELP); process.exit(2); }

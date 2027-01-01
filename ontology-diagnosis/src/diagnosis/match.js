@@ -40,7 +40,10 @@ function rank(kb, signals, { answers = {}, gap = null, topN = 6, perTarget = 2 }
     for (const g of groups) {
       const ans = { ...(answers[c.id] || {}), ...(answers[`${c.id}@${g.target}`] || {}) };
       // 종합 가설은 약한 증거를 여러 개 모았다고 강해지지 않도록 가장 강한 신호 + 소폭 가산으로 계산
-      let score = c.aggregate ? Math.min(0.95, Math.max(...g.ss.map((s) => s.weight)) + Math.min(0.15, 0.05 * (g.ss.length - 1))) : combine(g.ss.map((s) => s.weight));
+      // 설문 신호만으로 이뤄진 종합 원인: 문항이 많이 낮을수록(범위), 더 낮을수록(정도) 강하게. 한 문항만 낮으면 약, 전부 0점이어도 설문만으로는 0.7(중)을 넘지 않는다.
+      const assessOnly = c.aggregate && c.triggers.every((t) => t.signal === 'assess');
+      const hitItems = assessOnly ? [...new Set(g.ss.filter((s) => s.type === 'assess').map((s) => s.item))] : [];
+      let score = assessOnly && hitItems.length ? 0.2 + 0.5 * (hitItems.length / c.triggers.length) * (g.ss.filter((s) => s.type === 'assess').reduce((a, s) => a + s.weight, 0) / hitItems.length / 0.5) : c.aggregate ? Math.min(0.95, Math.max(...g.ss.map((s) => s.weight)) + Math.min(0.15, 0.05 * (g.ss.length - 1))) : combine(g.ss.map((s) => s.weight));
       const qs = c.confirm.map((q) => {
         const a = ans[q.id] ?? null;
         const state = a === null ? 'open' : a === q.supports ? 'supports' : 'contradicts';
