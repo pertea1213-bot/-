@@ -13,10 +13,12 @@ const bank = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'knowledge', 
 const resp = (self, cons, evidence = {}) => ({ self, consultant: cons, evidence, warnings: [], found: 1 });
 const all = (v) => Object.fromEntries(bank.items.map((i) => [i.id, v]));
 
-test('문항 은행: 33문항, 영역 5개, 모든 문항에 질문·개선 방향', () => {
-  assert.strictEqual(bank.items.length, 33);
+test('문항 은행: 120문항 이상, 영역 5개, 모든 문항에 하위 영역·질문·개선 방향, ID 중복 없음', () => {
+  assert.ok(bank.items.length >= 120);
+  assert.strictEqual(new Set(bank.items.map((i) => i.id)).size, bank.items.length);
+  for (const a of bank.areas) assert.ok(new Set(bank.items.filter((i) => i.area === a).map((i) => i.sub)).size >= 5, `${a}: 하위 영역 5개 이상`);
   assert.deepStrictEqual(bank.areas, ['인사', '마케팅', '생산', '품질', '재무']);
-  for (const i of bank.items) { assert.ok(i.question && i.action, i.id); assert.ok(bank.areas.includes(i.area), i.id); }
+  for (const i of bank.items) { assert.ok(i.question && i.action && i.sub, i.id); assert.ok(bank.areas.includes(i.area), i.id); }
 });
 
 test('자체 3 vs 컨설턴트 1은 인식 차이로 표시하고, 1점 차이는 경고로 세지 않는다', () => {
@@ -91,4 +93,16 @@ test('보고서에 한계 고지와 확인 항목이 들어간다', () => {
   const r = A.analyze(bank, resp({ HR01: 3 }, { HR01: 1 }));
   assert.ok(R.toMarkdown(r).includes('통계 측정값이 아닙니다'));
   assert.ok(R.toHtml(r).includes('평가자 인식 차이'));
+});
+
+test('응답이 없는 하위 영역은 "미진단"으로 드러나고 종합 점수가 높게 보일 수 있다는 경고가 붙는다', () => {
+  const subOf = (id) => bank.items.find((i) => i.id === id).sub;
+  const hr = bank.items.filter((i) => i.area === '인사');
+  const answered = Object.fromEntries(hr.filter((i) => i.sub === '평가').map((i) => [i.id, 3]));
+  const r = A.analyze(bank, resp(answered, {}));
+  const a = r.areas.find((x) => x.area === '인사');
+  assert.ok(a.uncovered.includes('채용') && !a.uncovered.includes('평가'));
+  assert.ok(subOf('HR01') === '평가');
+  assert.ok(R.toMarkdown(r).includes('미진단'));
+  assert.ok(R.toMarkdown(r).includes('종합에 반영되지 않았습니다'));
 });

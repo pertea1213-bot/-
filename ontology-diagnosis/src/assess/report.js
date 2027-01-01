@@ -37,6 +37,10 @@ function toMarkdown(r, meta = {}) {
   L.push('', `평가자 응답: 자체 ${r.raters.self}문항, 컨설턴트 ${r.raters.consultant}문항 / 전체 ${r.rows.length}문항${meta.company ? ` / ${meta.company}` : ''}`);
   L.push('', '## 1. 영역별 운영 수준 (0~3)', '', '| 영역 | 종합 | 수준 | 자체 | 컨설턴트 | 자체−컨설턴트 | 응답 |', '|---|---|---|---|---|---|---|');
   r.areas.forEach((a) => L.push(`| ${a.area} | ${fmt(a.score)} | ${a.band} | ${fmt(a.self)} | ${fmt(a.consultant)} | ${fmt(a.selfVsConsultant)} | ${a.answered}/${a.total} |`));
+  L.push('', '### 하위 영역', '', '| 영역 | 하위 영역 | 점수 | 응답 |', '|---|---|---|---|');
+  r.areas.forEach((a) => a.subs.forEach((x) => L.push(`| ${a.area} | ${x.name} | ${x.answered ? x.score : '미진단'} | ${x.answered}/${x.total} |`)));
+  const un = r.areas.filter((a) => a.uncovered.length).map((a) => `${a.area}(${a.uncovered.join('·')})`);
+  if (un.length) L.push('', `> ⚠ 응답이 없는 하위 영역은 종합에 반영되지 않았습니다. 종합 점수가 실제보다 높게 보일 수 있습니다: ${un.join(', ')}`);
   L.push('', '종합은 두 평가자가 모두 답한 항목은 평균, 한쪽만 답한 항목은 그 값입니다. 응답이 60% 미만인 영역은 종합을 내지 않습니다.');
   if (r.finance) { L.push('', `## 재무 데이터 기반 수준 (설문과 별도, 0~3)`, `- 기준과 비교된 비율 ${r.finance.compared}개의 평균 ${r.finance.score} (유리 3·유사 2·주의 1·미흡 0): ${r.finance.ratios.map((x) => `${x.name} ${x.status}`).join(', ')}`); }
   L.push('', '## 2. 점수를 믿기 전에 확인할 항목');
@@ -58,6 +62,7 @@ body{font:14px/1.6 -apple-system,"Malgun Gothic",sans-serif;margin:0;background:
 </style></head><body><main><h1>자체·공동 진단 보고서</h1>${NOTICE.map((n) => `<div class="note">${esc(n)}</div>`).join('')}${(r.warnings || []).map((w) => `<div class="note">⚠ ${esc(w)}</div>`).join('')}
 <p>평가자 응답: 자체 ${r.raters.self}문항, 컨설턴트 ${r.raters.consultant}문항 / 전체 ${r.rows.length}문항${meta.company ? ` / ${esc(meta.company)}` : ''}</p>
 <h2>1. 영역별 운영 수준 (0~3)</h2><table><tr><th>영역</th><th>종합</th><th>수준</th><th>자체</th><th>컨설턴트</th><th>자체−컨설턴트</th><th>응답</th><th></th></tr>${r.areas.map(area).join('')}</table>
+<h3>하위 영역</h3><table><tr><th>영역</th><th>하위 영역</th><th>점수</th><th>응답</th></tr>${r.areas.map((a) => a.subs.map((x) => `<tr><td>${esc(a.area)}</td><td>${esc(x.name)}</td><td>${x.answered ? x.score : '<b>미진단</b>'}</td><td>${x.answered}/${x.total}</td></tr>`).join('')).join('')}</table>${r.areas.some((a) => a.uncovered.length) ? `<div class="note">⚠ 응답이 없는 하위 영역은 종합에 반영되지 않았습니다. 종합 점수가 실제보다 높게 보일 수 있습니다: ${esc(r.areas.filter((a) => a.uncovered.length).map((a) => `${a.area}(${a.uncovered.join('·')})`).join(', '))}</div>` : ''}
 <p class="fl">종합은 두 평가자가 모두 답한 항목은 평균, 한쪽만 답한 항목은 그 값입니다. 응답이 60% 미만인 영역은 종합을 내지 않습니다.</p>
 ${r.finance ? `<h3>재무 데이터 기반 수준 (설문과 별도)</h3><p>기준과 비교된 비율 ${r.finance.compared}개 평균 <b>${r.finance.score}</b> / 3 (유리 3·유사 2·주의 1·미흡 0)<br><small>${r.finance.ratios.map((x) => `${esc(x.name)} ${esc(x.status)}`).join(' · ')}</small></p>` : ''}
 <h2>2. 점수를 믿기 전에 확인할 항목</h2>${r.flagged.length ? r.flagged.map((f) => `<div class="card"><b>${esc(f.id)}</b> [${esc(f.area)}] ${esc(f.question)}${f.flags.map((x) => `<div class="fl">⚠ ${esc(x.text)}</div>`).join('')}</div>`).join('') : '<p>표시된 항목이 없습니다(응답이 적으면 표시도 적습니다).</p>'}

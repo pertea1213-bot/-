@@ -80,9 +80,13 @@ function analyze(bank, resp, opts = {}) {
     const xs = rows.filter((r) => r.area === a);
     const ans = xs.filter((r) => r.answered);
     const sc = xs.map((r) => r.self).filter((v) => v !== null), cc = xs.map((r) => r.consultant).filter((v) => v !== null);
-    const enough = ans.length / xs.length >= 0.6;
+    const enough = xs.length > 0 && ans.length / xs.length >= 0.6;
     const score = enough ? r1(mean(ans.map((r) => r.basis))) : null;
-    return { area: a, total: xs.length, answered: ans.length, score, band: BAND(score), self: sc.length ? r1(mean(sc)) : null, consultant: cc.length ? r1(mean(cc)) : null,
+    const subs = [...new Set(xs.map((r) => r.sub).filter(Boolean))].map((name) => {
+      const ys = xs.filter((r) => r.sub === name), ya = ys.filter((r) => r.answered);
+      return { name, total: ys.length, answered: ya.length, score: ya.length ? r1(mean(ya.map((r) => r.basis))) : null };
+    });
+    return { area: a, subs, uncovered: subs.filter((x) => !x.answered).map((x) => x.name), total: xs.length, answered: ans.length, score, band: BAND(score), self: sc.length ? r1(mean(sc)) : null, consultant: cc.length ? r1(mean(cc)) : null,
       selfVsConsultant: sc.length && cc.length ? r1(mean(xs.filter((r) => r.self !== null && r.consultant !== null).map((r) => r.self - r.consultant))) : null };
   });
 
