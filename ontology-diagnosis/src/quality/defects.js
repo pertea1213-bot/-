@@ -1,10 +1,12 @@
 'use strict';
 const { normKey } = require('../util');
 const { parseNum } = require('../finance/statements');
+const { findHeader, isSummaryRow } = require('../tableutil');
 
 const COLS = {
-  total: ['생산수량', '생산량', '검사수량', '검사수', '총수량', '수량', 'total', 'produced', 'inspected'],
-  defects: ['불량수량', '불량수', '불량건수', '불량', 'defects', 'defect', 'ng', 'ng수량', '부적합수량'],
+  total: ['생산수량', '생산량', '검사수량', '검사수', '검사량', '투입수량', '투입량', '작업수량', '처리량', '총수량', '수량', 'total', 'produced', 'inspected', 'qty'],
+  good: ['양품수량', '양품수', '양품', '합격수량', '합격수', '합격', 'good', 'ok'],
+  defects: ['불량수량', '불량수', '불량량', '불량건수', '불량개수', '불량품', '불량', '부적합수량', '부적합수', '부적합', 'defects', 'defect', 'ng', 'ng수량'],
   date: ['일자', '날짜', '생산일', '생산일자', '검사일', 'date'],
 };
 const DIMS = {
@@ -35,27 +37,28 @@ function bh(ps) {
 }
 const pct = (x) => `${(x * 100).toFixed(2)}%`;
 
-function findCol(head, aliases) {
-  const al = aliases.map(normKey);
-  return head.findIndex((h) => al.includes(normKey(h)));
-}
+const { findCol } = require('../tableutil');
 
 function parseTable(rows) {
-  if (rows.length < 3) return null;
-  const head = rows[0];
-  const ti = findCol(head, COLS.total), di = findCol(head, COLS.defects);
-  if (di < 0) return null;
+  const h = findHeader(rows, [COLS.defects]);
+  if (!h) return null;
+  const { head, body } = h;
+  const ti = findCol(head, COLS.total), gi = findCol(head, COLS.good), di = findCol(head, COLS.defects);
   const dates = findCol(head, COLS.date);
   const dims = Object.entries(DIMS).map(([name, al]) => ({ name, idx: findCol(head, al) })).filter((d) => d.idx >= 0);
   const data = [];
-  for (const r of rows.slice(1)) {
-    const def = parseNum(r[di]), tot = ti >= 0 ? parseNum(r[ti]) : null;
+  let summaries = 0;
+  for (const r of body) {
+    if (isSummaryRow(r)) { summaries++; continue; }
+    const def = parseNum(r[di]);
+    // 생산수량 열이 없고 양품수량이 있으면 분모 = 양품 + 불량
+    const tot = ti >= 0 ? parseNum(r[ti]) : gi >= 0 && parseNum(r[gi]) !== null && def !== null ? parseNum(r[gi]) + def : null;
     if (def === null) continue;
     const dv = {};
     dims.forEach((d) => { const v = String(r[d.idx] ?? '').trim(); if (v) dv[d.name] = v; });
     data.push({ def, tot, dims: dv, date: dates >= 0 ? String(r[dates] ?? '').trim().replace(/[./]/g, '-') : '' });
   }
-  return { hasTotal: ti >= 0, dims: dims.map((d) => d.name), data };
+  return { hasTotal: ti >= 0 || gi >= 0, dims: dims.map((d) => d.name), data, summaries, goodBasis: ti < 0 && gi >= 0 };
 }
 
 function analyze(tables, cfg = {}) {
@@ -63,6 +66,9 @@ function analyze(tables, cfg = {}) {
   const warnings = [];
   const parsed = tables.map((t) => parseTable(t.rows)).filter(Boolean);
   if (!parsed.length) return { ok: false, warnings: ['불량수량 열이 있는 표를 찾지 못했습니다. 필요한 열: 불량수량, 생산수량(또는 검사수량), 그리고 공정/설비/작업자/협력사 등 구분 열.'], hypotheses: [] };
+  const sm = parsed.reduce((a, p) => a + p.summaries, 0);
+  if (sm) warnings.push(`합계·소계 행 ${sm}개를 제외했습니다(이중 집계 방지).`);
+  if (parsed.some((p) => p.goodBasis)) warnings.push('생산수량 열이 없어 분모를 양품수량 + 불량수량으로 계산했습니다.');
   const withTotal = parsed.filter((p) => p.hasTotal);
   if (!withTotal.length) return { ok: false, warnings: ['생산수량(분모) 열이 없어 불량 "가능성"(불량률)을 계산할 수 없습니다. 불량 건수만으로는 어디에 몰렸는지 알 수 없습니다(많이 만든 곳이 불량도 많은 것이 당연하므로).'], hypotheses: [] };
   const rows = withTotal.flatMap((p) => p.data).filter((r) => r.tot !== null && r.tot > 0 && r.def >= 0 && r.def <= r.tot);

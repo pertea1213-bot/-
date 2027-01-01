@@ -2,14 +2,16 @@
 const { normKey } = require('../util');
 const { parseNum } = require('../finance/statements');
 const { bh, pTwoSided } = require('../quality/defects');
+const { findCol, findHeader, isSummaryRow } = require('../tableutil');
 
 const COLS = {
-  lot: ['로트', '로트번호', '로트no', 'lot', 'lotno', 'lotid', '작업지시', '작업지시번호', '배치', 'batch'],
+  lot: ['로트', '로트번호', '로트no', '로트명', 'lot', 'lotno', 'lotid', '작업지시', '작업지시번호', '지시번호', '배치', 'batch'],
   proc: ['공정', '공정명', 'process', 'step', 'operation'],
   start: ['시작', '시작시각', '시작일시', '작업시작', '투입시각', '투입일시', 'start', 'starttime'],
   end: ['종료', '종료시각', '종료일시', '작업종료', '완료시각', '완료일시', 'end', 'endtime'],
-  qty: ['투입수량', '투입량', '생산수량', '수량', 'qty', 'input'],
-  def: ['불량수량', '불량수', '불량', 'defects', 'ng'],
+  qty: ['투입수량', '투입량', '생산수량', '생산량', '처리량', '수량', 'qty', 'input'],
+  good: ['양품수량', '양품수', '양품', '합격수량', 'good'],
+  def: ['불량수량', '불량수', '불량량', '불량개수', '불량', 'defects', 'ng'],
   seq: ['순서', '공정순서', 'seq', 'stepno'],
 };
 const CFG = { minLots: 30, alpha: 0.05, waitRatio: 2, cycleRatio: 1.5, reworkRate: 0.05, flowEff: 0.2, minUnits: 100, minPooledDefects: 5, maxProcesses: 14 };
@@ -20,7 +22,7 @@ function parseTs(v) {
   if (!m) return null;
   return { min: Date.UTC(+m[1], +m[2] - 1, +m[3], +(m[4] || 0), +(m[5] || 0), +(m[6] || 0)) / 60000, dateOnly: m[4] === undefined };
 }
-const col = (head, al) => head.findIndex((h) => al.map(normKey).includes(normKey(h)));
+const col = findCol;
 const sorted = (a) => [...a].sort((x, y) => x - y);
 const quant = (a, q) => { if (!a.length) return null; const s = sorted(a); const i = (s.length - 1) * q, lo = Math.floor(i); return s[lo] + (s[Math.min(lo + 1, s.length - 1)] - s[lo]) * (i - lo); };
 const median = (a) => quant(a, 0.5);
@@ -48,11 +50,16 @@ function mwu(x, y) {
 }
 
 function parseTable(rows) {
-  if (rows.length < 3) return null;
-  const h = rows[0];
-  const idx = Object.fromEntries(Object.entries(COLS).map(([k, al]) => [k, col(h, al)]));
-  if ([idx.lot, idx.proc, idx.start, idx.end].some((i) => i < 0)) return null;
-  return rows.slice(1).map((r, n) => ({ n, lot: String(r[idx.lot] ?? '').trim(), proc: String(r[idx.proc] ?? '').trim(), s: parseTs(r[idx.start]), e: parseTs(r[idx.end]), qty: idx.qty >= 0 ? parseNum(r[idx.qty]) : null, def: idx.def >= 0 ? parseNum(r[idx.def]) : null, seq: idx.seq >= 0 ? parseNum(r[idx.seq]) : null }));
+  const h = findHeader(rows, [COLS.lot, COLS.proc, COLS.start, COLS.end]);
+  if (!h) return null;
+  const { head, body } = h;
+  const idx = Object.fromEntries(Object.entries(COLS).map(([k, al]) => [k, col(head, al)]));
+  return body.filter((r) => !isSummaryRow(r)).map((r, n) => {
+    const def = idx.def >= 0 ? parseNum(r[idx.def]) : null;
+    let qty = idx.qty >= 0 ? parseNum(r[idx.qty]) : null;
+    if (qty === null && idx.good >= 0 && def !== null) { const g = parseNum(r[idx.good]); if (g !== null) qty = g + def; } // 양품 + 불량 = 투입
+    return { n, lot: String(r[idx.lot] ?? '').trim(), proc: String(r[idx.proc] ?? '').trim(), s: parseTs(r[idx.start]), e: parseTs(r[idx.end]), qty, def, seq: idx.seq >= 0 ? parseNum(r[idx.seq]) : null };
+  });
 }
 
 function analyze(tables, cfg = {}) {
