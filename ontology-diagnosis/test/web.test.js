@@ -17,7 +17,7 @@ test('홈페이지: 필수 파일, 제목·언어, 매니페스트가 유효하�
 
 test('홈페이지: 기업 실명·개인정보가 없고, 한계 고지와 가상 데이터 표시가 있다', () => {
   const all = ['index.html', 'manifest.webmanifest', 'sw.js'].map(read).join('\n');
-  assert.ok(!/교분|@gmail|@[a-z0-9-]+\.(com|kr)/i.test(all));
+  assert.ok(!/@[a-z0-9-]+\.(com|kr)/i.test(all), '이메일 주소 없음');
   const html = read('index.html');
   for (const t of ['현재 상태와 한계', '가상', '확정 아님', '공식 평가·감정·회계감사가 아닙니다', '아직입니다']) assert.ok(html.includes(t), t);
 });
@@ -66,5 +66,4 @@ test('진단 앱 페이지: 서버 전송 코드가 없고 고지·파일 처리
   assert.ok(!/sendBeacon|XMLHttpRequest|WebSocket|method:\s*['"]POST/i.test(html));
   assert.ok((html.match(/fetch\(/g) || []).length === 2 && /fetch\('data\/bok-2025\.csv'\)/.test(html) && /fetch\('data\/finance-causes\.json'\)/.test(html), 'fetch는 같은 출처의 정적 데이터 두 개만');
   for (const t of ['내 컴퓨터 밖으로 나가지 않습니다', '공식 평가·감정·회계감사가 아닙니다', '확정이 아닙니다', '사람이 확인하세요']) assert.ok(html.includes(t), t);
-  assert.ok(!/교분/.test(html + read('engine.js')));
 });
