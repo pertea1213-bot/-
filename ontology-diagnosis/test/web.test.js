@@ -40,9 +40,10 @@ const vm = require('vm');
 function loadEngine() { const g = {}; g.globalThis = g; vm.createContext(g); vm.runInContext(read('engine.js'), g); return g.Diag; }
 
 test('웹 엔진 번들이 최신이다(src가 바뀌면 npm run web:build)', () => {
-  const before = ['engine.js', 'data/bok-2025.csv', 'data/finance-causes.json'].map(read);
+  const DATA = ['engine.js', 'data/bok-2025.csv', 'data/finance-causes.json', 'data/assessment.json', ...['quality', 'production', 'finance', 'hr', 'marketing'].map((k) => `data/kb-${k}-assess.json`)];
+  const before = DATA.map(read);
   require('child_process').execFileSync('node', [path.join(W, 'build-engine.js')], { stdio: 'pipe' });
-  const after = ['engine.js', 'data/bok-2025.csv', 'data/finance-causes.json'].map(read);
+  const after = DATA.map(read);
   assert.deepStrictEqual(after, before, 'web/engine.js 또는 data가 src와 다릅니다 — npm run web:build 후 커밋하세요');
 });
 
@@ -64,6 +65,20 @@ test('웹 엔진: Node 경로와 같은 진단 결과(비율·분해·원인 순
 test('진단 앱 페이지: 서버 전송 코드가 없고 고지·파일 처리 안내가 있다', () => {
   const html = read('app.html');
   assert.ok(!/sendBeacon|XMLHttpRequest|WebSocket|method:\s*['"]POST/i.test(html));
-  assert.ok((html.match(/fetch\(/g) || []).length === 2 && /fetch\('data\/bok-2025\.csv'\)/.test(html) && /fetch\('data\/finance-causes\.json'\)/.test(html), 'fetch는 같은 출처의 정적 데이터 두 개만');
+  const calls = html.match(/(fetch|jget)\(('[^']*'|[^)]*)/g) || [];
+  assert.ok(calls.every((c) => /'data\/|\(u\)|\(u\b|jget\(u|fetch\(u/.test(c) || /function\(k\)/.test(c)), '요청은 같은 출처의 data/ 정적 파일만: ' + calls.join(' | '));
+  assert.ok(!/fetch\(\s*['"]https?:/.test(html));
   for (const t of ['내 컴퓨터 밖으로 나가지 않습니다', '공식 평가·감정·회계감사가 아닙니다', '확정이 아닙니다', '사람이 확인하세요']) assert.ok(html.includes(t), t);
+});
+
+test('웹 엔진: 설문 진단(영역 점수·원인 순위·재무 교차 확인)이 Node 경로와 같다', async () => {
+  const D = loadEngine(), J = (x) => JSON.parse(JSON.stringify(x));
+  const A = require('../src/assess'), AC = require('../src/assess/causes');
+  const bank = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'knowledge', 'assessment.draft.json'), 'utf8'));
+  const kbs = ['quality', 'production', 'finance', 'hr', 'marketing'].map((k) => JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'knowledge', `${k}-assess-causes.draft.json`), 'utf8')));
+  const resp = { self: { QA05: 0, QA19: 0, QA20: 1, PD04: 0, FN02: 1 }, consultant: { QA05: 2 }, evidence: { QA05: '대장' }, warnings: [] };
+  const a = A.analyze(bank, resp, {}), w = D.analyzeAssess(bank, J(resp), {});
+  assert.deepStrictEqual(J(w.areas), J(a.areas));
+  const top = (R) => R.ranked.top.map((x) => `${x.causeId}${x.strength}${x.score.toFixed(3)}`);
+  assert.deepStrictEqual(J(top(D.rankAssess(w, { kb: D.mergeKbs(J(kbs)), topN: 10 }))), top(AC.rankAssess(a, { kb: AC.mergeKbs(kbs), topN: 10 })));
 });

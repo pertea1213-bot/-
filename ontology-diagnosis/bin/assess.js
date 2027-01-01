@@ -6,8 +6,7 @@ const { readCorpus } = require('../src/loader');
 const A = require('../src/assess');
 const R = require('../src/assess/report');
 const { loadKbFile, validate } = require('../src/diagnosis/kb');
-const { rank } = require('../src/diagnosis/match');
-const { fromAssess, fromFinance } = require('../src/diagnosis/signals');
+const { rankAssess } = require('../src/assess/causes');
 const DR = require('../src/diagnosis/report');
 
 const HELP = `자체·공동 진단 (기업이 스스로, 또는 컨설턴트와 함께 운영 수준을 평가)
@@ -112,15 +111,7 @@ const HELP = `자체·공동 진단 (기업이 스스로, 또는 컨설턴트와
       for (const f of ['quality-assess-causes.draft.json', 'production-assess-causes.draft.json', 'finance-assess-causes.draft.json', 'hr-assess-causes.draft.json', 'marketing-assess-causes.draft.json', ...(opts.finance && !opts.finance.blocked ? ['finance-causes.draft.json'] : [])]) ks.push(await loadKbFile(path.join(__dirname, '..', 'knowledge', f)));
       kb = validate({ name: '품질·생산·재무·인사·마케팅 체계 원인·개선 지식베이스 (초안)', version: ks.map((k) => k.version).join(' + '), note: ks.map((k) => k.note).join(' / '), causes: ks.flatMap((k) => k.causes) });
     }
-    const signals = [...fromAssess(rep), ...(opts.finance && !opts.finance.blocked && !o.kb ? fromFinance(opts.finance) : [])];
-    const answers = o.answers ? JSON.parse(fs.readFileSync(o.answers, 'utf8')) : {};
-    const ranked = rank(kb, signals, { answers, topN: 10 });
-    // 설문으로 나온 체계 원인이 재무 데이터 원인과 같은 방향이면 교차 확인으로 표시한다
-    const present = new Set(ranked.all.filter((x) => !x.excluded).map((x) => x.causeId));
-    for (const x of ranked.top) {
-      const both = (x.related || []).filter((id) => present.has(id) && /^FR-/.test(id));
-      if (both.length && /^FX-/.test(x.causeId)) x.cross = [`재무 데이터도 같은 방향: ${both.join(', ')} — 설문과 데이터가 일치하므로 우선 확인`, ...x.cross];
-    }
+    const { signals, ranked } = rankAssess(rep, { kb, finance: o.kb ? null : opts.finance, answers: o.answers ? JSON.parse(fs.readFileSync(o.answers, 'utf8')) : {}, topN: 10 });
     const notice = ['이 결과는 자체·공동 진단의 낮은 점수에서 끌어낸 원인 후보이며 원인이 확정된 것이 아닙니다. 설문(판단)에서 나온 신호라 데이터 신호보다 약하게 다루며, "증거 강도"는 상대 표시입니다.', '원인 후보와 개선 방향은 전 영역(품질·생산·재무·인사·마케팅) 초안 지식베이스에서 나옵니다. 귀사 방법론으로 교체하기 전에는 일반론입니다.'];
     const warn = resp.warnings.slice();
     if (/draft|초안/i.test(`${kb.version} ${kb.name}`)) warn.push('지식베이스가 초안입니다.');

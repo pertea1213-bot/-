@@ -8,7 +8,7 @@ const root = path.join(__dirname, '..');
 const read = (p) => fs.readFileSync(path.join(root, p), 'utf8');
 
 const MODS = { util: 'src/util.js', 'finance/statements': 'src/finance/statements.js', 'finance/ratios': 'src/finance/ratios.js', 'finance/benchmark': 'src/finance/benchmark.js',
-  'finance/decompose': 'src/finance/decompose.js', 'finance/index': 'src/finance/index.js', 'diagnosis/match': 'src/diagnosis/match.js', 'diagnosis/signals': 'src/diagnosis/signals.js' };
+  'finance/decompose': 'src/finance/decompose.js', 'finance/index': 'src/finance/index.js', 'diagnosis/match': 'src/diagnosis/match.js', 'diagnosis/signals': 'src/diagnosis/signals.js', tableutil: 'src/tableutil.js', 'assess/index': 'src/assess/index.js', 'assess/causes': 'src/assess/causes.js' };
 // 표 어댑터는 무겁고 exceljs에 의존하므로 CSV 파서만 떼어 쓴다.
 const table = read('src/adapters/table.js');
 const csvSrc = table.slice(table.indexOf('function detectDelimiter'), table.indexOf('/* ---------- 헤더 역할 판별'));
@@ -33,7 +33,7 @@ function load(name) {
   defs[name](m, m.exports, (p) => { const n = norm(name, p); return ${JSON.stringify(STUB)}.includes(n) ? {} : load(n); });
   return m.exports;
 }
-const F = load('finance/index'), B = load('finance/benchmark'), D = load('finance/decompose'), M = load('diagnosis/match'), S = load('diagnosis/signals'), T = load('adapters/table');
+const F = load('finance/index'), B = load('finance/benchmark'), D = load('finance/decompose'), M = load('diagnosis/match'), S = load('diagnosis/signals'), T = load('adapters/table'), A = load('assess/index'), AC = load('assess/causes');
 global.Diag = {
   parseCsv: T.parseCsv,
   parseBenchmark: (rows) => B.parseBenchmarkRows(rows),
@@ -43,6 +43,10 @@ global.Diag = {
   decomposeMarkdown: D.toMarkdown,
   signalsFromFinance: S.fromFinance,
   rank: M.rank,
+  readResponses: A.readResponses,
+  analyzeAssess: A.analyze,
+  rankAssess: AC.rankAssess,
+  mergeKbs: AC.mergeKbs,
 };
 })(typeof window !== 'undefined' ? window : globalThis);
 `;
@@ -50,4 +54,7 @@ fs.writeFileSync(path.join(__dirname, 'engine.js'), out);
 fs.mkdirSync(path.join(__dirname, 'data'), { recursive: true });
 fs.copyFileSync(path.join(root, 'benchmarks/bok-2025.csv'), path.join(__dirname, 'data/bok-2025.csv'));
 fs.copyFileSync(path.join(root, 'knowledge/finance-causes.draft.json'), path.join(__dirname, 'data/finance-causes.json'));
+const cp = (from, to) => fs.copyFileSync(path.join(root, from), path.join(__dirname, 'data', to));
+cp('knowledge/assessment.draft.json', 'assessment.json');
+for (const k of ['quality', 'production', 'finance', 'hr', 'marketing']) cp(`knowledge/${k}-assess-causes.draft.json`, `kb-${k}-assess.json`);
 console.log(`web/engine.js ${(out.length / 1024).toFixed(0)}KB, web/data/*`);

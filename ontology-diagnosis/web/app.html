@@ -2,7 +2,7 @@
 <html lang="ko">
 <head>
 <meta charset="utf-8">
-<title>재무 진단 앱 — 결산서를 올리면 브라우저 안에서 진단</title>
+<title>진단 앱 — 결산서와 자체·공동 진단을 브라우저 안에서</title>
 <meta name="claude:search" content="재무제표 엑셀·CSV 파일을 올리면 한국은행 기업경영분석 기준과 비교한 비율 판정, 전기 대비 손익 증감 분해, 원인 가설과 개선 방향을 보여주는 진단 도구 화면. 파일은 브라우저 밖으로 전송되지 않는다. 차분한 남색 톤의 한국어 단일 화면.">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#12203a">
@@ -61,24 +61,33 @@ details{margin:8px 0}summary{cursor:pointer;font-weight:700;color:var(--ink2)}
 .dir li{margin:3px 0}
 .hint{font-size:12.5px;color:var(--mute)}
 [hidden]{display:none!important}
+.it{border-top:1px solid var(--line);padding:10px 0}
+.it .qt{font-weight:600}.it .meta{font-size:12px;color:var(--mute)}
+.it .sc{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0;align-items:center}
+.it .sc span.who{font-size:12px;color:var(--mute);width:62px}
+.it .sc label{display:inline-flex;gap:4px;align-items:center;font-size:13px;font-weight:600;color:var(--ink2);margin:0 8px 0 0;cursor:pointer}
+.it input[type=text]{width:100%;padding:7px 9px;border:1px solid #c6cfdd;border-radius:7px;font:inherit;font-size:13.5px}
+.sub-h{font-weight:800;margin:16px 0 0;padding-top:8px;color:var(--ink)}
+.bar{height:10px;background:#eef2f8;border-radius:5px;overflow:hidden;min-width:90px}.bar i{display:block;height:100%;background:var(--acc)}
+.pri{font-size:11px;font-weight:800;color:var(--bad);margin-right:6px}
 </style>
 </head>
 <body>
-<header><div class="wrap"><b>재무 진단 앱</b><a href="index.html">← 소개 페이지</a></div></header>
+<header><div class="wrap"><b>진단 앱</b><a href="index.html">← 소개 페이지</a></div></header>
 <main class="wrap">
-  <h1>결산서를 올리면, 브라우저 안에서 진단합니다</h1>
-  <p class="lead">재무상태표·손익계산서 등 엑셀(.xlsx·.xls)이나 CSV를 올리면 업종 기준과 비교하고, 전기 대비 손익 증감을 분해하고, 원인 가설과 확인할 것을 보여줍니다.</p>
+  <h1>결산서와 진단 응답으로, 브라우저 안에서 진단합니다</h1>
+  <p class="lead">결산서(엑셀·CSV)를 올리면 업종 기준과 비교하고 손익 증감을 분해합니다. 5개 영역 121문항에 답하면(자체·컨설턴트 각각) 영역별 수준과 원인 가설을 보여주고, 재무 데이터와 교차 확인합니다. 둘 중 하나만 해도 됩니다.</p>
   <div class="privacy"><b>파일은 내 컴퓨터 밖으로 나가지 않습니다.</b> 읽기·계산이 전부 이 브라우저 안에서 이뤄지고 서버로 전송하지 않습니다. 페이지를 닫으면 사라집니다.</div>
 
   <div class="card">
-    <h2>1. 파일 올리기</h2>
+    <h2>1. 결산서 올리기 <small>(선택)</small></h2>
     <div class="drop" id="drop" tabindex="0" role="button" aria-label="파일을 끌어 놓거나 눌러서 선택"><b>여기에 끌어 놓거나 눌러서 선택</b>재무상태표, 손익계산서, 제조원가명세서 등 여러 개 가능 · 합계잔액시산표는 제외됩니다</div>
     <input id="file" type="file" multiple accept=".xlsx,.xls,.csv" hidden>
     <ul class="files" id="files"></ul>
   </div>
 
   <div class="card">
-    <h2>2. 비교 기준</h2>
+    <h2>2. 비교 기준 <small>(결산서를 올렸을 때)</small></h2>
     <div class="row">
       <div><label for="ind">업종</label><select id="ind"></select></div>
       <div><label for="siz">규모</label><select id="siz"></select></div>
@@ -88,6 +97,27 @@ details{margin:8px 0}summary{cursor:pointer;font-weight:700;color:var(--ink2)}
     <p class="hint" id="benchinfo">기준표를 불러오는 중…</p>
     <p class="hint">업종·규모는 직접 고르세요. 모르면 결과의 "기준"은 참고로만 보세요. 평균은 대기업에 끌려갈 수 있어 중앙값으로도 확인하면 좋습니다.</p>
   </div>
+
+  <div class="card" id="survey">
+    <h2>3. 자체·공동 진단 <small>(선택, 121문항)</small></h2>
+    <p class="hint" style="margin-top:0">0 없음 · 1 관행(사람 머릿속·구두) · 2 문서화(기록·절차 있음) · 3 점검·개선(정기 점검·개선 이력). <b>2점 이상은 근거(문서·기록 이름)를 적어야</b> 신뢰하며, 근거가 없으면 경고합니다. 답은 이 브라우저에만 저장됩니다.</p>
+    <div class="row">
+      <div><label for="sa">영역</label><select id="sa"></select></div>
+      <div><label for="sreq">표시</label><select id="sreq"><option value="all">모든 문항</option><option value="req">필수 문항만</option></select></div>
+      <label style="display:flex;gap:6px;align-items:center;margin:0 0 8px"><input type="checkbox" id="scons"> 컨설턴트 점수도 입력</label>
+      <span class="hint" id="sprog"></span>
+    </div>
+    <div id="sitems"></div>
+    <div class="row">
+      <button class="btn" id="srun" type="button">설문 진단 실행</button>
+      <button class="btn ghost" id="simport" type="button">응답 양식 불러오기(.xlsx·.csv)</button>
+      <select id="swho" aria-label="불러올 양식의 평가자"><option value="self">→ 자체 점수로</option><option value="consultant">→ 컨설턴트 점수로</option></select>
+      <button class="btn ghost" id="sclear" type="button">답 모두 지우기</button>
+      <input id="sfile" type="file" accept=".xlsx,.xls,.csv" hidden>
+    </div>
+  </div>
+
+  <div id="sresult" hidden></div>
 
   <div id="result" hidden></div>
 </main>
@@ -99,10 +129,15 @@ details{margin:8px 0}summary{cursor:pointer;font-weight:700;color:var(--ink2)}
 (function(){
   var $=function(i){return document.getElementById(i)};
   var esc=function(s){return String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;')};
-  var state={files:[],bench:null,kb:null,res:null,answers:{}};
+  var state={files:[],bench:null,kb:null,res:null,answers:{},sanswers:{},bank:null,akbs:null,resp:{self:{},consultant:{},evidence:{},warnings:[]}};
   var nf=function(x){return x==null?'-':Number(x).toLocaleString('ko-KR')};
 
   // ── 데이터 불러오기(같은 출처의 정적 파일)
+  var KBS=['quality','production','finance','hr','marketing'];
+  var jget=function(u){return fetch(u).then(function(r){if(!r.ok)throw new Error(u+' '+r.status);return r.json()})};
+  Promise.all(KBS.map(function(k){return jget('data/kb-'+k+'-assess.json')}).concat([jget('data/assessment.json')])).then(function(a){
+    state.bank=a[5];state.akbs=a.slice(0,5);initSurvey();
+  }).catch(function(e){$('sitems').innerHTML='<div class="note err">설문 자료를 불러오지 못했습니다. 웹 서버(http)로 열어야 합니다: '+esc(e.message)+'</div>'});
   Promise.all([fetch('data/bok-2025.csv').then(function(r){return r.text()}),fetch('data/finance-causes.json').then(function(r){return r.json()})]).then(function(a){
     state.bench=Diag.parseBenchmark(Diag.parseCsv(a[0])); state.kb=a[1];
     var pairs={};state.bench.forEach(function(b){(pairs[b.industry]=pairs[b.industry]||{})[b.size]=1});
@@ -177,17 +212,15 @@ details{margin:8px 0}summary{cursor:pointer;font-weight:700;color:var(--ink2)}
   }
 
   function causes(){
-    var sig=Diag.signalsFromFinance(state.res);
-    return Diag.rank(state.kb,sig,{answers:state.answers,topN:8});
+    return Diag.rank(state.kb,Diag.signalsFromFinance(state.res),{answers:state.answers,topN:8});
   }
-  function causeHtml(){
-    var c=causes();
-    if(!c.top.length)return '<p>기준 대비 "주의·미흡" 비율이나 증감 패턴이 없어 원인 후보를 만들지 않았습니다.</p>';
-    return c.top.map(function(x){
+  function cards(top,g){
+    if(!top.length)return '<p>원인 후보를 만들지 않았습니다(낮은 점수·주의·미흡 신호가 없음).</p>';
+    return top.map(function(x,i){
       var bc=x.strength==='배제 후보'?'배제':x.strength;
       var qs=x.questions.map(function(q){
-        var n='q-'+x.causeId+'-'+q.id,a=q.answer;
-        return '<div class="q"><span>'+esc(q.q)+'</span><span style="flex:0 0 auto;min-width:0"><label><input type="radio" name="'+n+'" data-c="'+x.causeId+'" data-q="'+q.id+'" value="yes"'+(a==='yes'?' checked':'')+'> 예</label><label><input type="radio" name="'+n+'" data-c="'+x.causeId+'" data-q="'+q.id+'" value="no"'+(a==='no'?' checked':'')+'> 아니오</label></span></div>';
+        var n='q-'+g+'-'+i+'-'+q.id,a=q.answer,at='data-g="'+g+'" data-c="'+x.causeId+'" data-q="'+q.id+'"';
+        return '<div class="q"><span>'+esc(q.q)+'</span><span style="flex:0 0 auto;min-width:0"><label><input type="radio" name="'+n+'" '+at+' value="yes"'+(a==='yes'?' checked':'')+'> 예</label><label><input type="radio" name="'+n+'" '+at+' value="no"'+(a==='no'?' checked':'')+'> 아니오</label></span></div>';
       }).join('');
       return '<div class="cause"><h3><span class="badge b-'+bc+'">'+esc(x.strength)+'</span>'+esc(x.name)+(x.target?' <small>— 대상: '+esc(x.target)+'</small>':'')+' <small>['+esc(x.category)+' · '+x.causeId+']</small></h3>'
         +'<div class="hint">근거: '+x.signals.map(function(s){return esc(s.label||s.fact)}).join(' / ')+'</div>'
@@ -197,6 +230,7 @@ details{margin:8px 0}summary{cursor:pointer;font-weight:700;color:var(--ink2)}
         +(x.cross&&x.cross.length?'<div class="hint">'+x.cross.map(esc).join('<br>')+'</div>':'')+'</div>';
     }).join('');
   }
+  function causeHtml(){return cards(causes().top,'fin')}
 
   function render(){
     var r=state.res,el=$('result');el.hidden=false;
@@ -215,12 +249,84 @@ details{margin:8px 0}summary{cursor:pointer;font-weight:700;color:var(--ink2)}
     el.innerHTML=h;
     var cb=$('copymd');if(cb)cb.addEventListener('click',copyMd);
   }
-  $('result').addEventListener('change',function(e){
+  function onAnswer(e){
     var t=e.target;if(!t.dataset||!t.dataset.c)return;
-    (state.answers[t.dataset.c]=state.answers[t.dataset.c]||{})[t.dataset.q]=t.value;
-    $('causes').innerHTML=causeHtml();
-    var again=document.querySelector('input[data-c="'+t.dataset.c+'"][data-q="'+t.dataset.q+'"][value="'+t.value+'"]');if(again)again.focus();
+    var fin=t.dataset.g==='fin',store=fin?state.answers:state.sanswers;
+    (store[t.dataset.c]=store[t.dataset.c]||{})[t.dataset.q]=t.value;
+    if(fin)$('causes').innerHTML=causeHtml();else $('scauses').innerHTML=cards(sRank().ranked.top,'sv');
+    var again=document.querySelector('input[data-g="'+t.dataset.g+'"][data-c="'+t.dataset.c+'"][data-q="'+t.dataset.q+'"][value="'+t.value+'"]');if(again)again.focus();
+  }
+  $('result').addEventListener('change',onAnswer);
+  $('sresult').addEventListener('change',onAnswer);
+
+  // ── 자체·공동 진단 설문
+  var LS='diag-resp-v1';
+  function save(){try{localStorage.setItem(LS,JSON.stringify({self:state.resp.self,consultant:state.resp.consultant,evidence:state.resp.evidence}))}catch(e){}}
+  function load(){try{var d=JSON.parse(localStorage.getItem(LS)||'null');if(d){state.resp.self=d.self||{};state.resp.consultant=d.consultant||{};state.resp.evidence=d.evidence||{}}}catch(e){}}
+  function initSurvey(){
+    load();
+    $('sa').innerHTML=state.bank.areas.map(function(a){return '<option>'+esc(a)+'</option>'}).join('');
+    if(Object.keys(state.resp.consultant).length)$('scons').checked=true;
+    drawItems();
+  }
+  function counts(){var n=state.bank.items.length;return {n:n,s:Object.keys(state.resp.self).length,c:Object.keys(state.resp.consultant).length}}
+  function drawItems(){
+    var area=$('sa').value,req=$('sreq').value==='req',cons=$('scons').checked,sub='',h='';
+    state.bank.items.filter(function(i){return i.area===area&&(!req||i.priority==='필수')}).forEach(function(it){
+      if(it.sub!==sub){sub=it.sub;h+='<div class="sub-h">'+esc(sub||'')+'</div>'}
+      var rd=function(who,v){return [0,1,2,3].map(function(k){return '<label><input type="radio" name="'+who+'-'+it.id+'" data-who="'+who+'" data-id="'+it.id+'" value="'+k+'"'+(v===k?' checked':'')+'> '+k+'</label>'}).join('')};
+      h+='<div class="it"><div class="qt">'+(it.priority==='필수'?'<span class="pri">필수</span>':'')+esc(it.question)+' <span class="meta">'+it.id+'</span></div>'
+        +'<div class="sc"><span class="who">자체</span>'+rd('self',state.resp.self[it.id])+'</div>'
+        +(cons?'<div class="sc"><span class="who">컨설턴트</span>'+rd('consultant',state.resp.consultant[it.id])+'</div>':'')
+        +'<input type="text" data-ev="'+it.id+'" aria-label="'+it.id+' 근거(문서·기록 이름)" placeholder="근거(문서·기록 이름) — 2점 이상이면 필요" value="'+esc(state.resp.evidence[it.id]||'')+'"></div>';
+    });
+    $('sitems').innerHTML=h||'<p class="hint">표시할 문항이 없습니다.</p>';
+    prog();
+  }
+  function prog(){var c=counts();$('sprog').textContent='자체 '+c.s+'/'+c.n+(c.c?' · 컨설턴트 '+c.c+'/'+c.n:'')+' 응답'}
+  ['sa','sreq'].forEach(function(i){$(i).addEventListener('change',drawItems)});
+  $('scons').addEventListener('change',drawItems);
+  $('sitems').addEventListener('change',function(e){var t=e.target;if(t.dataset&&t.dataset.who){state.resp[t.dataset.who][t.dataset.id]=+t.value;save();prog()}});
+  $('sitems').addEventListener('input',function(e){var t=e.target;if(t.dataset&&t.dataset.ev){var v=t.value.trim();if(v)state.resp.evidence[t.dataset.ev]=v;else delete state.resp.evidence[t.dataset.ev];save()}});
+  $('sclear').addEventListener('click',function(){if(!Object.keys(state.resp.self).length&&!Object.keys(state.resp.consultant).length&&!Object.keys(state.resp.evidence).length)return;
+    if(!$('sclear').dataset.arm){$('sclear').dataset.arm=1;$('sclear').textContent='한 번 더 누르면 지웁니다';setTimeout(function(){delete $('sclear').dataset.arm;$('sclear').textContent='답 모두 지우기'},3000);return}
+    state.resp.self={};state.resp.consultant={};state.resp.evidence={};save();delete $('sclear').dataset.arm;$('sclear').textContent='답 모두 지우기';$('sresult').hidden=true;drawItems()});
+  $('simport').addEventListener('click',function(){$('sfile').click()});
+  $('sfile').addEventListener('change',function(){
+    var f=$('sfile').files[0];$('sfile').value='';if(!f)return;
+    readFile(f).then(function(d){
+      var r=Diag.readResponses(d.tables,state.bank.items,$('swho').value);
+      if(!r.found)throw new Error('진단 양식 형식(문항 ID와 점수 열)을 찾지 못했습니다.');
+      Object.assign(state.resp.self,r.self);Object.assign(state.resp.consultant,r.consultant);Object.assign(state.resp.evidence,r.evidence);
+      state.resp.warnings=r.warnings;save();if(Object.keys(r.consultant).length)$('scons').checked=true;drawItems();
+      $('sprog').textContent+=' — '+f.name+'에서 '+r.found+'문항 불러옴'+(r.warnings.length?' (경고 '+r.warnings.length+'건)':'');
+    }).catch(function(e){$('sprog').textContent='불러오지 못함: '+e.message});
   });
+
+  function sRank(){
+    var rep=Diag.analyzeAssess(state.bank,state.resp,{finance:state.res&&!state.res.blocked?state.res:null});
+    var fin=state.res&&!state.res.blocked&&state.kb?state.res:null;
+    var kb=Diag.mergeKbs(state.akbs.concat(fin?[state.kb]:[]));
+    var out=Diag.rankAssess(rep,{kb:kb,finance:fin,answers:state.sanswers,topN:10});
+    out.rep=rep;out.fin=!!fin;return out;
+  }
+  $('srun').addEventListener('click',function(){
+    var c=counts(),el=$('sresult');el.hidden=false;
+    if(!c.s&&!c.c){el.innerHTML='<div class="note err">응답이 없습니다. 위에서 문항에 답하거나 양식을 불러오세요.</div>';return}
+    var o=sRank(),rep=o.rep;
+    var h='<div class="card"><h2>설문 진단 결과</h2><div class="note">자체·공동 진단의 점수는 판단이며 데이터가 아닙니다. 영역 점수는 응답이 60% 미만이면 내지 않습니다. 강·중·약은 확률이 아니라 신호의 상대적 강도입니다.</div>';
+    rep.warnings.concat(state.resp.warnings||[]).forEach(function(w){h+='<div class="note">'+esc(w)+'</div>'});
+    h+='<table><tr><th>영역</th><th>수준</th><th>점수(0~3)</th><th>자체 / 컨설턴트</th><th>응답</th></tr>'+rep.areas.map(function(a){
+      return '<tr><td><b>'+esc(a.area)+'</b></td><td>'+esc(a.band)+'</td><td class="num">'+(a.score===null?'-':a.score)+'</td><td class="num">'+(a.self===null?'-':a.self)+' / '+(a.consultant===null?'-':a.consultant)+'</td><td class="num">'+a.answered+'/'+a.total+'</td></tr>'
+        +(a.uncovered.length?'<tr><td></td><td colspan="4" class="hint">⚠ 미진단 하위 영역: '+esc(a.uncovered.join(', '))+' — 이 영역의 점수는 진단한 부분만 반영합니다</td></tr>':'');
+    }).join('')+'</table>';
+    if(rep.flagged.length)h+='<details open><summary>확인이 필요한 응답 ('+rep.flagged.length+'문항)</summary><ul>'+rep.flagged.slice(0,25).map(function(f){return '<li><b>'+f.id+'</b> '+esc(f.question)+'<br><small>'+f.flags.map(function(x){return esc(x.text)}).join(' · ')+'</small></li>'}).join('')+'</ul>'+(rep.flagged.length>25?'<p class="hint">… '+(rep.flagged.length-25)+'문항 더</p>':'')+'</details>';
+    if(rep.weak.length)h+='<details><summary>낮은 점수 항목 (1.5 이하 '+rep.weak.length+'문항, 중요도순)</summary><ul>'+rep.weak.slice(0,20).map(function(w){return '<li>'+(w.priority==='필수'?'<span class="pri">필수</span>':'')+'<b>'+w.id+'</b> '+esc(w.question)+' — '+w.score+'점<br><small>개선: '+esc(w.action)+'</small></li>'}).join('')+'</ul></details>';
+    if(rep.finance)h+='<p class="hint">재무 데이터 기준 수준(설문과 별도): '+rep.finance.score+' / 3 (기준과 비교된 비율 '+rep.finance.compared+'개)</p>';
+    h+='</div><div class="card"><h2>원인 가설과 개선 방향 (전 영역)</h2><div class="note">낮은 점수에서 끌어낸 후보이며 확정이 아닙니다. 설문 신호만으로는 "강"에 이르지 않습니다.'+(o.fin?' 재무 진단 결과가 있어 재무 데이터 원인과 교차 확인했습니다.':' 결산서 진단을 먼저 실행하면 재무 데이터와 교차 확인합니다.')+'</div><div id="scauses">'+cards(o.ranked.top,'sv')+'</div></div>';
+    el.innerHTML=h;el.scrollIntoView({behavior:'smooth'});
+  });
+
   function copyMd(){
     var r=state.res,L=[Diag.financeMarkdown(r)];
     if(!r.blocked){L.push('\n## 원인 가설(확정 아님)');causes().top.forEach(function(x,i){L.push((i+1)+'. ['+x.strength+'] '+x.name+' — 먼저 할 일: '+x.directions[0].action)})}
