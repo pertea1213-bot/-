@@ -16,11 +16,20 @@ async function loadBenchmark(file) {
   const get = (r, k) => (idx[k] >= 0 ? String(r[idx[k]] ?? '').trim() : '');
   const data = rows.slice(1).filter((r) => get(r, 'metric')).map((r) => ({
     industry: get(r, 'industry'), size: get(r, 'size'), metric: get(r, 'metric'),
-    value: Number(get(r, 'value').replace(/,/g, '')), median: get(r, 'median') ? Number(get(r, 'median').replace(/,/g, '')) : null,
+    value: get(r, 'value') ? Number(get(r, 'value').replace(/,/g, '')) : NaN, median: get(r, 'median') ? Number(get(r, 'median').replace(/,/g, '')) : null,
     year: get(r, 'year'), source: get(r, 'source'), formula: get(r, 'formula'),
-  })).filter((r) => Number.isFinite(r.value));
+  })).filter((r) => Number.isFinite(r.value) || Number.isFinite(r.median));
   if (!data.length) throw new Error('기준표에 숫자 값이 있는 행이 없습니다.');
   return data;
+}
+
+/** 비교에 쓸 통계량 선택. 평균은 일부 대기업에 좌우되므로 중앙값을 고를 수 있다. 해당 통계량이 없는 행은 제외된다. */
+function byStat(data, stat = 'mean') {
+  const rows = stat === 'median'
+    ? data.filter((d) => Number.isFinite(d.median)).map((d) => ({ ...d, value: d.median, source: `${d.source} [중앙값 기준]` }))
+    : data.filter((d) => Number.isFinite(d.value));
+  if (!rows.length) throw new Error(`기준표에 ${stat === 'median' ? '중앙값' : '평균'} 값이 있는 행이 없습니다.`);
+  return rows;
 }
 
 function select(data, industry, size) {
@@ -61,7 +70,7 @@ function compare(ratios, bench) {
     const b = byMetric.get(normKey(r.name));
     if (b) matched.add(normKey(r.name));
     if (r.value === null || !b) return { ...r, benchmark: b || null, status: r.value === null ? '계산불가' : '기준없음' };
-    return { ...r, benchmark: b, ...status(r.better, r.value, b.value) };
+    return { ...r, benchmark: b, ...status(r.better, r.value, b.value), unstable: r.unit === '%' && Math.abs(b.value) < 1 };
   });
   const unusedMetrics = bench.filter((b) => !matched.has(normKey(b.metric))).map((b) => b.metric);
   const hypotheses = rows.filter((r) => r.status === '주의' || r.status === '미흡').map((r) => ({
@@ -71,4 +80,4 @@ function compare(ratios, bench) {
   return { rows, hypotheses, unusedMetrics };
 }
 
-module.exports = { loadBenchmark, select, compare };
+module.exports = { loadBenchmark, select, compare, byStat };

@@ -1,16 +1,16 @@
 'use strict';
 const { readStatements } = require('./statements');
 const { compute, integrity } = require('./ratios');
-const { select, compare } = require('./benchmark');
+const { select, compare, byStat } = require('./benchmark');
 
 const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 const NOTICE = '이 결과는 제공된 재무제표와 기준표만으로 계산한 참고 자료이며 공식 평가·감정·회계감사가 아닙니다. 외부에 제출할 때는 입력 자료, 기준표 출처·기준연도, 산식과 계산 기준(기말/평균)을 함께 밝히고, 제출처의 요건에 맞는 자격 있는 기관의 확인이 필요한지 먼저 확인하세요. "가설"로 표시된 항목은 원인이 확정된 것이 아니라 검증 대상입니다.';
 
-function run(docs, bench, { industry, size, method = 'avg' } = {}) {
+function run(docs, bench, { industry, size, method = 'avg', stat = 'mean' } = {}) {
   const st = readStatements(docs);
   const checks = integrity(st.values, st.units);
   const blocked = checks.some((c) => c.severity === 'error') || !Object.keys(st.values).length;
-  const sel = select(bench, industry, size);
+  const sel = select(byStat(bench, stat), industry, size);
   const warnings = [...st.warnings];
   if (sel.some((b) => /예시/.test(b.source))) warnings.push('⚠ 기준표 값이 "예시값(실제 통계 아님)"입니다. 이 결과를 실제 판단이나 제출에 쓰지 마세요.');
   const ratios = compute(st.values, method);
@@ -18,13 +18,13 @@ function run(docs, bench, { industry, size, method = 'avg' } = {}) {
   const years = [...new Set(sel.map((b) => b.year).filter(Boolean))];
   return {
     generatedAt: new Date().toISOString(), notice: NOTICE, blocked, warnings, integrity: checks,
-    benchmark: { industry: sel[0].industry, size: sel[0].size, years, sources: [...new Set(sel.map((b) => b.source).filter(Boolean))] },
+    benchmark: { stat, industry: sel[0].industry, size: sel[0].size, years, sources: [...new Set(sel.map((b) => b.source).filter(Boolean))] },
     method, units: st.units,
     mapping: Object.values(st.values).map((v) => ({ std: v.std, label: v.label, cur: v.cur, prior: v.prior, sheet: v.sheet, approx: v.approx })),
     approx: st.approx.map((a) => `"${a.label}"을(를) ${a.std}로 간주했습니다 (기타채권 포함 가능 — 기준 산식과 다를 수 있음)`),
     ambiguous: st.ambiguous.map((a) => `${a.std}: "${a.kept.label}"(${a.kept.cur})을 사용했고 "${a.other.label}"(${a.other.cur})은 무시했습니다`),
     unmapped: st.unmapped.map((u) => `${u.sheet}: ${u.label} (${u.cur})`),
-    ratios: cmp.rows.map((r) => ({ name: r.name, formula: r.formula, basis: r.basis, unit: r.unit, value: r.value, skipped: r.skipped, status: r.status, rel: r.rel, benchmark: r.benchmark && { value: r.benchmark.value, year: r.benchmark.year, source: r.benchmark.source, formula: r.benchmark.formula } })),
+    ratios: cmp.rows.map((r) => ({ name: r.name, formula: r.formula, basis: r.basis, unit: r.unit, value: r.value, skipped: r.skipped, status: r.status, rel: r.rel, unstable: r.unstable, benchmark: r.benchmark && { value: r.benchmark.value, year: r.benchmark.year, source: r.benchmark.source, formula: r.benchmark.formula } })),
     hypotheses: cmp.hypotheses, unusedBenchmarkMetrics: cmp.unusedMetrics,
   };
 }
@@ -34,8 +34,8 @@ function toMarkdown(r) {
   r.warnings.forEach((w) => L.push(`> ${w}`));
   r.integrity.forEach((c) => L.push(`> [${c.severity === 'error' ? '오류' : '경고'}] ${c.message}`));
   if (r.blocked) L.push('', '**입력 검증 오류가 있어 비율 비교와 가설을 생성하지 않았습니다.** 아래 계정 매핑을 확인하고 입력을 고쳐 다시 실행하세요.');
-  L.push('', `- 비교 기준: ${r.benchmark.industry} / ${r.benchmark.size}${r.benchmark.years.length ? ` / ${r.benchmark.years.join(',')}년` : ''}${r.benchmark.sources.length ? ` / 출처: ${r.benchmark.sources.join(', ')}` : ''}`, `- 계산 기준: ${r.method === 'avg' ? '기초·기말 평균(전기 값이 있을 때), 없으면 기말' : '기말'}`, '', '## 비율');
-  for (const x of r.ratios) L.push(`- ${x.name}: ${x.value === null ? `계산 안 함 (${x.skipped || '검증 필요'})` : `${x.value}${x.unit} [${x.basis}]`}${x.benchmark ? ` vs 기준 ${x.benchmark.value}${x.unit} → **${x.status}** (유리한 방향 기준 ${x.rel}%)` : ''}  _산식: ${x.formula}_`);
+  L.push('', `- 비교 기준: ${r.benchmark.industry} / ${r.benchmark.size}${r.benchmark.stat === 'median' ? ' / 중앙값 기준' : ' / 평균 기준'}${r.benchmark.years.length ? ` / ${r.benchmark.years.join(',')}년` : ''}${r.benchmark.sources.length ? ` / 출처: ${r.benchmark.sources.join(', ')}` : ''}`, `- 계산 기준: ${r.method === 'avg' ? '기초·기말 평균(전기 값이 있을 때), 없으면 기말' : '기말'}`, '', '## 비율');
+  for (const x of r.ratios) L.push(`- ${x.name}: ${x.value === null ? `계산 안 함 (${x.skipped || '검증 필요'})` : `${x.value}${x.unit} [${x.basis}]`}${x.benchmark ? ` vs 기준 ${x.benchmark.value}${x.unit} → **${x.status}** (유리한 방향 기준 ${x.rel}%${x.unstable ? ', 기준이 0에 가까워 상대 차이는 참고용' : ''})` : ''}  _산식: ${x.formula}_`);
   L.push('', '## 검증할 가설');
   if (!r.hypotheses.length) L.push('- 없음');
   for (const h of r.hypotheses) L.push(`- [${h.status}] ${h.metric}: ${h.hypothesis}\n  - 근거: ${h.evidence}\n  - 검증: ${h.verify}`);
@@ -54,7 +54,7 @@ function toMarkdown(r) {
 
 function toHtml(r) {
   const SC = { 유리: '#1b7f3b', 유사: '#475569', 주의: '#9a6700', 미흡: '#b3261e', 검증필요: '#b3261e' };
-  const rows = r.ratios.map((x) => `<tr><td>${esc(x.name)}<br><small>${esc(x.formula)}</small></td><td>${x.value === null ? `<small>${esc(x.skipped || '검증 필요')}</small>` : `${x.value}${esc(x.unit)}<br><small>${esc(x.basis)}</small>`}</td><td>${x.benchmark ? `${x.benchmark.value}${esc(x.unit)}<br><small>${esc([x.benchmark.year, x.benchmark.source].filter(Boolean).join(' · '))}</small>` : '-'}</td><td>${x.benchmark ? `<b style="color:${SC[x.status]}">${esc(x.status)}</b><br><small>${x.rel}%</small>` : `<small>${esc(x.status)}</small>`}</td></tr>`).join('');
+  const rows = r.ratios.map((x) => `<tr><td>${esc(x.name)}<br><small>${esc(x.formula)}</small></td><td>${x.value === null ? `<small>${esc(x.skipped || '검증 필요')}</small>` : `${x.value}${esc(x.unit)}<br><small>${esc(x.basis)}</small>`}</td><td>${x.benchmark ? `${x.benchmark.value}${esc(x.unit)}<br><small>${esc([x.benchmark.year, x.benchmark.source].filter(Boolean).join(' · '))}</small>` : '-'}</td><td>${x.benchmark ? `<b style="color:${SC[x.status]}">${esc(x.status)}</b><br><small>${x.rel}%${x.unstable ? '<br>기준이 0에 가까워 상대 차이는 참고용' : ''}</small>` : `<small>${esc(x.status)}</small>`}</td></tr>`).join('');
   const hyp = r.hypotheses.map((h) => `<tr><td><b style="color:${SC[h.status]}">${esc(h.status)}</b></td><td>${esc(h.metric)}</td><td>${esc(h.hypothesis)}<div class="ev">${esc(h.evidence)}</div></td><td>${esc(h.verify)}</td></tr>`).join('');
   const map = r.mapping.map((m) => `<tr><td>${esc(m.label)}</td><td>${esc(m.std)}${m.approx ? ' <small>(근사)</small>' : ''}</td><td>${m.cur}</td><td>${m.prior ?? ''}</td><td><small>${esc(m.sheet)}</small></td></tr>`).join('');
   const dg = r.diagnosis ? `<h2>원인 가설과 개선 방향 (요약)</h2><div class="note">기준표 대비 "주의·미흡" 비율에서 끌어낸 후보이며 확정이 아닙니다. ${esc(r.diagnosis.kbNote)} 확인 질문·개선 방향 전체: <a href="${esc(r.diagnosis.htmlFile)}">${esc(r.diagnosis.file)}</a></div>${r.diagnosis.top.length ? `<table><tr><th>강도</th><th>원인 후보</th><th>근거 비율</th><th>먼저 할 일</th></tr>${r.diagnosis.top.map((h) => `<tr><td>${esc(h.strength)}</td><td><b>[${esc(h.category)}] ${esc(h.name)}</b><div class="ev">${esc(h.description)}</div></td><td>${esc(h.signals.map((s) => s.label || s.metric || s.name).join(', '))}</td><td>${esc(h.directions[0] ? h.directions[0].action : '')}</td></tr>`).join('')}</table>` : '<p>기준 대비 주의·미흡 비율이 없어 원인 후보를 만들지 않았습니다.</p>'}` : '';
