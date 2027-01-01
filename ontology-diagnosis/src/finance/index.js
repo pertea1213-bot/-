@@ -12,6 +12,7 @@ function run(docs, bench, { industry, size, method = 'avg', stat = 'mean' } = {}
   const blocked = checks.some((c) => c.severity === 'error') || !Object.keys(st.values).length;
   const sel = select(byStat(bench, stat), industry, size);
   const warnings = [...st.warnings];
+  if (stat === 'median') { const only = [...new Set(bench.filter((d) => !Number.isFinite(d.median)).map((d) => d.metric))]; if (only.length) warnings.push(`중앙값이 없는 지표는 비교에서 제외했습니다(평균만 있음): ${only.join(', ')}. 평균 비교는 --stat mean.`); }
   if (sel.some((b) => /예시/.test(b.source))) warnings.push('⚠ 기준표 값이 "예시값(실제 통계 아님)"입니다. 이 결과를 실제 판단이나 제출에 쓰지 마세요.');
   const ratios = compute(st.values, method);
   const cmp = blocked ? { rows: ratios.map((r) => ({ ...r, benchmark: null, status: '검증필요' })), hypotheses: [], unusedMetrics: [] } : compare(ratios, sel);

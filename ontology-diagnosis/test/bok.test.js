@@ -65,3 +65,29 @@ test('기준값이 0에 가까운 %지표는 상대 차이를 참고용으로 �
   const r2 = compare([{ name: '부채비율', value: 90, unit: '%', better: 'low', formula: '' }], [{ metric: '부채비율', value: 120 }]);
   assert.strictEqual(r2.rows[0].unstable, false);
 });
+
+test('OCR 토큰 정규화: 누락된 소수점 복원, 쉼표 소수점, 천 단위 쉼표, 잡음 거부', () => {
+  const { normToken } = require('../scripts/bok-ocr');
+  assert.strictEqual(normToken('741'), 7.41);
+  assert.strictEqual(normToken('-102'), -1.02);
+  assert.strictEqual(normToken('84,93'), 84.93);
+  assert.strictEqual(normToken('1,052.20'), 1052.2);
+  assert.strictEqual(normToken('7'), null, '한 자리 잡음은 거부');
+  assert.strictEqual(normToken('7.7'), null, '소수 둘째 자리가 없으면 거부(표는 항상 2자리)');
+  assert.strictEqual(normToken('--'), null);
+});
+
+test('--stat median: 중앙값이 없는 지표는 제외하고 그 사실을 경고한다', async () => {
+  const F = require('../src/finance');
+  const { readCorpus } = require('../src/loader');
+  const b = tmp('m.csv');
+  fs.writeFileSync(b, '업종,규모,지표,평균,중앙값\nA,S,부채비율,150,100\nA,S,유동비율,130,\n');
+  const c = tmp('c.csv');
+  fs.writeFileSync(c, '과목,당기,전기\n유동자산,60,55\n자산총계,100,94\n유동부채,50,40\n부채총계,60,52\n자본총계,40,42\n매출액,120,110\n');
+  const docs = (await readCorpus([{ file: c }])).docs;
+  const r = F.run(docs, await loadBenchmark(b), { stat: 'median' });
+  fs.rmSync(b, { force: true }); fs.rmSync(c, { force: true });
+  assert.ok(r.warnings.some((w) => w.includes('중앙값이 없는 지표') && w.includes('유동비율')));
+  assert.strictEqual(r.ratios.find((x) => x.name === '유동비율').status, '기준없음');
+  assert.strictEqual(r.ratios.find((x) => x.name === '부채비율').benchmark.value, 100);
+});
