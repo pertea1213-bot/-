@@ -1,5 +1,6 @@
 'use strict';
 const fs = require('fs');
+const os = require('os');
 const path = require('path');
 const { spawnSync } = require('child_process');
 const { Graph } = require('./model');
@@ -27,19 +28,31 @@ const EXT = {
   '.csv': 'csv', '.tsv': 'csv', '.xlsx': 'xlsx', '.xlsm': 'xlsx',
   '.txt': 'text', '.md': 'text', '.markdown': 'text', '.text': 'text',
   '.docx': 'docx', '.pptx': 'pptx', '.hwpx': 'hwpx', '.pdf': 'pdf',
-  '.xls': 'unsupported', '.hwp': 'unsupported', '.doc': 'unsupported', '.ppt': 'unsupported',
+  '.xls': 'xls', '.hwp': 'unsupported', '.doc': 'unsupported', '.ppt': 'unsupported',
 };
 const UNSUPPORTED_HINT = {
-  '.xls': '구형 .xls는 .xlsx 또는 .csv로 저장 후 다시 입력하세요.',
   '.hwp': '.hwp(바이너리)는 .hwpx 또는 .txt/.docx로 저장 후 다시 입력하세요.',
   '.doc': '.doc은 .docx 또는 .txt로 저장 후 다시 입력하세요.',
   '.ppt': '.ppt는 .pptx로 저장 후 다시 입력하세요.',
 };
 
+/** 구형 .xls → .xlsx 바이트. LibreOffice(soffice)가 있을 때만 변환한다(없으면 저장 방법을 안내). 임시 폴더에서만 작업한다. */
+function xlsToXlsx(name, buf) {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'xls-'));
+  try {
+    fs.writeFileSync(path.join(dir, 'in.xls'), buf);
+    const r = spawnSync('soffice', ['--headless', '--convert-to', 'xlsx', '--outdir', dir, path.join(dir, 'in.xls')], { encoding: 'utf8', timeout: 120000 });
+    const out = path.join(dir, 'in.xlsx');
+    if (r.error || !fs.existsSync(out)) throw new Error(`${name}: 구형 .xls 변환에 LibreOffice(soffice)가 필요합니다. 설치하거나 엑셀에서 .xlsx로 저장 후 다시 입력하세요.`);
+    return fs.readFileSync(out);
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+}
+
 async function loadInto(g, name, buf, forcedKind) {
   const ext = path.extname(name).toLowerCase();
   let kind = forcedKind || EXT[ext];
   if (kind === 'unsupported') throw new Error(UNSUPPORTED_HINT[ext]);
+  if (kind === 'xls') { buf = xlsToXlsx(name, buf); kind = 'xlsx'; }
   if (!kind) {
     if (buf.includes(0)) throw new Error(`알 수 없는 바이너리 형식입니다 (${ext || '확장자 없음'}).`);
     kind = sniff(decodeText(buf));
@@ -88,6 +101,7 @@ async function readRaw(name, buf, forcedKind) {
   const ext = path.extname(name).toLowerCase();
   let kind = forcedKind || EXT[ext];
   if (kind === 'unsupported') throw new Error(UNSUPPORTED_HINT[ext]);
+  if (kind === 'xls') { buf = xlsToXlsx(name, buf); kind = 'xlsx'; }
   if (!kind) {
     if (buf.includes(0)) throw new Error(`알 수 없는 바이너리 형식입니다 (${ext || '확장자 없음'}).`);
     kind = 'text';

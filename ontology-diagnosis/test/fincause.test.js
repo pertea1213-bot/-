@@ -15,7 +15,7 @@ const rep = (ratios) => ({ blocked: false, ratios });
 
 test('재무 KB는 검증을 통과하고 모든 원인에 출처·개선 방향·확인 질문이 있다', async () => {
   const kb = await loadKbFile(KB);
-  assert.strictEqual(kb.causes.length, 10);
+  assert.strictEqual(kb.causes.length, 11);
   for (const c of kb.causes) { assert.ok(c.source && c.directions.length >= 2 && c.confirm.length >= 3, c.id); assert.deepStrictEqual(c.problemTypes, ['재무']); }
 });
 
@@ -76,7 +76,8 @@ test('새 비율(당좌비율·총자산순이익률·자기자본순이익률)�
   assert.strictEqual(by.자기자본순이익률.value, -5);
   const kb = await loadKbFile(KB);
   const top = rank(kb, fromFinance(rep([R('당좌비율', 60, '미흡'), R('총자산순이익률', -2, '미흡'), R('자기자본순이익률', -5, '미흡')])), {}).top.map((h) => h.causeId);
-  for (const id of ['FR-05', 'FR-03', 'FR-06']) assert.ok(top.includes(id), id);
+  for (const id of ['FR-05', 'FR-06']) assert.ok(top.includes(id), id);
+  assert.ok(!top.includes('FR-03'), '총자산순이익률만으로 자산 활용 비효율을 끌어오면 안 됨(회전율이 양호할 수 있음)');
 });
 
 test('기준표에 들어 있는 모든 지표는 도구가 계산하는 비율이며 주의·미흡일 때 가설 문구가 있다(누락 시 실행 중 오류)', async () => {

@@ -81,6 +81,11 @@ function fromFinance(fin) {
   if (g !== null && g > 0 && weakProfit && by.get('매출액증가율')?.status !== '미흡') out.push({ type: 'pattern', name: 'growth-without-profit', label: '성장 대비 이익 부진', target: null, weight: 0.6, status: 'clear', fact: `매출액증가율 ${g}%이나 이익률은 기준에 못 미치거나 적자 — 성장이 이익으로 이어지지 않음`, note: '' });
   const eq = by.get('자기자본비율');
   if (eq && eq.value !== null && eq.value <= 0) out.push({ type: 'pattern', name: 'capital-erosion', label: '자본잠식', target: null, weight: 0.9, status: 'clear', fact: `자기자본비율 ${eq.value}% — 자본잠식 상태`, note: '자본잠식은 외부 거래·공시에 영향을 줄 수 있어 전문가 확인이 필요합니다' });
+  // ROA = 이익률 × 회전율. ROA가 낮은데 회전율이 양호하면 원인은 자산 활용이 아니라 이익률(원가·가격) 쪽이다.
+  const roa = by.get('총자산순이익률'), turn = by.get('총자산회전율');
+  if (roa && ['미흡', '주의'].includes(roa.status) && turn && turn.benchmark && ['유리', '유사'].includes(turn.status)) out.push({ type: 'pattern', name: 'roa-margin-driven', label: '총자산순이익률 부진(회전율은 양호)', target: null, weight: 0.65, status: 'clear', fact: `총자산순이익률 ${roa.value}%는 기준 ${roa.benchmark.value}%에 못 미치지만 총자산회전율은 ${turn.value}회로 기준 ${turn.benchmark.value}회 대비 ${turn.status} — 자산 활용보다 이익률이 원인일 가능성`, note: '' });
+  const d = fin.debt;
+  if (d && d.relatedShareOfBorrowings >= 30 && fin.ratios.find((r) => r.name === '부채비율' && ['미흡', '주의'].includes(r.status))) out.push({ type: 'pattern', name: 'related-party-debt', label: '주주·임원 등 표기 차입 비중 큼', target: null, weight: 0.7, status: 'clear', fact: `차입금 ${Math.round(d.borrowings)}이 부채의 ${d.shareOfLiabilities}%이고 그중 주주·임원 등으로 표기된 차입이 ${d.relatedShareOfBorrowings}%${d.impliedRatePct !== null ? `, 이자비용/평균 차입금 ≈ ${d.impliedRatePct}%` : ''}`, note: '계정 이름으로 찾은 값입니다. 실제 계약·이자 조건은 확인이 필요합니다' });
   return out;
 }
 

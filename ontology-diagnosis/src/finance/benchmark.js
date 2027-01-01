@@ -72,7 +72,8 @@ function compare(ratios, bench) {
   const rows = ratios.map((r) => {
     const b = byMetric.get(normKey(r.name));
     if (b) matched.add(normKey(r.name));
-    if (r.value === null || !b) return { ...r, benchmark: b || null, status: r.value === null ? '계산불가' : '기준없음' };
+    if (r.value === null) return { ...r, benchmark: null, status: '계산불가' }; // 계산 못 한 비율은 기준과 비교하지 않는다(표시도 하지 않음)
+    if (!b) return { ...r, benchmark: null, status: '기준없음' };
     return { ...r, benchmark: b, ...status(r.better, r.value, b.value), unstable: r.unit === '%' && Math.abs(b.value) < 1 };
   });
   const unusedMetrics = bench.filter((b) => !matched.has(normKey(b.metric))).map((b) => b.metric);
