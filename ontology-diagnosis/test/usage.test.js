@@ -35,7 +35,7 @@ test('USAGE.md에 나온 모든 bin/*.js 명령 형태가 샘플로 성공한다
   // 문서가 언급한 명령 파일이 모두 존재하는지
   for (const m of doc.matchAll(/bin\/([a-z-]+\.js)/g)) assert.ok(fs.existsSync(R('bin', m[1])), `USAGE.md가 없는 명령을 언급: ${m[1]}`);
   // 문서가 쓰는 옵션이 해당 CLI의 도움말에 있는지
-  const opts = { 'problem.js': ['--target', '--flow', '--calendar', '--docs', '--type', '--answers', '--answers-template', '--kb', '--problem'], 'flow.js': ['--calendar'], 'finance.js': ['--benchmark'], 'valuation.js': ['--statements', '--template'] };
+  const opts = { 'problem.js': ['--target', '--flow', '--calendar', '--docs', '--type', '--answers', '--answers-template', '--kb', '--problem'], 'flow.js': ['--calendar'], 'finance.js': ['--benchmark', '--no-causes'], 'valuation.js': ['--statements', '--template'] };
   for (const [bin, list] of Object.entries(opts)) { const h = run(bin, '--help').stdout; for (const o of list) assert.ok(h.includes(o), `${bin} 도움말에 ${o} 없음`); }
   assert.ok(!doc.includes('--assumptions'), '존재하지 않는 --assumptions 옵션');
 });

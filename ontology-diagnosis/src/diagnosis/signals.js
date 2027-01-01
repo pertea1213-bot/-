@@ -62,6 +62,28 @@ function fromTypes(q) {
   return out;
 }
 
+/** 재무 비율 판정 → 신호. 유리·유사는 신호를 만들지 않는다. 미흡 > 주의. 복합 패턴도 신호로 낸다. */
+// 비율 하나가 기준에 못 미친다는 사실만으로는 원인을 단정할 수 없으므로, 확인 질문 답변 없이는 '강'이 나오지 않게 0.8 미만으로 둔다.
+const RW = { 미흡: 0.7, 주의: 0.5 };
+function fromFinance(fin) {
+  if (!fin || fin.blocked) return [];
+  const out = [];
+  const by = new Map(fin.ratios.map((r) => [r.name, r]));
+  for (const r of fin.ratios) {
+    if (!r.benchmark || !['미흡', '주의'].includes(r.status)) continue;
+    out.push({ type: 'ratio', metric: r.name, label: r.name, target: r.name, status: r.status, weight: RW[r.status],
+      fact: `${r.name}: ${r.value}${r.unit} vs 기준 ${r.benchmark.value}${r.unit} → ${r.status} (유리한 방향 기준 ${r.rel}%)`, note: '' });
+  }
+  const v = (n) => (by.get(n) && by.get(n).value !== null ? by.get(n).value : null);
+  const op = v('매출액영업이익률'), net = v('매출액순이익률'), g = v('매출액증가율');
+  if (op !== null && net !== null && op > 0 && net < 0) out.push({ type: 'pattern', name: 'profit-gap', label: '영업이익 흑자·순이익 적자', target: null, weight: 0.7, status: 'clear', fact: `영업이익률 ${op}%인데 순이익률 ${net}% — 영업이익은 흑자이나 순이익은 적자`, note: '' });
+  const weakProfit = ['매출액영업이익률', '매출액순이익률'].some((n) => ['미흡', '주의'].includes(by.get(n)?.status) || (v(n) !== null && v(n) <= 0 && n === '매출액순이익률'));
+  if (g !== null && g > 0 && weakProfit && by.get('매출액증가율')?.status !== '미흡') out.push({ type: 'pattern', name: 'growth-without-profit', label: '성장 대비 이익 부진', target: null, weight: 0.6, status: 'clear', fact: `매출액증가율 ${g}%이나 이익률은 기준에 못 미치거나 적자 — 성장이 이익으로 이어지지 않음`, note: '' });
+  const eq = by.get('자기자본비율');
+  if (eq && eq.value !== null && eq.value <= 0) out.push({ type: 'pattern', name: 'capital-erosion', label: '자본잠식', target: null, weight: 0.9, status: 'clear', fact: `자기자본비율 ${eq.value}% — 자본잠식 상태`, note: '자본잠식은 외부 거래·공시에 영향을 줄 수 있어 전문가 확인이 필요합니다' });
+  return out;
+}
+
 const GW = { 불일치: 0.9, 부분: 0.6, 미확인: 0.3 };
 /** 표준 모델 점검 결과의 미충족 요건 → 신호. '미확인'은 문서에서 확인하지 못했다는 뜻이라 가중치를 낮게 둔다. */
 function fromGap(gap) {
@@ -74,4 +96,4 @@ function fromGap(gap) {
   }));
 }
 
-module.exports = { fromQuality, fromFlow, fromGap, fromTypes, W };
+module.exports = { fromQuality, fromFlow, fromGap, fromTypes, fromFinance, W };

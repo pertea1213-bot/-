@@ -1,7 +1,7 @@
 'use strict';
 const fs = require('fs');
 
-const SIGNALS = new Set(['hot', 'period-out', 'persistent', 'diffuse', 'rework', 'process-defect', 'gap', 'defect-type']);
+const SIGNALS = new Set(['hot', 'period-out', 'persistent', 'diffuse', 'rework', 'process-defect', 'gap', 'defect-type', 'ratio', 'pattern']);
 const HORIZON = new Set(['즉시', '단기', '중기']);
 
 function validate(kb) {
@@ -18,6 +18,8 @@ function validate(kb) {
     for (const t of c.triggers || []) {
       if (!SIGNALS.has(t.signal)) err.push(`${at}: 알 수 없는 신호 "${t.signal}" (허용: ${[...SIGNALS].join(', ')})`);
       if (t.signal === 'defect-type' && (!Array.isArray(t.match) || !t.match.length)) err.push(`${at}: defect-type 신호에는 유형 키워드 목록(match)이 필요합니다.`);
+      if (t.signal === 'ratio' && !t.metric) err.push(`${at}: ratio 신호에는 지표명(metric)이 필요합니다.`);
+      if (t.signal === 'pattern' && !t.name) err.push(`${at}: pattern 신호에는 패턴 이름(name)이 필요합니다.`);
       if (t.signal === 'gap' && !t.requirement) err.push(`${at}: gap 신호에는 요건ID(requirement)가 필요합니다.`);
     }
     if (!Array.isArray(c.directions) || !c.directions.length) err.push(`${at}: directions(개선 방향)가 없습니다.`);
@@ -28,7 +30,7 @@ function validate(kb) {
       q.add(f.id);
       if (!['yes', 'no'].includes(f.supports)) err.push(`${at}: 질문 ${f.id}의 supports는 yes/no 여야 합니다.`);
     }
-    if (c.problemTypes !== undefined && (!Array.isArray(c.problemTypes) || c.problemTypes.some((t) => !['불량', '제도'].includes(t)))) err.push(`${at}: problemTypes는 불량/제도 배열이어야 합니다.`);
+    if (c.problemTypes !== undefined && (!Array.isArray(c.problemTypes) || c.problemTypes.some((t) => !['불량', '제도', '재무'].includes(t)))) err.push(`${at}: problemTypes는 불량/제도 배열이어야 합니다.`);
     if (!c.source) err.push(`${at}: source(출처·근거)가 비어 있습니다. 근거 없는 규칙은 허용하지 않습니다.`);
   }
   if (err.length) throw new Error('지식베이스 검증 실패:\n - ' + err.join('\n - '));

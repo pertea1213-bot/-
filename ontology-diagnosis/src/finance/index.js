@@ -39,6 +39,11 @@ function toMarkdown(r) {
   L.push('', '## 검증할 가설');
   if (!r.hypotheses.length) L.push('- 없음');
   for (const h of r.hypotheses) L.push(`- [${h.status}] ${h.metric}: ${h.hypothesis}\n  - 근거: ${h.evidence}\n  - 검증: ${h.verify}`);
+  if (r.diagnosis) {
+    L.push('', '## 원인 가설과 개선 방향 (요약)', `> 기준표 대비 "주의·미흡" 비율에서 끌어낸 후보이며 확정이 아닙니다. 확인 질문·개선 방향 전체는 ${r.diagnosis.file}에 있습니다. ${r.diagnosis.kbNote}`);
+    if (!r.diagnosis.top.length) L.push('- 기준 대비 주의·미흡 비율이 없어 원인 후보를 만들지 않았습니다.');
+    r.diagnosis.top.forEach((h, i) => L.push(`${i + 1}. [${h.category}] ${h.name} (증거 강도: ${h.strength}) — 근거: ${h.signals.map((s) => s.label || s.metric || s.name).join(', ')}\n   - 먼저 할 일: ${h.directions[0] ? h.directions[0].action : ''}`));
+  }
   L.push('', '## 계정 매핑 (사람이 확인하세요)');
   r.mapping.forEach((m) => L.push(`- ${m.label} → ${m.std}: 당기 ${m.cur}${m.prior !== null ? `, 전기 ${m.prior}` : ''}${m.approx ? ' (근사)' : ''}`));
   r.approx.concat(r.ambiguous.map((a) => '중복 후보: ' + a)).forEach((a) => L.push(`- ⚠ ${a}`));
@@ -52,6 +57,7 @@ function toHtml(r) {
   const rows = r.ratios.map((x) => `<tr><td>${esc(x.name)}<br><small>${esc(x.formula)}</small></td><td>${x.value === null ? `<small>${esc(x.skipped || '검증 필요')}</small>` : `${x.value}${esc(x.unit)}<br><small>${esc(x.basis)}</small>`}</td><td>${x.benchmark ? `${x.benchmark.value}${esc(x.unit)}<br><small>${esc([x.benchmark.year, x.benchmark.source].filter(Boolean).join(' · '))}</small>` : '-'}</td><td>${x.benchmark ? `<b style="color:${SC[x.status]}">${esc(x.status)}</b><br><small>${x.rel}%</small>` : `<small>${esc(x.status)}</small>`}</td></tr>`).join('');
   const hyp = r.hypotheses.map((h) => `<tr><td><b style="color:${SC[h.status]}">${esc(h.status)}</b></td><td>${esc(h.metric)}</td><td>${esc(h.hypothesis)}<div class="ev">${esc(h.evidence)}</div></td><td>${esc(h.verify)}</td></tr>`).join('');
   const map = r.mapping.map((m) => `<tr><td>${esc(m.label)}</td><td>${esc(m.std)}${m.approx ? ' <small>(근사)</small>' : ''}</td><td>${m.cur}</td><td>${m.prior ?? ''}</td><td><small>${esc(m.sheet)}</small></td></tr>`).join('');
+  const dg = r.diagnosis ? `<h2>원인 가설과 개선 방향 (요약)</h2><div class="note">기준표 대비 "주의·미흡" 비율에서 끌어낸 후보이며 확정이 아닙니다. ${esc(r.diagnosis.kbNote)} 확인 질문·개선 방향 전체: <a href="${esc(r.diagnosis.htmlFile)}">${esc(r.diagnosis.file)}</a></div>${r.diagnosis.top.length ? `<table><tr><th>강도</th><th>원인 후보</th><th>근거 비율</th><th>먼저 할 일</th></tr>${r.diagnosis.top.map((h) => `<tr><td>${esc(h.strength)}</td><td><b>[${esc(h.category)}] ${esc(h.name)}</b><div class="ev">${esc(h.description)}</div></td><td>${esc(h.signals.map((s) => s.label || s.metric || s.name).join(', '))}</td><td>${esc(h.directions[0] ? h.directions[0].action : '')}</td></tr>`).join('')}</table>` : '<p>기준 대비 주의·미흡 비율이 없어 원인 후보를 만들지 않았습니다.</p>'}` : '';
   const notes = [...r.warnings, ...r.integrity.map((c) => `[${c.severity === 'error' ? '오류' : '경고'}] ${c.message}`), ...r.approx, ...r.ambiguous.map((a) => '중복 후보: ' + a)];
   return `<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>재무비율 진단</title><style>
 body{font:14px/1.55 -apple-system,"Malgun Gothic",sans-serif;margin:0;background:#f6f7f9;color:#1d2330}main{max-width:1100px;margin:0 auto;padding:24px}
@@ -62,6 +68,7 @@ table{width:100%;border-collapse:collapse;background:#fff;margin-bottom:12px}th,
 ${r.blocked ? '<div class="note err"><b>입력 검증 오류로 비율 비교와 가설을 생성하지 않았습니다.</b></div>' : ''}
 <h2>비율</h2><table><tr><th>지표</th><th>회사</th><th>기준</th><th>판정</th></tr>${rows}</table>
 <h2>검증할 가설 (${r.hypotheses.length}건)</h2>${r.hypotheses.length ? `<table><tr><th>상태</th><th>지표</th><th>가설과 근거</th><th>검증 방법</th></tr>${hyp}</table>` : '<p>없음</p>'}
+${dg}
 <h2>계정 매핑 — 사람이 확인하세요</h2><table><tr><th>원본 계정</th><th>표준 계정</th><th>당기</th><th>전기</th><th>위치</th></tr>${map}</table>
 ${r.unmapped.length ? `<p><small>매핑되지 않은 행 ${r.unmapped.length}개: ${esc(r.unmapped.slice(0, 20).join('; '))}</small></p>` : ''}</main></body></html>`;
 }

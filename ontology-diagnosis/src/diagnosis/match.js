@@ -8,6 +8,8 @@ const fill = (t, target) => String(t).replace(/\{target\}/g, target || '해당 �
 function matches(trig, s) {
   if (trig.signal === 'hot') return s.type === 'hot' && (trig.dim === '*' || trig.dim === s.dim);
   if (trig.signal === 'defect-type') return s.type === 'defect-type' && (trig.match || []).some((k) => String(s.typeName).includes(k));
+  if (trig.signal === 'ratio') return s.type === 'ratio' && trig.metric === s.metric && (!trig.status || trig.status.includes(s.status));
+  if (trig.signal === 'pattern') return s.type === 'pattern' && trig.name === s.name;
   if (trig.signal === 'gap') return s.type === 'gap' && trig.requirement === s.requirement && (!trig.status || trig.status.includes(s.status));
   return trig.signal === s.type;
 }
@@ -52,7 +54,7 @@ function rank(kb, signals, { answers = {}, gap = null, topN = 6, perTarget = 2 }
       });
       inst.push({
         causeId: c.id, category: c.category, name: c.name, description: c.description, target: g.target, score, strength: excluded ? '배제 후보' : band(score),
-        signals: g.ss.map((s) => ({ type: s.type, fact: s.fact, note: s.note, status: s.status })), questions: qs,
+        signals: g.ss.map((s) => ({ type: s.type, label: s.label, fact: s.fact, note: s.note, status: s.status })), questions: qs,
         openQuestions: qs.filter((x) => x.state === 'open').length,
         directions: c.directions.map((d) => ({ horizon: d.horizon, action: fill(d.action, g.target), metric: fill(d.metric, g.target) })),
         cross: c.cross, requirements: reqs, source: c.source, status: c.status, excluded,

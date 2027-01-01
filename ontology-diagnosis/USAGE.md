@@ -9,7 +9,7 @@
 | 불량 + 제도 문제까지 (경영–기술 교차) | 위 + 규정 문서 | `… --docs 규정.docx 평가표.xlsx` | 품질·생산 체계 미비가 원인 후보에 반영 |
 | **제도가 왜 문제인지** 진단 | 규정·평가표 문서 | `node bin/problem.js --type 제도 평가표.xlsx 규정.docx` | 제도 원인 가설과 개선 방향 |
 | 공정 병목만 보기 | 공정 이력 | `node bin/flow.js 공정이력.xlsx --calendar "월-금 08:00-17:00"` | 공정 흐름 관계도, 병목 후보 |
-| 재무 비교 | 재무제표 + 기준표 | `node bin/finance.js 재무제표.xlsx --benchmark 기준표.xlsx` | 비율 비교, 개선 가설 |
+| 재무 비교 + 원인 | 재무제표 + 기준표 | `node bin/finance.js 재무제표.xlsx --benchmark 기준표.xlsx` | 비율 비교, 검증할 가설, **주의·미흡 비율의 원인 후보와 개선 방향**(`<out>-causes.html`, 끄려면 `--no-causes`) |
 | 기업가치 재평가 | 재무제표 + 가정 파일 | `node bin/valuation.js 가정.json --statements 재무제표.xlsx` (가정 양식: `node bin/valuation.js --template > 가정.json`) | 시나리오별 가치, 민감도 |
 | 온톨로지 진단 | 온톨로지/직무 파일/메모 | `node bin/diagnose.js 파일... --text "..."` | 결함 진단, 성숙도, 관계도 |
 
