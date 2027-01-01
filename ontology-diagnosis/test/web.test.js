@@ -82,3 +82,25 @@ test('웹 엔진: 설문 진단(영역 점수·원인 순위·재무 교차 확�
   const top = (R) => R.ranked.top.map((x) => `${x.causeId}${x.strength}${x.score.toFixed(3)}`);
   assert.deepStrictEqual(J(top(D.rankAssess(w, { kb: D.mergeKbs(J(kbs)), topN: 10 }))), top(AC.rankAssess(a, { kb: AC.mergeKbs(kbs), topN: 10 })));
 });
+
+test('웹 엔진: 응답 CSV 내보내기는 그대로 다시 불러올 수 있다(쉼표·따옴표·줄바꿈 포함 근거)', () => {
+  const D = loadEngine(), J = (x) => JSON.parse(JSON.stringify(x));
+  const bank = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'knowledge', 'assessment.draft.json'), 'utf8'));
+  const resp = { self: { QA05: 0, HR01: 3, PD04: 1 }, consultant: { QA05: 2 }, evidence: { QA05: '대장, "v2"\n별첨', HR01: '규정집' }, warnings: [] };
+  const csv = D.responsesCsv(bank, resp);
+  const back = D.readResponses([{ sheet: 'x', rows: D.parseCsv(csv) }], bank.items, 'self');
+  assert.deepStrictEqual(J(back.self), resp.self);
+  assert.deepStrictEqual(J(back.consultant), resp.consultant);
+  assert.deepStrictEqual(J(back.evidence), resp.evidence);
+  assert.strictEqual(back.found, bank.items.length);
+});
+
+test('웹 엔진: 과제·성과 모듈이 브라우저에서도 같은 규칙을 강제한다', () => {
+  const D = loadEngine(), P = D.Project;
+  const p = P.init({ name: '시험' });
+  P.tasksFromCauses(p, { ranked: { top: [{ causeId: 'X-1', name: '원인', strength: '중', target: null, directions: [{ horizon: '즉시', action: '조치', metric: '지표' }] }] } });
+  assert.throws(() => P.setStatus(p, 'T-001', '계획'), /담당자와 기한/);
+  assert.throws(() => P.addResult(p, { metric: '불량률', baseline: 2, target: 1, better: 'lower', actual: 1.5 }), /출처/);
+  assert.ok(!/--[a-z]/.test((() => { try { P.addResult(p, { metric: '불량률', baseline: 2, target: 1, better: 'lower', actual: 1.5 }); } catch (e) { return e.message; } })()), '웹에서 보이는 오류에 CLI 옵션 이름이 없어야 함');
+  assert.ok(/검토용 초안/.test(D.projectMarkdown(p)));
+});

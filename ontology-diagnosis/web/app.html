@@ -61,6 +61,9 @@ details{margin:8px 0}summary{cursor:pointer;font-weight:700;color:var(--ink2)}
 .dir li{margin:3px 0}
 .hint{font-size:12.5px;color:var(--mute)}
 [hidden]{display:none!important}
+.fi{width:100%;padding:8px 10px;border:1px solid #c6cfdd;border-radius:7px;font:inherit;background:#fff;color:var(--ink)}.fi.sm{width:96px}
+#ptasks table input,#ptasks table select{padding:5px 7px;border:1px solid #c6cfdd;border-radius:6px;font:inherit;font-size:13px;background:#fff;color:var(--ink);max-width:150px}
+.v-목표{color:var(--good);font-weight:700}.v-개선{color:var(--acc);font-weight:700}.v-악화{color:var(--bad);font-weight:700}
 .it{border-top:1px solid var(--line);padding:10px 0}
 .it .qt{font-weight:600}.it .meta{font-size:12px;color:var(--mute)}
 .it .sc{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0;align-items:center}
@@ -112,6 +115,7 @@ details{margin:8px 0}summary{cursor:pointer;font-weight:700;color:var(--ink2)}
       <button class="btn" id="srun" type="button">설문 진단 실행</button>
       <button class="btn ghost" id="simport" type="button">응답 양식 불러오기(.xlsx·.csv)</button>
       <select id="swho" aria-label="불러올 양식의 평가자"><option value="self">→ 자체 점수로</option><option value="consultant">→ 컨설턴트 점수로</option></select>
+      <button class="btn ghost" id="sexport" type="button">응답 내보내기(.csv)</button>
       <button class="btn ghost" id="sclear" type="button">답 모두 지우기</button>
       <input id="sfile" type="file" accept=".xlsx,.xls,.csv" hidden>
     </div>
@@ -120,6 +124,49 @@ details{margin:8px 0}summary{cursor:pointer;font-weight:700;color:var(--ink2)}
   <div id="sresult" hidden></div>
 
   <div id="result" hidden></div>
+
+  <div class="card" id="proj">
+    <h2>4. 과제·성과 기록 <small>(진단 결과를 실행으로)</small></h2>
+    <p class="hint" style="margin-top:0">원인 가설의 개선 방향이 <b>과제 초안</b>이 됩니다. 초안은 승인이 아니어서 담당자·기한이 있어야 "계획"이 되고, 근거 있는 진행 기록이 있어야 "완료"가 됩니다. <b>결과 지표만 개선으로 세고</b> 활동 지표는 성과가 아닙니다. 실측값에는 출처가 필요합니다.</p>
+    <div class="row">
+      <div><label for="pname">프로젝트 이름</label><input id="pname" type="text" value="진단 프로젝트" style="padding:8px 10px;border:1px solid #c6cfdd;border-radius:7px;font:inherit;min-width:200px"></div>
+      <button class="btn" id="pmake" type="button">원인 가설에서 과제 초안 만들기</button>
+      <button class="btn ghost" id="pload" type="button">프로젝트 불러오기(.json)</button>
+      <input id="pfile" type="file" accept=".json" hidden>
+    </div>
+    <div id="perr"></div>
+    <div id="ptasks"></div>
+    <div id="pforms" hidden>
+      <details><summary>진행 기록 추가</summary>
+        <div class="row"><div><label for="pg-t">과제</label><select id="pg-t"></select></div>
+        <div style="flex:1;min-width:200px"><label for="pg-d">한 일</label><input id="pg-d" type="text" class="fi"></div>
+        <div style="flex:1;min-width:200px"><label for="pg-e">근거 자료(완료에 필요)</label><input id="pg-e" type="text" class="fi"></div>
+        <button class="btn ghost" id="pg-add" type="button">기록</button></div>
+      </details>
+      <details><summary>성과(지표) 기록 추가</summary>
+        <div class="row">
+          <div><label for="rs-m">지표 이름</label><input id="rs-m" type="text" class="fi" placeholder="예: 불량률"></div>
+          <div><label for="rs-k">종류</label><select id="rs-k"><option value="outcome">결과 지표(개선으로 셈)</option><option value="activity">활동 지표(성과 아님)</option></select></div>
+          <div><label for="rs-b">좋은 방향</label><select id="rs-b"><option value="lower">낮을수록 좋음</option><option value="higher">높을수록 좋음</option></select></div>
+          <div><label for="rs-t">연결 과제</label><select id="rs-t"></select></div>
+        </div>
+        <div class="row">
+          <div><label for="rs-base">기준값</label><input id="rs-base" type="text" inputmode="decimal" class="fi sm"></div>
+          <div><label for="rs-tgt">목표값</label><input id="rs-tgt" type="text" inputmode="decimal" class="fi sm"></div>
+          <div><label for="rs-act">실측값</label><input id="rs-act" type="text" inputmode="decimal" class="fi sm"></div>
+          <div><label for="rs-u">단위</label><input id="rs-u" type="text" class="fi sm" placeholder="%"></div>
+          <div style="flex:1;min-width:180px"><label for="rs-s">실측 출처(실측값에 필수)</label><input id="rs-s" type="text" class="fi"></div>
+        </div>
+        <div class="row">
+          <div><label for="rs-pb">기준 기간</label><input id="rs-pb" type="text" class="fi sm" placeholder="2026-09"></div>
+          <div><label for="rs-pa">실측 기간</label><input id="rs-pa" type="text" class="fi sm" placeholder="2026-11"></div>
+          <button class="btn ghost" id="rs-add" type="button">기록</button>
+        </div>
+      </details>
+      <div id="presults"></div>
+      <div class="row"><button class="btn ghost" id="prep" type="button">기록 보고서 복사(마크다운)</button><button class="btn ghost" id="psave" type="button">프로젝트 저장(.json)</button><span class="hint" id="pst"></span></div>
+    </div>
+  </div>
 </main>
 <footer class="wrap"><p class="hint" style="padding:10px 0 40px">결과는 제공된 자료와 기준표만으로 계산한 검토용 참고 자료이며 공식 평가·감정·회계감사가 아닙니다. 원인 가설은 확정이 아닙니다. 외부에 제출할 때는 전문가 검토가 필요합니다.</p></footer>
 
@@ -326,6 +373,90 @@ details{margin:8px 0}summary{cursor:pointer;font-weight:700;color:var(--ink2)}
     h+='</div><div class="card"><h2>원인 가설과 개선 방향 (전 영역)</h2><div class="note">낮은 점수에서 끌어낸 후보이며 확정이 아닙니다. 설문 신호만으로는 "강"에 이르지 않습니다.'+(o.fin?' 재무 진단 결과가 있어 재무 데이터 원인과 교차 확인했습니다.':' 결산서 진단을 먼저 실행하면 재무 데이터와 교차 확인합니다.')+'</div><div id="scauses">'+cards(o.ranked.top,'sv')+'</div></div>';
     el.innerHTML=h;el.scrollIntoView({behavior:'smooth'});
   });
+
+
+  // ── 내보내기(다운로드 + 복사). 다운로드가 막힌 환경에서는 복사를 쓰세요.
+  function offer(el,name,text,mime){
+    el.innerHTML='';
+    var a=document.createElement('a');a.textContent=name+' 내려받기';a.href='data:'+mime+';charset=utf-8,'+encodeURIComponent(text);a.download=name;a.style.marginRight='12px';
+    var b=document.createElement('button');b.type='button';b.className='btn ghost';b.textContent='복사';b.style.padding='4px 12px';
+    b.addEventListener('click',function(){try{navigator.clipboard.writeText(text).then(function(){b.textContent='복사됨'},function(){b.textContent='복사 실패'})}catch(e){b.textContent='복사 실패'}});
+    el.appendChild(a);el.appendChild(b);
+  }
+  $('sexport').addEventListener('click',function(){
+    var c=counts();if(!c.s&&!c.c){$('sprog').textContent='내보낼 응답이 없습니다.';return}
+    var span=$('sprog');offer(span,'진단응답.csv',Diag.responsesCsv(state.bank,state.resp,{cons:true}),'text/csv');
+  });
+
+  // ── 과제·성과 기록
+  var PL='diag-proj-v1',P=Diag.Project;
+  function ploadLS(){try{var d=JSON.parse(localStorage.getItem(PL)||'null');if(d&&d.version===1&&Array.isArray(d.tasks))return d}catch(e){}return null}
+  function psave(){try{localStorage.setItem(PL,JSON.stringify(state.proj))}catch(e){}}
+  function perr(m){$('perr').innerHTML=m?'<div class="note err">'+esc(m)+'</div>':''}
+  function guard(fn){try{fn();perr('');psave()}catch(e){perr(e.message)}pdraw()}
+  function pdraw(){
+    var p=state.proj;if(!p){$('pforms').hidden=true;$('ptasks').innerHTML='';return}
+    $('pforms').hidden=false;
+    var S=P.summarize(p),opts=P.TASK_STATUS;
+    var h='<p class="hint">과제 '+p.tasks.length+'건 — '+Object.keys(S.tasks).filter(function(k){return S.tasks[k]}).map(function(k){return k+' '+S.tasks[k]}).join(', ')+(S.overdue.length?' · <b style="color:#b3261e">기한 지남 '+S.overdue.join(', ')+'</b>':'')+(S.doneWithoutResult.length?' · 완료했지만 실측 결과 없음 '+S.doneWithoutResult.join(', '):'')+'</p>';
+    if(!p.tasks.length)h+='<p class="hint">과제가 없습니다. 진단을 실행한 뒤 "원인 가설에서 과제 초안 만들기"를 누르세요.</p>';
+    else h+='<table><tr><th>ID</th><th>과제</th><th>시기</th><th>담당</th><th>기한</th><th>상태</th></tr>'+p.tasks.map(function(t){
+      return '<tr><td>'+t.id+'</td><td>'+esc(t.title)+'<br><small>← '+esc(t.causeId)+' '+esc(t.causeName)+' ('+esc(t.causeStrength)+')'+(t.target?' · '+esc(t.target):'')+(t.metric?' · 지표: '+esc(t.metric):'')+'</small></td><td>'+esc(t.horizon||'')+'</td>'
+        +'<td><input data-t="'+t.id+'" data-f="owner" value="'+esc(t.owner||'')+'" aria-label="'+t.id+' 담당자"></td>'
+        +'<td><input type="date" data-t="'+t.id+'" data-f="due" value="'+esc(t.due||'')+'" aria-label="'+t.id+' 기한"></td>'
+        +'<td><select data-t="'+t.id+'" data-f="status" aria-label="'+t.id+' 상태">'+opts.map(function(o){return '<option'+(o===t.status?' selected':'')+'>'+o+'</option>'}).join('')+'</select></td></tr>';
+    }).join('')+'</table>';
+    $('ptasks').innerHTML=h;
+    var topts=p.tasks.map(function(t){return '<option value="'+t.id+'">'+t.id+' '+esc(t.title.slice(0,30))+'</option>'}).join('');
+    var act=p.tasks.filter(function(t){return t.status!=='초안'});
+    $('pg-t').innerHTML=act.map(function(t){return '<option value="'+t.id+'">'+t.id+' '+esc(t.title.slice(0,30))+'</option>'}).join('')||'<option value="">(계획 이상 과제 없음)</option>';
+    $('rs-t').innerHTML='<option value="">(연결 안 함)</option>'+topts;
+    var R='';
+    if(p.results.length)R='<h3 style="font-size:15px;margin:14px 0 6px">성과 기록</h3><table><tr><th>지표</th><th>종류</th><th>기준→목표</th><th>실측</th><th>판정</th></tr>'+p.results.map(function(r){
+      var ev=P.evalResult(r),w=P.warningsOf(r);
+      return '<tr><td>'+esc(r.metric)+'<br><small>'+(r.task||'과제 미연결')+(r.source?' · 출처: '+esc(r.source):'')+'</small></td><td>'+(r.kind==='outcome'?'결과':'활동')+'</td><td class="num">'+r.baseline+' → '+r.target+esc(r.unit)+'</td><td class="num">'+(r.actual===null?'-':r.actual+esc(r.unit))+'</td><td><span class="v-'+esc(ev.verdict.slice(0,2))+'">'+esc(ev.verdict)+(ev.attainment!==undefined?' '+ev.attainment+'%':'')+'</span>'+(w.length?'<br><small>'+w.map(esc).join('<br>')+'</small>':'')+'</td></tr>';
+    }).join('')+'</table>';
+    $('presults').innerHTML=R;
+  }
+  $('ptasks').addEventListener('change',function(e){
+    var t=e.target,id=t.dataset.t,f=t.dataset.f;if(!id)return;
+    guard(function(){
+      if(f==='status')P.setStatus(state.proj,id,t.value);
+      else if(f==='owner')P.setTask(state.proj,id,{owner:t.value});
+      else if(f==='due')P.setTask(state.proj,id,{due:t.value});
+    });
+  });
+  $('pmake').addEventListener('click',function(){
+    var tops=[];
+    if(state.res&&!state.res.blocked&&state.kb)tops=tops.concat(causes().top.slice(0,5));
+    if(state.bank&&state.akbs&&(Object.keys(state.resp.self).length||Object.keys(state.resp.consultant).length))tops=tops.concat(sRank().ranked.top.slice(0,5));
+    if(!tops.length){perr('원인 가설이 없습니다. 결산서 진단이나 설문 진단을 먼저 실행하세요.');return}
+    guard(function(){
+      if(!state.proj)state.proj=P.init({name:$('pname').value.trim()||'진단 프로젝트'});
+      var n=P.tasksFromCauses(state.proj,{ranked:{top:tops}},{top:10,source:'진단 앱'}).length;
+      $('pst').textContent=n?'과제 초안 '+n+'건 추가. 초안은 승인이 아닙니다: 담당·기한을 정한 뒤 "계획"으로 바꾸세요.':'새로 추가할 과제가 없습니다(이미 모두 있음).';
+    });
+  });
+  $('pg-add').addEventListener('click',function(){guard(function(){
+    if(!$('pg-t').value)throw new Error('계획 이상 상태의 과제를 먼저 만드세요.');
+    P.addProgress(state.proj,$('pg-t').value,{did:$('pg-d').value,evidence:$('pg-e').value});$('pg-d').value='';$('pg-e').value='';
+  })});
+  $('rs-add').addEventListener('click',function(){guard(function(){
+    if(!state.proj)throw new Error('먼저 과제 초안을 만드세요.');
+    var kind=$('rs-k').value,r={metric:$('rs-m').value,kind:kind,better:kind==='outcome'?$('rs-b').value:undefined,task:$('rs-t').value||null,baseline:$('rs-base').value,target:$('rs-tgt').value,actual:$('rs-act').value,unit:$('rs-u').value,source:$('rs-s').value,periodBase:$('rs-pb').value,periodActual:$('rs-pa').value};
+    P.addResult(state.proj,r);['rs-m','rs-base','rs-tgt','rs-act','rs-s'].forEach(function(i){$(i).value=''});
+  })});
+  $('prep').addEventListener('click',function(){
+    if(!state.proj)return;var t=Diag.projectMarkdown(state.proj);
+    try{navigator.clipboard.writeText(t).then(function(){$('pst').textContent='보고서(검토용 초안)를 복사했습니다'},function(){$('pst').textContent='복사하지 못했습니다'})}catch(e){$('pst').textContent='복사하지 못했습니다'}
+  });
+  $('psave').addEventListener('click',function(){if(state.proj)offer($('pst'),(state.proj.name||'project')+'.project.json',JSON.stringify(state.proj,null,2),'application/json')});
+  $('pload').addEventListener('click',function(){$('pfile').click()});
+  $('pfile').addEventListener('change',function(){
+    var f=$('pfile').files[0];$('pfile').value='';if(!f)return;
+    f.text().then(function(t){var d=JSON.parse(t);if(d.version!==1||!Array.isArray(d.tasks))throw new Error('프로젝트 파일 형식이 아닙니다.');state.proj=d;$('pname').value=d.name||'';psave();perr('');pdraw()}).catch(function(e){perr('불러오지 못함: '+e.message)});
+  });
+  state.proj=ploadLS();pdraw();
 
   function copyMd(){
     var r=state.res,L=[Diag.financeMarkdown(r)];

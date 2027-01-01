@@ -8,13 +8,13 @@ const root = path.join(__dirname, '..');
 const read = (p) => fs.readFileSync(path.join(root, p), 'utf8');
 
 const MODS = { util: 'src/util.js', 'finance/statements': 'src/finance/statements.js', 'finance/ratios': 'src/finance/ratios.js', 'finance/benchmark': 'src/finance/benchmark.js',
-  'finance/decompose': 'src/finance/decompose.js', 'finance/index': 'src/finance/index.js', 'diagnosis/match': 'src/diagnosis/match.js', 'diagnosis/signals': 'src/diagnosis/signals.js', tableutil: 'src/tableutil.js', 'assess/index': 'src/assess/index.js', 'assess/causes': 'src/assess/causes.js' };
+  'finance/decompose': 'src/finance/decompose.js', 'finance/index': 'src/finance/index.js', 'diagnosis/match': 'src/diagnosis/match.js', 'diagnosis/signals': 'src/diagnosis/signals.js', tableutil: 'src/tableutil.js', 'assess/index': 'src/assess/index.js', 'assess/causes': 'src/assess/causes.js', 'assess/csv': 'src/assess/csv.js', 'project/index': 'src/project/index.js', 'project/report': 'src/project/report.js' };
 // 표 어댑터는 무겁고 exceljs에 의존하므로 CSV 파서만 떼어 쓴다.
 const table = read('src/adapters/table.js');
 const csvSrc = table.slice(table.indexOf('function detectDelimiter'), table.indexOf('/* ---------- 헤더 역할 판별'));
 const SRC = { ...Object.fromEntries(Object.entries(MODS).map(([k, f]) => [k, read(f)])),
   'adapters/table': `'use strict';\n${csvSrc}\nconst readXlsxSheets = async () => { throw new Error('브라우저에서는 xlsx 기준표를 직접 읽지 않습니다'); };\nmodule.exports = { parseCsv, readXlsxSheets };` };
-const STUB = ['fs', 'path'];
+const STUB = ['fs', 'path', 'crypto', 'jszip']; // 브라우저에서 쓰지 않는 경로(파일 입출력·해시·docx)용 빈 모듈
 
 let out = `/* 자동 생성 파일 — 직접 고치지 마세요. node web/build-engine.js 로 src/에서 다시 만듭니다. */\n(function (global) {\n'use strict';\nconst defs = {};\nconst cache = {};\n`;
 for (const [name, src] of Object.entries(SRC)) out += `defs[${JSON.stringify(name)}] = function (module, exports, require) {\n${src}\n};\n`;
@@ -33,7 +33,7 @@ function load(name) {
   defs[name](m, m.exports, (p) => { const n = norm(name, p); return ${JSON.stringify(STUB)}.includes(n) ? {} : load(n); });
   return m.exports;
 }
-const F = load('finance/index'), B = load('finance/benchmark'), D = load('finance/decompose'), M = load('diagnosis/match'), S = load('diagnosis/signals'), T = load('adapters/table'), A = load('assess/index'), AC = load('assess/causes');
+const F = load('finance/index'), B = load('finance/benchmark'), D = load('finance/decompose'), M = load('diagnosis/match'), S = load('diagnosis/signals'), T = load('adapters/table'), A = load('assess/index'), AC = load('assess/causes'), AV = load('assess/csv'), PJ = load('project/index'), PR = load('project/report');
 global.Diag = {
   parseCsv: T.parseCsv,
   parseBenchmark: (rows) => B.parseBenchmarkRows(rows),
@@ -47,6 +47,9 @@ global.Diag = {
   analyzeAssess: A.analyze,
   rankAssess: AC.rankAssess,
   mergeKbs: AC.mergeKbs,
+  responsesCsv: AV.toCsv,
+  Project: PJ,
+  projectMarkdown: PR.toMarkdown,
 };
 })(typeof window !== 'undefined' ? window : globalThis);
 `;

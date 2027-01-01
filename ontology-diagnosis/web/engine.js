@@ -949,6 +949,247 @@ function rankAssess(rep, { kb, finance = null, answers = {}, topN = 10 } = {}) {
 module.exports = { rankAssess, mergeKbs };
 
 };
+defs["assess/csv"] = function (module, exports, require) {
+'use strict';
+/* 응답을 CSV로 내보낸다. 열 이름은 readResponses가 인식하는 이름이라 그대로 다시 불러올 수 있다(담당자·컨설턴트가 따로 답한 파일을 합칠 때). */
+const q = (v) => { const s = String(v ?? ''); return /[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
+function toCsv(bank, resp, { cons = true } = {}) {
+  const head = ['항목ID', '영역', '하위영역', '질문', '자체점수', ...(cons ? ['컨설턴트점수'] : []), '근거'];
+  const L = [head.join(',')];
+  for (const it of bank.items) {
+    const s = resp.self[it.id], c = resp.consultant[it.id];
+    L.push([it.id, it.area, it.sub || '', it.question, s ?? '', ...(cons ? [c ?? ''] : []), resp.evidence[it.id] || ''].map(q).join(','));
+  }
+  return '\uFEFF' + L.join('\r\n') + '\r\n';
+}
+module.exports = { toCsv };
+
+};
+defs["project/index"] = function (module, exports, require) {
+'use strict';
+/**
+ * 진단 이후 단계: 과제 → 진행 → 성과 → 보고. 프로젝트 파일(JSON) 하나에 기록한다.
+ * 원칙: 과제 초안은 승인이 아니다 / 완료는 효과가 아니다 / 성과는 결과 지표만 개선으로 세고 활동 지표는 따로 둔다 /
+ *       실측 값에는 출처가 필수 / 한 번의 측정은 잠정이며 과제와의 인과는 확인되지 않은 것으로 표시한다.
+ */
+const fs = require('fs');
+const crypto = require('crypto');
+
+const TASK_STATUS = ['초안', '계획', '진행', '완료', '보류'];
+const ORDER = { 초안: 0, 계획: 1, 진행: 2, 완료: 3 };
+const today = () => (typeof process !== 'undefined' && process.env && process.env.ONTO_TODAY) || new Date().toISOString().slice(0, 10);
+const isDate = (s) => /^\d{4}-\d{2}-\d{2}$/.test(s) && !Number.isNaN(Date.parse(s)) && new Date(s).toISOString().slice(0, 10) === s;
+const num = (v, name) => { const n = Number(String(v).replace(/,/g, '')); if (v === undefined || v === null || v === '' || !Number.isFinite(n)) throw new Error(`${name}은(는) 숫자여야 합니다 ("${v}").`); return n; };
+const nextId = (arr, p) => `${p}-${String(arr.reduce((m, x) => Math.max(m, Number(x.id.split('-')[1])), 0) + 1).padStart(3, '0')}`;
+
+function init({ name, company = '' }) {
+  if (!name) throw new Error('프로젝트 이름이 필요합니다.');
+  return { version: 1, name, company, created: today(), intake: [], causes: [], tasks: [], progress: [], results: [], notes: [] };
+}
+function load(file) { const p = JSON.parse(fs.readFileSync(file, 'utf8')); if (p.version !== 1 || !Array.isArray(p.tasks)) throw new Error('프로젝트 파일 형식이 아닙니다.'); return p; }
+function save(file, p) { fs.writeFileSync(file, JSON.stringify(p, null, 2)); }
+
+/** 접수 이력: 파일 이름·크기·해시·날짜. 접수는 내용 확인이나 승인이 아니다. 원본은 복사하지 않고 해시로만 식별한다. */
+function addIntake(p, file, { note = '', security = '내부' } = {}) {
+  const buf = fs.readFileSync(file);
+  const sha = crypto.createHash('sha256').update(buf).digest('hex');
+  const name = require('path').basename(file);
+  const same = p.intake.filter((x) => x.sha256 === sha);
+  const rec = { id: nextId(p.intake, 'I'), file: name, bytes: buf.length, sha256: sha, date: today(), security, note, duplicateOf: same.length ? same[0].id : null };
+  p.intake.push(rec);
+  return rec;
+}
+
+/** 진단 결과(JSON의 ranked.top)에서 과제 초안을 만든다. 같은 원인·같은 조치는 다시 만들지 않는다. */
+function tasksFromCauses(p, diag, { top = 5, source = '' } = {}) {
+  const list = (diag && diag.ranked && diag.ranked.top) || diag.top;
+  if (!Array.isArray(list) || !list.length) throw new Error('진단 결과에서 원인 후보(ranked.top)를 찾지 못했습니다.');
+  const added = [];
+  for (const c of list.slice(0, top)) {
+    if (!p.causes.some((x) => x.causeId === c.causeId && x.target === (c.target ?? null))) p.causes.push({ causeId: c.causeId, name: c.name, strength: c.strength, target: c.target ?? null, source, date: today() });
+    for (const d of c.directions || []) {
+      if (p.tasks.some((t) => t.causeId === c.causeId && t.title === d.action && (t.target ?? null) === (c.target ?? null))) continue;
+      const t = { id: nextId(p.tasks, 'T'), title: d.action, causeId: c.causeId, causeName: c.name, causeStrength: c.strength, target: c.target ?? null, horizon: d.horizon, metric: d.metric || '', owner: null, due: null, status: '초안', created: today(), log: [] };
+      p.tasks.push(t); added.push(t);
+    }
+  }
+  return added;
+}
+const findTask = (p, id) => { const t = p.tasks.find((x) => x.id === id); if (!t) throw new Error(`과제 ${id}이(가) 없습니다.`); return t; };
+
+function setTask(p, id, { owner, due, title } = {}) {
+  const t = findTask(p, id);
+  if (owner !== undefined) { if (!String(owner).trim()) throw new Error('담당자가 비어 있습니다.'); t.owner = String(owner).trim(); }
+  if (due !== undefined) { if (!isDate(due)) throw new Error(`기한은 YYYY-MM-DD 형식의 실제 날짜여야 합니다 ("${due}").`); if (due < today()) throw new Error(`기한(${due})이 오늘(${today()})보다 과거입니다.`); t.due = due; }
+  if (title !== undefined && String(title).trim()) t.title = String(title).trim();
+  return t;
+}
+function setStatus(p, id, status) {
+  const t = findTask(p, id);
+  if (!TASK_STATUS.includes(status)) throw new Error(`상태는 ${TASK_STATUS.join('/')} 중 하나여야 합니다.`);
+  if (['계획', '진행', '완료'].includes(status) && (!t.owner || !t.due)) throw new Error(`${id}: 담당자와 기한이 있어야 "${status}"로 바꿀 수 있습니다(초안은 승인이 아닙니다).`);
+  if (status === '완료' && !p.progress.some((x) => x.task === id && x.evidence)) throw new Error(`${id}: 근거 자료가 있는 진행 기록이 1건 이상 있어야 "완료"로 바꿀 수 있습니다. (완료는 효과를 뜻하지 않습니다.)`);
+  if (t.status === status) return t;
+  t.log.push({ date: today(), from: t.status, to: status });
+  t.status = status;
+  return t;
+}
+function addProgress(p, task, { did, result = '', evidence = '', by = '' }) {
+  const t = findTask(p, task);
+  if (!String(did || '').trim()) throw new Error('한 일이 필요합니다.');
+  if (t.status === '초안') throw new Error(`${task}은(는) 아직 초안입니다. 담당자·기한을 정하고 "계획" 이상으로 바꾼 뒤 기록하세요.`);
+  const rec = { id: nextId(p.progress, 'P'), task, date: today(), did: String(did).trim(), result: String(result).trim(), evidence: String(evidence).trim(), by };
+  p.progress.push(rec);
+  if (t.status === '계획') { t.log.push({ date: today(), from: '계획', to: '진행' }); t.status = '진행'; }
+  return rec;
+}
+
+/**
+ * 성과 기록. kind='outcome'(결과 지표: 불량률·납기 준수율 등)만 개선으로 센다.
+ * kind='activity'(활동 지표: 작업 완료 건수·회의 횟수 등)은 성과가 아니며 별도로 표시한다.
+ */
+function addResult(p, r) {
+  const kind = r.kind || 'outcome';
+  if (!['outcome', 'activity'].includes(kind)) throw new Error('kind는 outcome(결과 지표) 또는 activity(활동 지표)입니다.');
+  if (!String(r.metric || '').trim()) throw new Error('지표 이름이 필요합니다.');
+  if (r.task) findTask(p, r.task);
+  const rec = { id: nextId(p.results, 'R'), date: today(), task: r.task || null, metric: String(r.metric).trim(), kind, unit: r.unit || '', periodBase: r.periodBase || '', periodActual: r.periodActual || '', source: String(r.source || '').trim(), note: r.note || '' };
+  rec.baseline = num(r.baseline, '기준값');
+  rec.target = num(r.target, '목표값');
+  if (kind === 'outcome') {
+    if (!['lower', 'higher'].includes(r.better)) throw new Error('결과 지표에는 좋은 방향(낮을수록 또는 높을수록)이 필요합니다(낮을수록 좋은지 높을수록 좋은지).');
+    rec.better = r.better;
+    if (r.better === 'lower' ? !(rec.target < rec.baseline) : !(rec.target > rec.baseline)) throw new Error(`목표(${rec.target})가 기준(${rec.baseline})보다 좋은 방향이 아닙니다(${r.better === 'lower' ? '낮을수록' : '높을수록'} 좋음).`);
+  }
+  if (r.actual !== undefined && r.actual !== '') {
+    rec.actual = num(r.actual, '실측값');
+    if (!rec.source) throw new Error('실측값에는 출처(측정 자료·기록 이름)가 필요합니다. 출처 없이는 입력만으로 성과를 확정하지 않습니다.');
+  } else rec.actual = null;
+  p.results.push(rec);
+  return rec;
+}
+function evalResult(r) {
+  if (r.kind === 'activity') return { verdict: '활동 지표(성과 아님)', improved: null };
+  if (r.actual === null) return { verdict: '실측 없음', improved: null };
+  const gain = r.better === 'lower' ? r.baseline - r.actual : r.actual - r.baseline;
+  const need = r.better === 'lower' ? r.baseline - r.target : r.target - r.baseline;
+  const attainment = Math.round((gain / need) * 1000) / 10;
+  const verdict = gain < 0 ? '악화' : gain === 0 ? '변화 없음' : gain >= need ? '목표 달성' : '개선(목표 미달)';
+  return { verdict, attainment, improved: gain > 0 };
+}
+function warningsOf(r) {
+  const w = [];
+  if (r.kind === 'outcome' && r.actual !== null) {
+    w.push('측정 1회 값이라 변동 범위를 알 수 없어 개선 여부는 잠정입니다.');
+    if (!r.periodBase || !r.periodActual) w.push('기준과 실측의 집계 기간이 기재되지 않았습니다. 기간·단위가 같은지 확인하세요.');
+    if (!r.unit) w.push('단위가 기재되지 않았습니다.');
+    if (!r.task) w.push('연결된 과제가 없어 어떤 조치의 결과인지 알 수 없습니다.');
+  }
+  return w;
+}
+function summarize(p) {
+  const by = (s) => p.tasks.filter((t) => t.status === s).length;
+  const outcomes = p.results.filter((r) => r.kind === 'outcome').map((r) => ({ r, ...evalResult(r) }));
+  const overdue = p.tasks.filter((t) => t.due && t.due < today() && !['완료', '보류'].includes(t.status));
+  return { tasks: Object.fromEntries(TASK_STATUS.map((s) => [s, by(s)])), total: p.tasks.length, overdue: overdue.map((t) => t.id),
+    noProgress: p.tasks.filter((t) => ['계획', '진행'].includes(t.status) && !p.progress.some((x) => x.task === t.id)).map((t) => t.id),
+    doneWithoutResult: p.tasks.filter((t) => t.status === '완료' && !p.results.some((r) => r.task === t.id && r.kind === 'outcome' && r.actual !== null)).map((t) => t.id),
+    outcomes: { measured: outcomes.filter((o) => o.improved !== null).length, improved: outcomes.filter((o) => o.improved === true).length, achieved: outcomes.filter((o) => o.verdict === '목표 달성').length, worse: outcomes.filter((o) => o.verdict === '악화').length, unmeasured: outcomes.filter((o) => o.verdict === '실측 없음').length },
+    activity: p.results.filter((r) => r.kind === 'activity').length };
+}
+module.exports = { init, load, save, addIntake, tasksFromCauses, setTask, setStatus, addProgress, addResult, evalResult, warningsOf, summarize, TASK_STATUS, isDate, today };
+
+};
+defs["project/report"] = function (module, exports, require) {
+'use strict';
+const JSZip = require('jszip');
+const P = require('./index');
+
+const esc = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+const NOTICE = [
+  '이 문서는 검토용 초안입니다. 과제 초안은 실행 승인이 아니고, 과제 완료는 효과를 뜻하지 않으며, 최종 승인·발행·외부 제출은 사람이 별도로 합니다.',
+  '원인 후보는 초안 지식베이스와 설문·데이터 신호에서 나온 가설이며 확정이 아닙니다. 성과 수치는 입력된 실측과 출처에 근거하고, 과제와 수치 변화 사이의 인과는 확인되지 않았습니다.',
+];
+const n = (x, u = '') => (x === null || x === undefined ? '-' : `${x}${u ? ' ' + u : ''}`);
+
+/** 보고서를 블록 배열로 만든다: {h:1|2, t} / {p} / {li} / {table:{head,rows}} — md·html·docx가 같은 본문을 쓴다. */
+function blocks(p) {
+  const S = P.summarize(p);
+  const B = [{ h: 1, t: `${p.name} — 진단·개선 기록 보고서 (초안)` }];
+  NOTICE.forEach((t) => B.push({ note: t }));
+  B.push({ p: `${p.company ? p.company + ' / ' : ''}작성 기준일 ${P.today()} / 프로젝트 생성 ${p.created}` });
+
+  B.push({ h: 2, t: '1. 접수 자료' });
+  if (!p.intake.length) B.push({ p: '접수 기록이 없습니다.' });
+  else B.push({ table: { head: ['접수', '파일', '크기(byte)', '날짜', '보안', '해시(앞 12자)', '비고'], rows: p.intake.map((x) => [x.id, x.file, x.bytes, x.date, x.security, x.sha256.slice(0, 12), x.duplicateOf ? `${x.duplicateOf}과 동일 내용` : x.note]) } }, { p: '접수는 내용 확인이나 승인이 아닙니다. 같은 해시는 같은 내용의 파일입니다.' });
+
+  B.push({ h: 2, t: '2. 진단 요약 (원인 가설)' });
+  if (!p.causes.length) B.push({ p: '진단 결과가 연결되지 않았습니다.' });
+  else B.push({ table: { head: ['원인', '증거 강도', '가설', '출처'], rows: p.causes.map((c) => [c.causeId + (c.target ? ` (${c.target})` : ''), c.strength, c.name, c.source]) } }, { p: '"증거 강도"는 상대 표시이며 확률이 아닙니다. 원인이 확정된 것이 아닙니다.' });
+
+  B.push({ h: 2, t: '3. 과제' });
+  B.push({ p: `전체 ${S.total}건: ${P.TASK_STATUS.map((s) => `${s} ${S.tasks[s]}`).join(' / ')}` });
+  if (S.overdue.length) B.push({ warn: `기한이 지난 미완료 과제: ${S.overdue.join(', ')}` });
+  if (S.noProgress.length) B.push({ warn: `계획·진행 상태인데 진행 기록이 없는 과제: ${S.noProgress.join(', ')}` });
+  if (p.tasks.length) B.push({ table: { head: ['과제', '내용', '원인', '시기', '담당', '기한', '상태', '검증 지표'], rows: p.tasks.map((t) => [t.id, t.title, `${t.causeId}(${t.causeStrength})`, t.horizon, n(t.owner), n(t.due), t.status, t.metric]) } });
+
+  B.push({ h: 2, t: '4. 진행 기록' });
+  if (!p.progress.length) B.push({ p: '진행 기록이 없습니다.' });
+  else B.push({ table: { head: ['기록', '과제', '날짜', '한 일', '확인한 결과', '근거 자료'], rows: p.progress.map((x) => [x.id, x.task, x.date, x.did, n(x.result), n(x.evidence)]) } });
+
+  B.push({ h: 2, t: '5. 성과' });
+  const o = S.outcomes;
+  B.push({ p: `결과 지표 ${p.results.filter((r) => r.kind === 'outcome').length}건 중 실측 ${o.measured}건 / 개선 ${o.improved}건 / 목표 달성 ${o.achieved}건 / 악화 ${o.worse}건 / 실측 없음 ${o.unmeasured}건` });
+  const out = p.results.filter((r) => r.kind === 'outcome');
+  if (out.length) B.push({ table: { head: ['기록', '과제', '지표', '좋은 방향', '기준', '목표', '실측', '판정', '목표 달성도', '실측 출처', '기준·실측 기간'], rows: out.map((r) => { const e = P.evalResult(r); return [r.id, n(r.task), r.metric, r.better === 'lower' ? '낮을수록' : '높을수록', n(r.baseline, r.unit), n(r.target, r.unit), n(r.actual, r.unit), e.verdict, e.attainment !== undefined ? `${e.attainment}%` : '-', n(r.source), `${n(r.periodBase)} → ${n(r.periodActual)}`]; }) } });
+  out.forEach((r) => P.warningsOf(r).forEach((w) => B.push({ warn: `${r.id} ${r.metric}: ${w}` })));
+  if (S.doneWithoutResult.length) B.push({ warn: `완료 과제 중 실측 결과 지표가 없는 과제: ${S.doneWithoutResult.join(', ')} (완료만으로는 효과를 알 수 없음)` });
+  const act = p.results.filter((r) => r.kind === 'activity');
+  if (act.length) { B.push({ h: 3, t: '활동 지표 (성과 아님)' }); B.push({ table: { head: ['기록', '과제', '지표', '기준', '목표', '실측', '출처'], rows: act.map((r) => [r.id, n(r.task), r.metric, n(r.baseline, r.unit), n(r.target, r.unit), n(r.actual, r.unit), n(r.source)]) } }, { p: '활동 지표는 한 일의 양을 잰 것으로 개선 건수에 포함하지 않습니다.' }); }
+
+  B.push({ h: 2, t: '6. 한계와 확인할 사항' });
+  ['원인 지식베이스와 문항은 초안(일반론)이며 귀사 방법론으로 검증되지 않았습니다.', '성과 수치는 도구가 실측 여부를 검증하지 못합니다. 출처 자료와 대조가 필요합니다.', '결과 지표 1회 측정은 잠정이며, 변동 범위와 다른 요인(계절·수주 변화 등)을 배제하지 못했습니다.', ...(p.notes || [])].forEach((t) => B.push({ li: t }));
+  return B;
+}
+
+function toMarkdown(p) {
+  const L = [];
+  for (const b of blocks(p)) {
+    if (b.h) L.push('', '#'.repeat(b.h) + ' ' + b.t);
+    else if (b.note) L.push(`> ${b.note}`);
+    else if (b.warn) L.push(`> ⚠ ${b.warn}`);
+    else if (b.p) L.push('', b.p);
+    else if (b.li) L.push(`- ${b.li}`);
+    else if (b.table) { const c = (x) => String(x ?? '').replace(/\|/g, '/').replace(/\n/g, ' '); L.push('', `| ${b.table.head.join(' | ')} |`, `|${b.table.head.map(() => '---').join('|')}|`, ...b.table.rows.map((r) => `| ${r.map(c).join(' | ')} |`)); }
+  }
+  return L.join('\n').replace(/^\n/, '') + '\n';
+}
+function toHtml(p) {
+  const H = blocks(p).map((b) => b.h ? `<h${b.h}>${esc(b.t)}</h${b.h}>` : b.note ? `<div class="note">${esc(b.note)}</div>` : b.warn ? `<div class="warn">⚠ ${esc(b.warn)}</div>` : b.p ? `<p>${esc(b.p)}</p>` : b.li ? `<li>${esc(b.li)}</li>` : `<table><tr>${b.table.head.map((h) => `<th>${esc(h)}</th>`).join('')}</tr>${b.table.rows.map((r) => `<tr>${r.map((c) => `<td>${esc(c)}</td>`).join('')}</tr>`).join('')}</table>`).join('\n');
+  return `<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>${esc(p.name)} — 진단·개선 기록</title><style>body{font:14px/1.6 -apple-system,"Malgun Gothic",sans-serif;margin:0;background:#f6f7f9;color:#1d2330}main{max-width:1100px;margin:0 auto;padding:24px}table{width:100%;border-collapse:collapse;background:#fff;margin:8px 0}th,td{padding:6px 9px;border-bottom:1px solid #e3e6eb;text-align:left;vertical-align:top;font-size:13px}th{background:#eef0f4}.note{background:#fff8e1;border-left:4px solid #9a6700;padding:8px 12px;margin:6px 0}.warn{color:#9a4b00;margin:4px 0}</style></head><body><main>${H}</main></body></html>`;
+}
+
+const run = (t, o = '') => `<w:r><w:rPr>${o}</w:rPr><w:t xml:space="preserve">${esc(t)}</w:t></w:r>`;
+const para = (t, o = '', ppr = '') => `<w:p><w:pPr>${ppr}</w:pPr>${run(t, o)}</w:p>`;
+async function toDocx(p) {
+  const body = blocks(p).map((b) => {
+    if (b.h) return para(b.t, `<w:b/><w:sz w:val="${b.h === 1 ? 36 : b.h === 2 ? 28 : 24}"/>`, '<w:spacing w:before="240" w:after="80"/>');
+    if (b.note) return para(b.note, '<w:i/><w:color w:val="7A5200"/>');
+    if (b.warn) return para('⚠ ' + b.warn, '<w:color w:val="9A4B00"/>');
+    if (b.p) return para(b.p);
+    if (b.li) return para('• ' + b.li);
+    const cell = (t, bold) => `<w:tc><w:tcPr><w:tcW w:w="0" w:type="auto"/></w:tcPr>${para(String(t ?? ''), `${bold ? '<w:b/>' : ''}<w:sz w:val="18"/>`)}</w:tc>`;
+    return `<w:tbl><w:tblPr><w:tblW w:w="5000" w:type="pct"/><w:tblBorders>${['top', 'left', 'bottom', 'right', 'insideH', 'insideV'].map((s) => `<w:${s} w:val="single" w:sz="4" w:color="999999"/>`).join('')}</w:tblBorders></w:tblPr><w:tr>${b.table.head.map((h) => cell(h, true)).join('')}</w:tr>${b.table.rows.map((r) => `<w:tr>${r.map((c) => cell(c)).join('')}</w:tr>`).join('')}</w:tbl>${para('')}`;
+  }).join('');
+  const z = new JSZip();
+  z.file('[Content_Types].xml', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/></Types>');
+  z.file('_rels/.rels', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>');
+  z.file('word/document.xml', `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>${body}<w:sectPr><w:pgSz w:w="16838" w:h="11906" w:orient="landscape"/><w:pgMar w:top="900" w:right="900" w:bottom="900" w:left="900"/></w:sectPr></w:body></w:document>`);
+  return z.generateAsync({ type: 'nodebuffer', compression: 'DEFLATE' });
+}
+module.exports = { toMarkdown, toHtml, toDocx, blocks, NOTICE };
+
+};
 defs["adapters/table"] = function (module, exports, require) {
 'use strict';
 function detectDelimiter(text) {
@@ -995,10 +1236,10 @@ function load(name) {
   if (cache[name]) return cache[name].exports;
   if (!defs[name]) throw new Error('모듈 없음: ' + name);
   const m = { exports: {} }; cache[name] = m;
-  defs[name](m, m.exports, (p) => { const n = norm(name, p); return ["fs","path"].includes(n) ? {} : load(n); });
+  defs[name](m, m.exports, (p) => { const n = norm(name, p); return ["fs","path","crypto","jszip"].includes(n) ? {} : load(n); });
   return m.exports;
 }
-const F = load('finance/index'), B = load('finance/benchmark'), D = load('finance/decompose'), M = load('diagnosis/match'), S = load('diagnosis/signals'), T = load('adapters/table'), A = load('assess/index'), AC = load('assess/causes');
+const F = load('finance/index'), B = load('finance/benchmark'), D = load('finance/decompose'), M = load('diagnosis/match'), S = load('diagnosis/signals'), T = load('adapters/table'), A = load('assess/index'), AC = load('assess/causes'), AV = load('assess/csv'), PJ = load('project/index'), PR = load('project/report');
 global.Diag = {
   parseCsv: T.parseCsv,
   parseBenchmark: (rows) => B.parseBenchmarkRows(rows),
@@ -1012,5 +1253,8 @@ global.Diag = {
   analyzeAssess: A.analyze,
   rankAssess: AC.rankAssess,
   mergeKbs: AC.mergeKbs,
+  responsesCsv: AV.toCsv,
+  Project: PJ,
+  projectMarkdown: PR.toMarkdown,
 };
 })(typeof window !== 'undefined' ? window : globalThis);

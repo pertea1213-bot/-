@@ -9,13 +9,13 @@ const crypto = require('crypto');
 
 const TASK_STATUS = ['초안', '계획', '진행', '완료', '보류'];
 const ORDER = { 초안: 0, 계획: 1, 진행: 2, 완료: 3 };
-const today = () => process.env.ONTO_TODAY || new Date().toISOString().slice(0, 10);
+const today = () => (typeof process !== 'undefined' && process.env && process.env.ONTO_TODAY) || new Date().toISOString().slice(0, 10);
 const isDate = (s) => /^\d{4}-\d{2}-\d{2}$/.test(s) && !Number.isNaN(Date.parse(s)) && new Date(s).toISOString().slice(0, 10) === s;
 const num = (v, name) => { const n = Number(String(v).replace(/,/g, '')); if (v === undefined || v === null || v === '' || !Number.isFinite(n)) throw new Error(`${name}은(는) 숫자여야 합니다 ("${v}").`); return n; };
 const nextId = (arr, p) => `${p}-${String(arr.reduce((m, x) => Math.max(m, Number(x.id.split('-')[1])), 0) + 1).padStart(3, '0')}`;
 
 function init({ name, company = '' }) {
-  if (!name) throw new Error('프로젝트 이름(--name)이 필요합니다.');
+  if (!name) throw new Error('프로젝트 이름이 필요합니다.');
   return { version: 1, name, company, created: today(), intake: [], causes: [], tasks: [], progress: [], results: [], notes: [] };
 }
 function load(file) { const p = JSON.parse(fs.readFileSync(file, 'utf8')); if (p.version !== 1 || !Array.isArray(p.tasks)) throw new Error('프로젝트 파일 형식이 아닙니다.'); return p; }
@@ -68,7 +68,7 @@ function setStatus(p, id, status) {
 }
 function addProgress(p, task, { did, result = '', evidence = '', by = '' }) {
   const t = findTask(p, task);
-  if (!String(did || '').trim()) throw new Error('한 일(--did)이 필요합니다.');
+  if (!String(did || '').trim()) throw new Error('한 일이 필요합니다.');
   if (t.status === '초안') throw new Error(`${task}은(는) 아직 초안입니다. 담당자·기한을 정하고 "계획" 이상으로 바꾼 뒤 기록하세요.`);
   const rec = { id: nextId(p.progress, 'P'), task, date: today(), did: String(did).trim(), result: String(result).trim(), evidence: String(evidence).trim(), by };
   p.progress.push(rec);
@@ -83,19 +83,19 @@ function addProgress(p, task, { did, result = '', evidence = '', by = '' }) {
 function addResult(p, r) {
   const kind = r.kind || 'outcome';
   if (!['outcome', 'activity'].includes(kind)) throw new Error('kind는 outcome(결과 지표) 또는 activity(활동 지표)입니다.');
-  if (!String(r.metric || '').trim()) throw new Error('지표 이름(--metric)이 필요합니다.');
+  if (!String(r.metric || '').trim()) throw new Error('지표 이름이 필요합니다.');
   if (r.task) findTask(p, r.task);
   const rec = { id: nextId(p.results, 'R'), date: today(), task: r.task || null, metric: String(r.metric).trim(), kind, unit: r.unit || '', periodBase: r.periodBase || '', periodActual: r.periodActual || '', source: String(r.source || '').trim(), note: r.note || '' };
-  rec.baseline = num(r.baseline, '기준값(--baseline)');
-  rec.target = num(r.target, '목표값(--target)');
+  rec.baseline = num(r.baseline, '기준값');
+  rec.target = num(r.target, '목표값');
   if (kind === 'outcome') {
-    if (!['lower', 'higher'].includes(r.better)) throw new Error('결과 지표에는 좋은 방향(--better lower|higher)이 필요합니다(낮을수록 좋은지 높을수록 좋은지).');
+    if (!['lower', 'higher'].includes(r.better)) throw new Error('결과 지표에는 좋은 방향(낮을수록 또는 높을수록)이 필요합니다(낮을수록 좋은지 높을수록 좋은지).');
     rec.better = r.better;
     if (r.better === 'lower' ? !(rec.target < rec.baseline) : !(rec.target > rec.baseline)) throw new Error(`목표(${rec.target})가 기준(${rec.baseline})보다 좋은 방향이 아닙니다(${r.better === 'lower' ? '낮을수록' : '높을수록'} 좋음).`);
   }
   if (r.actual !== undefined && r.actual !== '') {
-    rec.actual = num(r.actual, '실측값(--actual)');
-    if (!rec.source) throw new Error('실측값에는 출처(--source: 측정 자료·기록 이름)가 필요합니다. 출처 없이는 입력만으로 성과를 확정하지 않습니다.');
+    rec.actual = num(r.actual, '실측값');
+    if (!rec.source) throw new Error('실측값에는 출처(측정 자료·기록 이름)가 필요합니다. 출처 없이는 입력만으로 성과를 확정하지 않습니다.');
   } else rec.actual = null;
   p.results.push(rec);
   return rec;
