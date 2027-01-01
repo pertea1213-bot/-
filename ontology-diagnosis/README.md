@@ -179,3 +179,24 @@ node bin/assess.js run --self a.xlsx --consultant b.xlsx \
 재무 영역도 연결되어 있습니다(`knowledge/finance-assess-causes.draft.json`, FX-01~07: 결산·예산, 자금, 세무·내부통제, 채권·채무, 원가·손익, 차입·자본, 재고·자산). `assess.js run --finance 결산서 --benchmark …`을 주면 설문으로 나온 체계 원인(FX)과 재무 데이터로 나온 원인(FR)을 함께 순위에 올리고, 같은 방향이면 "재무 데이터도 같은 방향"으로 표시합니다.
 
 인사(`hr-assess-causes`, HX-01~07)와 마케팅(`marketing-assess-causes`, MX-01~06)도 연결되어, 이제 121개 문항이 모두 원인 가설로 이어집니다. 기본 원인 KB는 품질·생산·재무·인사·마케팅 5종이며 모두 초안입니다(`--kb`로 교체).
+
+## 과제 → 진행 → 성과 → 보고 (`bin/project.js`)
+
+진단 결과를 실행 기록으로 잇습니다. 프로젝트 파일(JSON) 하나에 접수 이력, 원인, 과제, 진행, 성과를 쌓고 검토용 보고서(.md/.html/.docx)를 만듭니다.
+
+```
+node bin/project.js init 프로젝트.project.json --name "OO 개선" --company OO
+node bin/project.js intake 프로젝트.project.json 불량데이터.xlsx        # 접수 이력(해시·크기), 원본은 복사하지 않음
+node bin/project.js tasks-from 프로젝트.project.json out/assess-causes.json --top 5   # 개선 방향 → 과제 초안
+node bin/project.js task 프로젝트.project.json T-001 --owner 김 --due 2026-12-05 --status 계획
+node bin/project.js progress 프로젝트.project.json T-001 --did "계측기 목록 작성" --evidence "계측기대장.xlsx"
+node bin/project.js result 프로젝트.project.json --task T-001 --metric "불량률" --baseline 2.1 --target 1.5 --better lower --unit % \
+     --actual 1.8 --source "검사기록 11월" --period-base 2026-09 --period-actual 2026-11
+node bin/project.js status 프로젝트.project.json
+node bin/project.js report 프로젝트.project.json --out out/report
+```
+
+- 과제 초안은 **승인이 아닙니다**: 담당·기한이 있어야 "계획", 근거 있는 진행 기록이 있어야 "완료". 완료는 효과를 뜻하지 않습니다.
+- **결과 지표**(불량률·납기 준수율)만 개선으로 셉니다. **활동 지표**(작업 건수·회의 횟수)는 성과가 아니며 보고서에서 분리됩니다.
+- 실측값에는 **출처가 필수**입니다. 1회 측정은 잠정이며 집계 기간·단위·연결 과제가 없으면 경고합니다. 과제와 수치 변화의 인과는 확인되지 않은 것으로 표시합니다.
+- 기한이 지난 과제, 진행 기록 없는 과제, 완료했지만 실측 결과가 없는 과제를 `status`와 보고서가 드러냅니다.
