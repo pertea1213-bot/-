@@ -1,0 +1,234 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>재무 진단 앱 — 결산서를 올리면 브라우저 안에서 진단</title>
+<meta name="claude:search" content="재무제표 엑셀·CSV 파일을 올리면 한국은행 기업경영분석 기준과 비교한 비율 판정, 전기 대비 손익 증감 분해, 원인 가설과 개선 방향을 보여주는 진단 도구 화면. 파일은 브라우저 밖으로 전송되지 않는다. 차분한 남색 톤의 한국어 단일 화면.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#12203a">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/pretendard@1.3.9/dist/web/static/pretendard.css">
+<style>
+:root{--ink:#12203a;--ink2:#3b4a66;--mute:#66728a;--line:#dde3ec;--bg:#f6f8fb;--card:#fff;--acc:#1f5fd6;--acc-d:#174aa8;--warn:#a15c00;--warn-bg:#fff6e6;--bad:#b3261e;--good:#1b7f3b;--r:10px}
+*{box-sizing:border-box}
+body{margin:0;font:15px/1.6 Pretendard,"Malgun Gothic","Apple SD Gothic Neo",system-ui,sans-serif;color:var(--ink);background:var(--bg);word-break:keep-all;overflow-wrap:break-word}
+a{color:var(--acc)}
+.wrap{max-width:1040px;margin:0 auto;padding:0 20px}
+header{border-bottom:1px solid var(--line);background:#fff}
+header .wrap{display:flex;align-items:center;gap:14px;height:56px}
+header b{letter-spacing:-.02em}
+header a{margin-left:auto;font-size:14px;font-weight:600;text-decoration:none}
+h1{font-size:clamp(24px,4vw,32px);letter-spacing:-.03em;line-height:1.25;margin:28px 0 8px}
+h2{font-size:19px;letter-spacing:-.02em;margin:0 0 10px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:20px;margin:16px 0}
+.lead{color:var(--ink2);margin:0 0 6px}
+.privacy{background:#eef3fc;border-left:4px solid var(--acc);padding:10px 14px;border-radius:8px;font-size:14px;margin:12px 0}
+.drop{border:2px dashed #b4c1d6;border-radius:12px;padding:26px 16px;text-align:center;background:#fafcff;cursor:pointer;color:var(--ink2)}
+.drop.over,.drop:focus-visible{border-color:var(--acc);background:#eef3fc;outline:none}
+.drop b{color:var(--ink);display:block;margin-bottom:3px}
+.files{list-style:none;padding:0;margin:12px 0 0}
+.files li{display:flex;gap:10px;align-items:center;padding:7px 10px;border:1px solid var(--line);border-radius:8px;margin:6px 0;background:#fff;font-size:14px}
+.files .nm{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.files .st{font-size:12.5px;color:var(--mute)}
+.files .st.err{color:var(--bad)}
+.files button{border:0;background:none;color:var(--mute);cursor:pointer;font-size:18px;line-height:1;padding:2px 6px}
+.row{display:flex;gap:14px;flex-wrap:wrap;align-items:flex-end;margin-top:14px}
+label{display:block;font-size:12.5px;font-weight:700;color:var(--mute);margin-bottom:3px}
+select{padding:8px 10px;border:1px solid #c6cfdd;border-radius:7px;font:inherit;background:#fff;color:var(--ink);min-width:140px}
+select:focus-visible,.btn:focus-visible,button:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.btn{padding:10px 20px;border-radius:9px;font-weight:700;border:1px solid var(--acc);background:var(--acc);color:#fff;font:700 15px inherit;font-family:inherit;cursor:pointer}
+.btn:hover{background:var(--acc-d)}.btn:disabled{opacity:.45;cursor:not-allowed}
+.btn.ghost{background:#fff;color:var(--acc)}
+.note{background:var(--warn-bg);border-left:4px solid var(--warn);padding:8px 12px;border-radius:6px;margin:8px 0;font-size:14px}
+.note.err{background:#fdecea;border-color:var(--bad)}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th,td{padding:7px 9px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{background:#eef0f4;font-size:12px;color:var(--ink2)}
+td.num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+small{color:var(--mute)}
+.s-유리{color:var(--good);font-weight:700}.s-유사{color:var(--ink2);font-weight:700}.s-주의{color:var(--warn);font-weight:700}.s-미흡,.s-검증필요{color:var(--bad);font-weight:700}
+.md h4{margin:16px 0 6px;font-size:15px}.md h3{margin:0 0 8px;font-size:17px}
+.md ul{margin:4px 0 8px;padding-left:20px}.md blockquote{margin:6px 0;padding:6px 12px;border-left:4px solid var(--line);color:var(--ink2);font-size:13.5px}
+.cause{border:1px solid var(--line);border-radius:10px;padding:14px 16px;margin:12px 0;background:#fff}
+.cause h3{margin:0 0 4px;font-size:16px}
+.badge{display:inline-block;font-size:12px;font-weight:800;padding:2px 9px;border-radius:999px;margin-right:6px;vertical-align:1px}
+.b-강{background:#fde4e1;color:var(--bad)}.b-중{background:#fff0d6;color:var(--warn)}.b-약{background:#e8edf5;color:var(--ink2)}.b-배제{background:#e6f3ea;color:var(--good)}
+.q{display:flex;gap:10px;align-items:flex-start;flex-wrap:wrap;padding:6px 0;border-top:1px dashed var(--line);font-size:14px}
+.q span{flex:1;min-width:220px}
+.q label{display:inline;font-size:13px;font-weight:600;color:var(--ink2);margin-right:10px;cursor:pointer}
+details{margin:8px 0}summary{cursor:pointer;font-weight:700;color:var(--ink2)}
+.dir li{margin:3px 0}
+.hint{font-size:12.5px;color:var(--mute)}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<header><div class="wrap"><b>재무 진단 앱</b><a href="index.html">← 소개 페이지</a></div></header>
+<main class="wrap">
+  <h1>결산서를 올리면, 브라우저 안에서 진단합니다</h1>
+  <p class="lead">재무상태표·손익계산서 등 엑셀(.xlsx·.xls)이나 CSV를 올리면 업종 기준과 비교하고, 전기 대비 손익 증감을 분해하고, 원인 가설과 확인할 것을 보여줍니다.</p>
+  <div class="privacy"><b>파일은 내 컴퓨터 밖으로 나가지 않습니다.</b> 읽기·계산이 전부 이 브라우저 안에서 이뤄지고 서버로 전송하지 않습니다. 페이지를 닫으면 사라집니다.</div>
+
+  <div class="card">
+    <h2>1. 파일 올리기</h2>
+    <div class="drop" id="drop" tabindex="0" role="button" aria-label="파일을 끌어 놓거나 눌러서 선택"><b>여기에 끌어 놓거나 눌러서 선택</b>재무상태표, 손익계산서, 제조원가명세서 등 여러 개 가능 · 합계잔액시산표는 제외됩니다</div>
+    <input id="file" type="file" multiple accept=".xlsx,.xls,.csv" hidden>
+    <ul class="files" id="files"></ul>
+  </div>
+
+  <div class="card">
+    <h2>2. 비교 기준</h2>
+    <div class="row">
+      <div><label for="ind">업종</label><select id="ind"></select></div>
+      <div><label for="siz">규모</label><select id="siz"></select></div>
+      <div><label for="stat">기준 통계</label><select id="stat"><option value="mean">평균</option><option value="median">중앙값(지표 일부)</option></select></div>
+      <button class="btn" id="run" disabled>진단 실행</button>
+    </div>
+    <p class="hint" id="benchinfo">기준표를 불러오는 중…</p>
+    <p class="hint">업종·규모는 직접 고르세요. 모르면 결과의 "기준"은 참고로만 보세요. 평균은 대기업에 끌려갈 수 있어 중앙값으로도 확인하면 좋습니다.</p>
+  </div>
+
+  <div id="result" hidden></div>
+</main>
+<footer class="wrap"><p class="hint" style="padding:10px 0 40px">결과는 제공된 자료와 기준표만으로 계산한 검토용 참고 자료이며 공식 평가·감정·회계감사가 아닙니다. 원인 가설은 확정이 아닙니다. 외부에 제출할 때는 전문가 검토가 필요합니다.</p></footer>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script src="engine.js"></script>
+<script>
+(function(){
+  var $=function(i){return document.getElementById(i)};
+  var esc=function(s){return String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;')};
+  var state={files:[],bench:null,kb:null,res:null,answers:{}};
+  var nf=function(x){return x==null?'-':Number(x).toLocaleString('ko-KR')};
+
+  // ── 데이터 불러오기(같은 출처의 정적 파일)
+  Promise.all([fetch('data/bok-2025.csv').then(function(r){return r.text()}),fetch('data/finance-causes.json').then(function(r){return r.json()})]).then(function(a){
+    state.bench=Diag.parseBenchmark(Diag.parseCsv(a[0])); state.kb=a[1];
+    var pairs={};state.bench.forEach(function(b){(pairs[b.industry]=pairs[b.industry]||{})[b.size]=1});
+    state.pairs=pairs;
+    var ind=$('ind');ind.innerHTML=Object.keys(pairs).map(function(k){return '<option>'+esc(k)+'</option>'}).join('');
+    var def=Object.keys(pairs).indexOf('제조업');if(def>=0)ind.selectedIndex=def;
+    fillSize();
+    var yrs=[...new Set(state.bench.map(function(b){return b.year}).filter(Boolean))];
+    $('benchinfo').textContent='기준표: 한국은행 기업경영분석'+(yrs.length?' '+yrs.join(',')+'년':'')+' ('+state.bench.length+'개 값). 출처가 없는 값은 쓰지 않습니다.';
+    refresh();
+  }).catch(function(e){$('benchinfo').innerHTML='<span style="color:#b3261e">기준표를 불러오지 못했습니다. 웹 서버(http)로 열어야 합니다: '+esc(e.message)+'</span>'});
+  function fillSize(){var s=Object.keys(state.pairs[$('ind').value]||{});$('siz').innerHTML=s.map(function(k){return '<option>'+esc(k)+'</option>'}).join('');var i=s.indexOf('중소기업');if(i>=0)$('siz').selectedIndex=i}
+  $('ind').addEventListener('change',fillSize);
+
+  // ── 파일 읽기
+  function decode(buf){
+    var t=new TextDecoder('utf-8',{fatal:false}).decode(buf);
+    if(t.indexOf('\uFFFD')>=0){try{t=new TextDecoder('euc-kr').decode(buf)}catch(e){}}
+    return t;
+  }
+  function readFile(f){
+    return f.arrayBuffer().then(function(buf){
+      if(/\.csv$/i.test(f.name)){return {name:f.name,tables:[{sheet:f.name,rows:Diag.parseCsv(decode(buf))}]}}
+      if(typeof XLSX==='undefined')throw new Error('엑셀 읽기 도구를 불러오지 못했습니다(인터넷 연결 필요). CSV로 저장해 올리세요.');
+      var wb=XLSX.read(buf,{type:'array'});
+      return {name:f.name,tables:wb.SheetNames.map(function(n){return {sheet:f.name+'#'+n,rows:XLSX.utils.sheet_to_json(wb.Sheets[n],{header:1,raw:true,defval:''})}})};
+    });
+  }
+  function addFiles(list){
+    Array.prototype.forEach.call(list,function(f){
+      var rec={name:f.name,size:f.size,status:'읽는 중…',err:false};state.files.push(rec);
+      readFile(f).then(function(d){rec.doc=d;rec.status=d.tables.reduce(function(a,t){return a+t.rows.length},0)+'행 읽음';refresh()})
+        .catch(function(e){rec.err=true;rec.status='읽지 못함: '+e.message;refresh()});
+    });
+    refresh();
+  }
+  function refresh(){
+    $('files').innerHTML=state.files.map(function(f,i){return '<li><span class="nm">'+esc(f.name)+'</span><span class="st'+(f.err?' err':'')+'">'+esc(f.status)+'</span><button type="button" data-i="'+i+'" aria-label="'+esc(f.name)+' 제거">×</button></li>'}).join('');
+    $('run').disabled=!(state.bench&&state.files.some(function(f){return f.doc}));
+  }
+  $('files').addEventListener('click',function(e){var b=e.target.closest('button');if(!b)return;state.files.splice(+b.dataset.i,1);refresh()});
+  var drop=$('drop'),inp=$('file');
+  drop.addEventListener('click',function(){inp.click()});
+  drop.addEventListener('keydown',function(e){if(e.key==='Enter'||e.key===' '){e.preventDefault();inp.click()}});
+  inp.addEventListener('change',function(){addFiles(inp.files);inp.value=''});
+  ['dragover','dragenter'].forEach(function(ev){drop.addEventListener(ev,function(e){e.preventDefault();drop.classList.add('over')})});
+  ['dragleave','drop'].forEach(function(ev){drop.addEventListener(ev,function(e){e.preventDefault();drop.classList.remove('over')})});
+  drop.addEventListener('drop',function(e){if(e.dataTransfer&&e.dataTransfer.files)addFiles(e.dataTransfer.files)});
+
+  // ── 실행
+  $('run').addEventListener('click',function(){
+    var docs=state.files.filter(function(f){return f.doc}).map(function(f){return f.doc});
+    try{
+      state.res=Diag.runFinance(docs,state.bench,{industry:$('ind').value,size:$('siz').value,stat:$('stat').value});
+      state.answers={};render();
+      $('result').scrollIntoView({behavior:'smooth'});
+    }catch(e){var r=$('result');r.hidden=false;r.innerHTML='<div class="note err">진단하지 못했습니다: '+esc(e.message)+'</div>'}
+  });
+
+  function md(t){
+    var h='',inUl=false;
+    String(t).split('\n').forEach(function(l){
+      var m;
+      if(/^- /.test(l)){if(!inUl){h+='<ul>';inUl=true}h+='<li>'+esc(l.slice(2))+'</li>';return}
+      if(inUl){h+='</ul>';inUl=false}
+      if((m=/^### (.*)/.exec(l)))h+='<h4>'+esc(m[1])+'</h4>';
+      else if((m=/^## (.*)/.exec(l)))h+='<h3>'+esc(m[1])+'</h3>';
+      else if((m=/^> (.*)/.exec(l)))h+='<blockquote>'+esc(m[1])+'</blockquote>';
+      else if(l.trim())h+='<p>'+esc(l)+'</p>';
+    });
+    return h+(inUl?'</ul>':'');
+  }
+
+  function causes(){
+    var sig=Diag.signalsFromFinance(state.res);
+    return Diag.rank(state.kb,sig,{answers:state.answers,topN:8});
+  }
+  function causeHtml(){
+    var c=causes();
+    if(!c.top.length)return '<p>기준 대비 "주의·미흡" 비율이나 증감 패턴이 없어 원인 후보를 만들지 않았습니다.</p>';
+    return c.top.map(function(x){
+      var bc=x.strength==='배제 후보'?'배제':x.strength;
+      var qs=x.questions.map(function(q){
+        var n='q-'+x.causeId+'-'+q.id,a=q.answer;
+        return '<div class="q"><span>'+esc(q.q)+'</span><span style="flex:0 0 auto;min-width:0"><label><input type="radio" name="'+n+'" data-c="'+x.causeId+'" data-q="'+q.id+'" value="yes"'+(a==='yes'?' checked':'')+'> 예</label><label><input type="radio" name="'+n+'" data-c="'+x.causeId+'" data-q="'+q.id+'" value="no"'+(a==='no'?' checked':'')+'> 아니오</label></span></div>';
+      }).join('');
+      return '<div class="cause"><h3><span class="badge b-'+bc+'">'+esc(x.strength)+'</span>'+esc(x.name)+(x.target?' <small>— 대상: '+esc(x.target)+'</small>':'')+' <small>['+esc(x.category)+' · '+x.causeId+']</small></h3>'
+        +'<div class="hint">근거: '+x.signals.map(function(s){return esc(s.label||s.fact)}).join(' / ')+'</div>'
+        +(x.description?'<p style="margin:6px 0">'+esc(x.description)+'</p>':'')
+        +'<details open><summary>확인 질문 (답하면 강도가 바뀝니다)</summary>'+qs+'</details>'
+        +'<details><summary>개선 방향</summary><ul class="dir">'+x.directions.map(function(d){return '<li><b>['+esc(d.horizon)+']</b> '+esc(d.action)+' <small>지표: '+esc(d.metric)+'</small></li>'}).join('')+'</ul></details>'
+        +(x.cross&&x.cross.length?'<div class="hint">'+x.cross.map(esc).join('<br>')+'</div>':'')+'</div>';
+    }).join('');
+  }
+
+  function render(){
+    var r=state.res,el=$('result');el.hidden=false;
+    var notes=[].concat(r.warnings,r.integrity.map(function(c){return '['+(c.severity==='error'?'오류':'경고')+'] '+c.message}),r.approx,r.ambiguous.map(function(a){return '중복 후보: '+a}));
+    var h='<div class="card"><h2>진단 결과</h2>'+notes.map(function(n){return '<div class="note'+(/오류|예시값/.test(n)?' err':'')+'">'+esc(n)+'</div>'}).join('');
+    h+='<p class="hint">비교 기준: '+esc(r.benchmark.industry)+' / '+esc(r.benchmark.size)+' / '+(r.benchmark.stat==='median'?'중앙값':'평균')+(r.benchmark.years.length?' / '+esc(r.benchmark.years.join(','))+'년':'')+'</p>';
+    if(r.blocked)h+='<div class="note err"><b>입력 검증 오류가 있어 비율 비교와 원인 가설을 만들지 않았습니다.</b> 아래 계정 매핑을 확인하고 입력을 고치세요.</div>';
+    h+='<table><tr><th>지표</th><th>회사</th><th>기준</th><th>판정</th></tr>'+r.ratios.map(function(x){
+      return '<tr><td>'+esc(x.name)+'<br><small>'+esc(x.formula)+'</small></td><td class="num">'+(x.value===null?'<small>'+esc(x.skipped||'검증 필요')+'</small>':esc(x.value)+esc(x.unit)+'<br><small>'+esc(x.basis)+'</small>')+'</td><td class="num">'+(x.benchmark?esc(x.benchmark.value)+esc(x.unit):'-')+'</td><td class="s-'+esc(x.status||'')+'">'+esc(x.status||'-')+'</td></tr>';
+    }).join('')+'</table></div>';
+    if(r.debt)h+='<div class="card"><h2>부채 구성 <small>(계정 이름으로 찾은 값 — 사람이 확인하세요)</small></h2><p>차입금·사채 합계 <b>'+nf(r.debt.borrowings)+'</b> (부채총계의 '+r.debt.shareOfLiabilities+'%)'+(r.debt.related?', 그중 주주·임원 등으로 표기된 차입 '+nf(r.debt.related)+' ('+r.debt.relatedShareOfBorrowings+'%)':'')+(r.debt.impliedRatePct!==null?', 이자비용/평균 차입금 ≈ '+r.debt.impliedRatePct+'%':'')+'</p></div>';
+    if(r.decomposition)h+='<div class="card md">'+md(Diag.decomposeMarkdown(r.decomposition)||'')+'</div>';
+    if(!r.blocked)h+='<div class="card"><h2>원인 가설과 개선 방향</h2><div class="note">기준 대비 주의·미흡 비율과 증감 패턴에서 끌어낸 후보이며 확정이 아닙니다. 강·중·약은 확률이 아니라 신호의 상대적 강도입니다.</div><div id="causes">'+causeHtml()+'</div></div>';
+    h+='<div class="card"><details><summary>계정 매핑 — 사람이 확인하세요</summary><table><tr><th>원본 계정</th><th>표준 계정</th><th>당기</th><th>전기</th></tr>'+r.mapping.map(function(m){return '<tr><td>'+esc(m.label)+'</td><td>'+esc(m.std)+(m.approx?' <small>(근사)</small>':'')+'</td><td class="num">'+nf(m.cur)+'</td><td class="num">'+nf(m.prior)+'</td></tr>'}).join('')+'</table>'+(r.unmapped.length?'<p class="hint">매핑되지 않은 행 '+r.unmapped.length+'개(비율 계산에 쓰이지 않음)</p>':'')+'</details>'
+      +'<div class="row"><button class="btn ghost" id="copymd" type="button">요약 복사(마크다운)</button><span class="hint" id="copyst"></span></div></div>';
+    el.innerHTML=h;
+    var cb=$('copymd');if(cb)cb.addEventListener('click',copyMd);
+  }
+  $('result').addEventListener('change',function(e){
+    var t=e.target;if(!t.dataset||!t.dataset.c)return;
+    (state.answers[t.dataset.c]=state.answers[t.dataset.c]||{})[t.dataset.q]=t.value;
+    $('causes').innerHTML=causeHtml();
+    var again=document.querySelector('input[data-c="'+t.dataset.c+'"][data-q="'+t.dataset.q+'"][value="'+t.value+'"]');if(again)again.focus();
+  });
+  function copyMd(){
+    var r=state.res,L=[Diag.financeMarkdown(r)];
+    if(!r.blocked){L.push('\n## 원인 가설(확정 아님)');causes().top.forEach(function(x,i){L.push((i+1)+'. ['+x.strength+'] '+x.name+' — 먼저 할 일: '+x.directions[0].action)})}
+    var t=L.join('\n'),st=$('copyst');
+    try{navigator.clipboard.writeText(t).then(function(){st.textContent='복사했습니다'},function(){st.textContent='복사하지 못했습니다'})}catch(e){st.textContent='복사하지 못했습니다'}
+  }
+})();
+</script>
+<script type="module">const h=self.claude?.hot,$=i=>document.getElementById(i),v=e=>/checkbox|radio/.test(e.type)?e.checked:e.value,was={},t={},L=new Promise(r=>addEventListener('DOMContentLoaded',r)).then(()=>document.querySelectorAll('input,textarea,select').forEach(e=>{if(/^[cr]|-o/.test(e.type)||!/[^a-z](file|select-m.*|pass(wd|words?|code|phrase|port)?|pwd|[a-z]*(secret|token)|(api|private)[\W_]*keys?|cc(n.*)?|(credit|debit)?card(n.*)?|cv[vc]|security[\W_]*(code|num.*)|ssn|iban|pin(code)?|t?otp|(account|routing)[\W_]*n(um(ber)?|o)|one-time)[^a-z]/i.test(['',e.type,e.id,e.name,e.autocomplete,e.ariaLabel,e.placeholder,e.labels?.[0]?.textContent,''].join().replace(/[A-Z]+/g,c=>' '+c)))was[e.id]=v(e)}));let n=0;for(const x of['keydown','pointerdown'])addEventListener(x,e=>e.isTrusted&&(n=0),true);addEventListener('input',e=>{t[e.target.id]=1;h?.snapshot(()=>({_:Object.keys(t).filter(i=>i in was&&$(i)).map(i=>[i,was[i],v($(i))]),n:n+1}))},true);h?.ready(async d=>{await L;if((n=d.n|0)<9)d._?.forEach(([i,a,b])=>{const e=$(i),c=e&&v(e);if(e&&was[i]===a&&c!==b)if(b===!!b)e.click();else if(e.value=b,e.value!==b)e.value=c;else for(const x of['input','change'])e.dispatchEvent(new Event(x,{bubbles:true}))})})</script>
+</body>
+</html>

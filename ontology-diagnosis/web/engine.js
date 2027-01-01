@@ -1,0 +1,829 @@
+/* 자동 생성 파일 — 직접 고치지 마세요. node web/build-engine.js 로 src/에서 다시 만듭니다. */
+(function (global) {
+'use strict';
+const defs = {};
+const cache = {};
+defs["util"] = function (module, exports, require) {
+'use strict';
+
+const toArr = (v) => (v === undefined || v === null ? [] : Array.isArray(v) ? v : [v]);
+
+/** 비교용 정규화 키: NFKC, 소문자, 글자/숫자 외 제거 */
+function normKey(s) {
+  return String(s).normalize('NFKC').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '');
+}
+
+function bigrams(s) {
+  const out = new Map();
+  for (let i = 0; i < s.length - 1; i++) {
+    const g = s.slice(i, i + 2);
+    out.set(g, (out.get(g) || 0) + 1);
+  }
+  return out;
+}
+
+/** Sørensen–Dice 유사도 (bigram) */
+function dice(a, b) {
+  if (a === b) return 1;
+  if (a.length < 2 || b.length < 2) return 0;
+  const A = bigrams(a), B = bigrams(b);
+  let inter = 0;
+  for (const [g, c] of A) if (B.has(g)) inter += Math.min(c, B.get(g));
+  return (2 * inter) / (a.length - 1 + b.length - 1);
+}
+
+function localName(iri) {
+  const m = String(iri).match(/[^#/:]+(?=[#/:]*$)/);
+  return m ? decodeURIComponent(m[0]) : String(iri);
+}
+
+/** 자연어/셀에서 뽑은 라벨의 장식 제거 */
+function cleanLabel(s) {
+  return String(s)
+    .replace(/\*\*|__|`/g, '')
+    .replace(/^[\s"'“”‘’「」『』<>\[\]]+|[\s"'“”‘’「」『』<>\[\]]+$/g, '')
+    .replace(/^(?:the|a|an)\s+/i, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+function truncate(s, n) {
+  s = String(s);
+  return s.length > n ? s.slice(0, n - 1) + '…' : s;
+}
+
+module.exports = { toArr, normKey, dice, localName, cleanLabel, truncate };
+
+};
+defs["finance/statements"] = function (module, exports, require) {
+'use strict';
+const { normKey } = require('../util');
+
+/** 표준 계정 ← 회사별 표기. approx=true는 기준 산식과 범위가 다를 수 있는 표기. */
+const ACCOUNTS = {
+  매출액: { names: ['매출액', '매출', '영업수익', '순매출액'] },
+  영업이익: { names: ['영업이익', '영업손익', '영업이익손실'] },
+  당기순이익: { names: ['당기순이익', '당기순손익', '당기순이익손실'] },
+  이자비용: { names: ['이자비용', '금융비용', '금융원가'] },
+  자산총계: { names: ['자산총계', '자산총액', '총자산', '자산계'] },
+  유동자산: { names: ['유동자산'] },
+  재고자산: { names: ['재고자산'] },
+  무형자산: { names: ['무형자산'] },
+  매출채권: { names: ['매출채권', '외상매출금'], approx: ['매출채권및기타채권', '매출채권및기타유동채권'] },
+  부채총계: { names: ['부채총계', '부채총액', '총부채', '부채계'] },
+  유동부채: { names: ['유동부채'] },
+  자본총계: { names: ['자본총계', '자본총액', '자기자본', '순자산', '자본계'] },
+};
+const LOOKUP = new Map();
+for (const [std, d] of Object.entries(ACCOUNTS)) {
+  d.names.forEach((n) => LOOKUP.set(normKey(n), { std, approx: false }));
+  (d.approx || []).forEach((n) => LOOKUP.set(normKey(n), { std, approx: true }));
+}
+
+function parseNum(v) {
+  let s = String(v ?? '').trim();
+  if (!s || /^[-—–]$/.test(s)) return null;
+  let neg = false;
+  if (/^\(.*\)$/.test(s)) { neg = true; s = s.slice(1, -1); }
+  if (/^[△▲▽-]/.test(s)) { neg = true; s = s.replace(/^[△▲▽-]\s*/, ''); }
+  s = s.replace(/[,\s원]/g, '');
+  if (!/^\d+(\.\d+)?$/.test(s)) return null;
+  return neg ? -Number(s) : Number(s);
+}
+
+const normLabel = (s) =>
+  normKey(String(s).replace(/^\s*(?:[ⅠⅡⅢⅣⅤⅥⅦⅧⅨⅩ]+|[(（]\s*\d+\s*[)）]|\d+(?=[.)]))\s*[.)]?\s*/u, '').replace(/[(（](?:손실|이익|손익)[)）]/g, ''));
+
+const DEBT_RE = /차입금|사채/;
+const RELATED_RE = /주임종|주주|임원|종업원|대표이사|특수관계|대주주|관계회사|관계사/;
+const UNIT_RE = /단위\s*[:：]?\s*(백만원|천원|만원|억원|원)/;
+
+/** docs: readCorpus 결과. 표 형식(csv/xlsx)만 재무제표로 읽는다. */
+function readStatements(docs) {
+  const values = {};
+  const unmapped = [], ambiguous = [], warnings = [], approx = [];
+  const units = new Set();
+  const lines = []; // 모든 행(당기·전기 금액이 있는 것) — 증감 분해용
+  const debt = []; // 재무상태표의 차입금·사채 행(회사별 계정 이름이 달라 표준 계정으로 묶지 않고 사실 확인용으로만 모은다)
+  let tables = 0;
+  for (const d of docs) {
+    for (const t of d.tables) {
+      // 합계잔액시산표는 차변·대변 누계 표라 당기·전기 재무제표가 아니다. 읽으면 누계 금액이 재무 항목으로 섞여 비율이 전부 틀어진다.
+      const head = t.rows.slice(0, 8).map((r) => r.join(' ')).join(' ').replace(/\s+/g, '');
+      if (/시산표|합계잔액/.test(head) || (/차변/.test(head) && /대변/.test(head))) { warnings.push(`${t.sheet}: 시산표(차변·대변 누계표)는 재무제표가 아니라 제외했습니다. 재무상태표·손익계산서를 입력하세요.`); continue; }
+      let unit = 'unknown';
+      for (const r of t.rows.slice(0, 8)) for (const c of r) { const m = UNIT_RE.exec(String(c)); if (m) unit = m[1]; }
+      // 당기/전기 머리글 열 찾기. "제 2(당)기 2025년 1월 1일부터…" 같은 제목 줄(연·월이 들어 있는 긴 문장)은 머리글이 아니므로 제외한다.
+      // 제목 줄을 머리글로 오인하면 당기 자리에 전기 금액이 들어가 결과가 조용히 틀린다(실제 결산서에서 발생).
+      const isHead = (c, re) => { const x = String(c); return re.test(x) && !/\d{4}\s*년|\d+\s*월|부터|까지/.test(x) && x.replace(/\s+/g, '').length <= 14; };
+      let ci = -1, pi = -1;
+      for (const r of t.rows.slice(0, 10)) {
+        let c1 = -1, p1 = -1;
+        r.forEach((c, i) => {
+          if (c1 < 0 && isHead(c, /(당\s*기|\(\s*당\s*\))/)) c1 = i;
+          if (p1 < 0 && isHead(c, /(전\s*기|\(\s*전\s*\))/)) p1 = i;
+        });
+        if (c1 >= 0 && p1 >= 0 && c1 !== p1) { ci = c1; pi = p1; break; }
+      }
+      let used = 0;
+      const tblDebt = [];
+      for (const r of t.rows) {
+        const li = r.findIndex((c) => String(c).trim() !== '' && parseNum(c) === null);
+        if (li < 0) continue;
+        const label = String(r[li]).trim();
+        let cur, prior;
+        if (ci >= 0 && pi >= 0) {
+          // 머리글 셀이 병합되어 있으면 실제 금액은 머리글 열의 바로 오른쪽에 있다. 당기 창 = [ci, pi), 전기 창 = [pi, 끝).
+          // 한 창에 숫자가 여러 개면(세부 금액 + 합계) 가장 오른쪽 값이 합계 열이다.
+          const lastNum = (from, to) => { const xs = r.slice(from, to).map(parseNum).filter((x) => x !== null); return xs.length ? xs[xs.length - 1] : null; };
+          if (pi > ci) { cur = lastNum(ci, pi); prior = lastNum(pi, r.length); }
+          else { cur = lastNum(ci, r.length); prior = lastNum(pi, ci); } // 전기가 왼쪽인 표
+        }
+        else { const nums = r.slice(li + 1).map(parseNum).filter((x) => x !== null); cur = nums[0] ?? null; prior = nums[1] ?? null; }
+        if (cur === null) continue;
+        used++;
+        lines.push({ label: label.replace(/(?<=[가-힣])\s+(?=[가-힣])/g, '').replace(/\s+/g, ' ').trim(), key: normLabel(label), roman: /^\s*[ⅠⅡⅢⅣⅤⅥⅦⅧⅨⅩ]+\s*[.)]/u.test(label), cur, prior, sheet: t.sheet, order: lines.length });
+        if (DEBT_RE.test(label.replace(/\s+/g, '')) && !/총계|합계|이자|충당|비용|수익/.test(label.replace(/\s+/g, ''))) tblDebt.push({ label: label.replace(/\s+/g, ' ').trim(), cur, prior, related: RELATED_RE.test(label.replace(/[\s.·,/]+/g, '')) });
+        const hit = LOOKUP.get(normLabel(label));
+        if (!hit) { unmapped.push({ label, cur, sheet: t.sheet }); continue; }
+        const rec = { std: hit.std, label, cur, prior, unit, sheet: t.sheet, approx: hit.approx };
+        if (hit.approx) approx.push(rec);
+        if (values[hit.std]) {
+          if (values[hit.std].cur !== cur) ambiguous.push({ std: hit.std, kept: values[hit.std], other: rec });
+          continue;
+        }
+        values[hit.std] = rec;
+      }
+      if (used) { tables++; units.add(unit); }
+      if (tblDebt.length && values.자산총계 && values.자산총계.sheet === t.sheet) debt.push(...tblDebt.map((x) => ({ ...x, sheet: t.sheet })));
+    }
+  }
+  if (!tables) warnings.push('재무제표로 읽을 수 있는 표(csv/xlsx)가 없습니다. PDF는 표 추출 오류 위험이 커서 지원하지 않습니다 — 엑셀로 변환해 입력하세요.');
+  return { values, unmapped, ambiguous, approx, units: [...units], warnings, debt, lines };
+}
+
+module.exports = { readStatements, parseNum, ACCOUNTS };
+
+};
+defs["finance/ratios"] = function (module, exports, require) {
+'use strict';
+
+/** 비율 정의. better: 'high'|'low'. need: 필요한 표준 계정. avg: 기초·기말 평균 대상 계정. */
+const DEFS = [
+  { name: '매출채권회전율', unit: '회', better: 'high', need: ['매출액', '매출채권'], avg: '매출채권', f: (v) => v.매출액 / v.매출채권, formula: '매출액 ÷ 매출채권' },
+  { name: '재고자산회전율', unit: '회', better: 'high', need: ['매출액', '재고자산'], avg: '재고자산', f: (v) => v.매출액 / v.재고자산, formula: '매출액 ÷ 재고자산' },
+  { name: '총자산회전율', unit: '회', better: 'high', need: ['매출액', '자산총계'], avg: '자산총계', f: (v) => v.매출액 / v.자산총계, formula: '매출액 ÷ 자산총계' },
+  { name: '부채비율', unit: '%', better: 'low', need: ['부채총계', '자본총계'], f: (v) => (v.부채총계 / v.자본총계) * 100, formula: '부채총계 ÷ 자본총계 × 100', positive: ['자본총계'] },
+  { name: '유동비율', unit: '%', better: 'high', need: ['유동자산', '유동부채'], f: (v) => (v.유동자산 / v.유동부채) * 100, formula: '유동자산 ÷ 유동부채 × 100' },
+  { name: '당좌비율', unit: '%', better: 'high', need: ['유동자산', '재고자산', '유동부채'], f: (v) => ((v.유동자산 - v.재고자산) / v.유동부채) * 100, formula: '(유동자산 − 재고자산) ÷ 유동부채 × 100' },
+  { name: '자기자본비율', unit: '%', better: 'high', need: ['자본총계', '자산총계'], f: (v) => (v.자본총계 / v.자산총계) * 100, formula: '자본총계 ÷ 자산총계 × 100' },
+  { name: '매출액영업이익률', unit: '%', better: 'high', need: ['영업이익', '매출액'], f: (v) => (v.영업이익 / v.매출액) * 100, formula: '영업이익 ÷ 매출액 × 100' },
+  { name: '매출액순이익률', unit: '%', better: 'high', need: ['당기순이익', '매출액'], f: (v) => (v.당기순이익 / v.매출액) * 100, formula: '당기순이익 ÷ 매출액 × 100' },
+  { name: '총자산순이익률', unit: '%', better: 'high', need: ['당기순이익', '자산총계'], avg: '자산총계', f: (v) => (v.당기순이익 / v.자산총계) * 100, formula: '당기순이익 ÷ 자산총계 × 100' },
+  { name: '자기자본순이익률', unit: '%', better: 'high', need: ['당기순이익', '자본총계'], avg: '자본총계', f: (v) => (v.당기순이익 / v.자본총계) * 100, formula: '당기순이익 ÷ 자본총계 × 100', positive: ['자본총계'] },
+  { name: '이자보상배율', unit: '배', better: 'high', need: ['영업이익', '이자비용'], f: (v) => v.영업이익 / v.이자비용, formula: '영업이익 ÷ 이자비용' },
+  { name: '매출액증가율', unit: '%', better: 'high', need: ['매출액'], growth: '매출액', formula: '(당기 매출액 ÷ 전기 매출액 − 1) × 100' },
+];
+
+const r2 = (x) => Math.round(x * 100) / 100;
+
+/** 계산 전 무결성 점검. error가 있으면 비율을 신뢰할 수 없으므로 호출 측이 경고를 최상단에 둔다. */
+function integrity(values, units) {
+  const issues = [];
+  const v = (k) => values[k]?.cur;
+  if (units.length > 1) issues.push({ severity: 'error', message: `표마다 단위가 다릅니다 (${units.join(', ')}). 대차대조표와 손익계산서의 단위를 맞추세요. 단위가 다르면 회전율·이자보상배율 등이 틀립니다.` });
+  if (units.includes('unknown')) issues.push({ severity: 'warn', message: '표에서 "단위: 천원" 같은 표기를 찾지 못했습니다. 모든 표의 단위가 같은지 직접 확인하세요.' });
+  if ([v('자산총계'), v('부채총계'), v('자본총계')].every((x) => x !== undefined)) {
+    const diff = Math.abs(v('자산총계') - (v('부채총계') + v('자본총계')));
+    if (diff / Math.abs(v('자산총계')) > 0.005) issues.push({ severity: 'error', message: `자산총계(${v('자산총계')})가 부채총계+자본총계(${v('부채총계') + v('자본총계')})와 ${(100 * diff / Math.abs(v('자산총계'))).toFixed(1)}% 차이 납니다. 계정 매핑 오류나 누락 행일 가능성이 큽니다.` });
+  }
+  if (v('유동자산') !== undefined && v('자산총계') !== undefined && v('유동자산') > v('자산총계')) issues.push({ severity: 'error', message: '유동자산이 자산총계보다 큽니다.' });
+  if (v('유동부채') !== undefined && v('부채총계') !== undefined && v('유동부채') > v('부채총계')) issues.push({ severity: 'error', message: '유동부채가 부채총계보다 큽니다.' });
+  if (v('매출액') !== undefined && v('매출액') <= 0) issues.push({ severity: 'warn', message: '매출액이 0 이하입니다. 회전율·이익률은 의미가 없습니다.' });
+  return issues;
+}
+
+/** method: 'avg'(기초·기말 평균, 전기가 있을 때) | 'end'(기말). 사용한 방법을 결과에 기록한다. */
+function compute(values, method = 'avg') {
+  const out = [];
+  for (const d of DEFS) {
+    const missing = d.need.filter((k) => values[k] === undefined);
+    if (missing.length) { out.push({ ...d, value: null, skipped: `필요 계정 없음: ${missing.join(', ')}` }); continue; }
+    if (d.growth) {
+      const x = values[d.growth];
+      if (x.prior === null || x.prior === 0) out.push({ ...d, value: null, skipped: '전기 매출액 없음' });
+      else out.push({ ...d, value: r2((x.cur / x.prior - 1) * 100), basis: '당기/전기' });
+      continue;
+    }
+    const cur = Object.fromEntries(d.need.map((k) => [k, values[k].cur]));
+    let basis = '기말';
+    if (d.avg && method === 'avg' && values[d.avg].prior !== null) { cur[d.avg] = (values[d.avg].cur + values[d.avg].prior) / 2; basis = `${d.avg} 기초·기말 평균`; }
+    const bad = (d.positive || []).find((k) => cur[k] <= 0);
+    const denomKey = d.need[d.need.length - 1];
+    if (bad) { out.push({ ...d, value: null, skipped: `${bad}이(가) 0 이하(자본잠식 가능)라 비율이 무의미합니다` }); continue; }
+    if (cur[denomKey] === 0) { out.push({ ...d, value: null, skipped: `${denomKey}이(가) 0` }); continue; }
+    out.push({ ...d, value: r2(d.f(cur)), basis });
+  }
+  return out;
+}
+
+module.exports = { compute, integrity, DEFS };
+
+};
+defs["finance/benchmark"] = function (module, exports, require) {
+'use strict';
+const fs = require('fs');
+const path = require('path');
+const { parseCsv, readXlsxSheets } = require('../adapters/table');
+const { normKey } = require('../util');
+
+const COLS = { industry: ['업종', 'industry'], size: ['규모', '규모구분', 'size'], metric: ['지표', '비율', 'metric'], value: ['평균', '값', 'value', 'mean'], median: ['중앙값', 'median'], year: ['기준연도', '연도', 'year'], source: ['출처', 'source'], formula: ['산식', 'formula'] };
+
+async function loadBenchmark(file) {
+  const ext = path.extname(file).toLowerCase();
+  const buf = fs.readFileSync(file);
+  const rows = ext === '.xlsx' ? (await readXlsxSheets(buf))[0].rows : parseCsv(buf.toString('utf8'));
+  return parseBenchmarkRows(rows);
+}
+
+/** 표 행(머리글 포함) → 기준 데이터. 브라우저 번들에서도 쓴다. */
+function parseBenchmarkRows(rows) {
+  const head = rows[0].map(normKey);
+  const idx = Object.fromEntries(Object.entries(COLS).map(([k, al]) => [k, head.findIndex((h) => al.map(normKey).includes(h))]));
+  for (const k of ['industry', 'size', 'metric', 'value']) if (idx[k] < 0) throw new Error(`기준표에 '${COLS[k][0]}' 열이 없습니다 (열: ${rows[0].join(', ')})`);
+  const get = (r, k) => (idx[k] >= 0 ? String(r[idx[k]] ?? '').trim() : '');
+  const data = rows.slice(1).filter((r) => get(r, 'metric')).map((r) => ({
+    industry: get(r, 'industry'), size: get(r, 'size'), metric: get(r, 'metric'),
+    value: get(r, 'value') ? Number(get(r, 'value').replace(/,/g, '')) : NaN, median: get(r, 'median') ? Number(get(r, 'median').replace(/,/g, '')) : null,
+    year: get(r, 'year'), source: get(r, 'source'), formula: get(r, 'formula'),
+  })).filter((r) => Number.isFinite(r.value) || Number.isFinite(r.median));
+  if (!data.length) throw new Error('기준표에 숫자 값이 있는 행이 없습니다.');
+  return data;
+}
+
+/** 비교에 쓸 통계량 선택. 평균은 일부 대기업에 좌우되므로 중앙값을 고를 수 있다. 해당 통계량이 없는 행은 제외된다. */
+function byStat(data, stat = 'mean') {
+  const rows = stat === 'median'
+    ? data.filter((d) => Number.isFinite(d.median)).map((d) => ({ ...d, value: d.median, source: `${d.source} [중앙값 기준]` }))
+    : data.filter((d) => Number.isFinite(d.value));
+  if (!rows.length) throw new Error(`기준표에 ${stat === 'median' ? '중앙값' : '평균'} 값이 있는 행이 없습니다.`);
+  return rows;
+}
+
+function select(data, industry, size) {
+  const combos = [...new Set(data.map((d) => `${d.industry} / ${d.size}`))];
+  const pick = industry || size ? data.filter((d) => (!industry || normKey(d.industry) === normKey(industry)) && (!size || normKey(d.size) === normKey(size))) : (combos.length === 1 ? data : null);
+  if (!pick || !pick.length) throw new Error(`기준표에서 업종/규모를 특정하지 못했습니다. --industry, --size로 지정하세요. 가능한 조합: ${combos.join(' | ')}`);
+  const sel = new Set(pick.map((d) => `${d.industry} / ${d.size}`));
+  if (sel.size > 1) throw new Error(`여러 조합이 걸렸습니다. 더 구체적으로 지정하세요: ${[...sel].join(' | ')}`);
+  return pick;
+}
+
+const TH = { similar: 0.1, caution: 0.3 }; // 기준 대비 상대 차이
+
+function status(better, v, b) {
+  if (b === 0) return { status: '판단불가', rel: null };
+  const rel = better === 'high' ? (v - b) / Math.abs(b) : (b - v) / Math.abs(b); // +면 기준보다 유리
+  const s = rel >= TH.similar ? '유리' : rel > -TH.similar ? '유사' : rel > -TH.caution ? '주의' : '미흡';
+  return { status: s, rel: Math.round(rel * 1000) / 10 };
+}
+
+const HYP = {
+  매출채권회전율: ['매출채권 회수가 느리거나 장기 미회수 채권이 쌓여 있을 가능성', '거래처별 채권 연령 분석(aging), 대손충당금 설정률, 최근 12개월 회수 기간 추이'],
+  재고자산회전율: ['과잉·장기 재고 또는 진부화 재고가 있을 가능성', '품목별 재고 연령, 장기 미출고 품목, 평가손실 설정 여부'],
+  총자산회전율: ['매출에 기여하지 못하는 유휴·과다 투자 자산이 있을 가능성', '자산별 가동률과 매출 기여도, 최근 투자 자산의 활용 현황'],
+  부채비율: ['차입 의존도가 높아 재무 안정성이 취약할 가능성', '차입금 만기 구조, 금리, 이자보상배율과 현금흐름으로 상환 여력 확인'],
+  유동비율: ['단기 상환 자금이 부족해 유동성 압박이 있을 가능성', '현금흐름표, 향후 6개월 만기 도래 부채와 예상 현금 유입 대조'],
+  당좌비율: ['재고를 빼면 단기 상환 여력이 더 작아 즉시 지급 능력이 부족할 가능성', '현금·예금·매출채권 등 당좌자산 구성, 재고 제외 후 유동부채 대비 여력, 단기 자금 계획'],
+  총자산순이익률: ['자산 규모에 비해 순이익이 작아 자산 활용 또는 이익 구조가 업종 대비 불리할 가능성', '이익률(영업·순)과 자산회전율 중 어느 쪽이 낮은지(ROA = 이익률 × 회전율 분해)'],
+  자기자본순이익률: ['자기자본 대비 수익이 낮거나(이익 구조) 자본 구성이 업종과 다를 가능성', '순이익률·자산회전율·재무 레버리지(자산/자본)로 분해해 낮은 원인 구간 확인'],
+  자기자본비율: ['자본 기반이 얇아 외부 충격에 취약할 가능성', '이익잉여금 추이, 증자·배당 이력, 자본 항목 구성'],
+  매출액영업이익률: ['원가 구조나 판매가격, 판관비 중 일부가 업종 대비 불리할 가능성', '원가·판관비 항목별 매출 대비 비중 추이와 주요 제품별 수익성'],
+  매출액순이익률: ['영업 외 비용(이자·평가손실 등)이 순이익을 깎고 있을 가능성', '영업이익률과의 격차 원인(영업외손익, 법인세) 분해'],
+  이자보상배율: ['영업이익으로 이자를 감당하는 여력이 낮을 가능성', '이자비용 구성(금리·차입 규모)과 영업이익 변동성'],
+  매출액증가율: ['성장 정체 또는 역성장일 가능성', '고객·제품별 매출 추이, 단가 vs 물량 분해'],
+};
+
+function compare(ratios, bench) {
+  const byMetric = new Map(bench.map((b) => [normKey(b.metric), b]));
+  const matched = new Set();
+  const rows = ratios.map((r) => {
+    const b = byMetric.get(normKey(r.name));
+    if (b) matched.add(normKey(r.name));
+    if (r.value === null) return { ...r, benchmark: null, status: '계산불가' }; // 계산 못 한 비율은 기준과 비교하지 않는다(표시도 하지 않음)
+    if (!b) return { ...r, benchmark: null, status: '기준없음' };
+    return { ...r, benchmark: b, ...status(r.better, r.value, b.value), unstable: r.unit === '%' && Math.abs(b.value) < 1 };
+  });
+  const unusedMetrics = bench.filter((b) => !matched.has(normKey(b.metric))).map((b) => b.metric);
+  const hypotheses = rows.filter((r) => r.status === '주의' || r.status === '미흡').map((r) => ({
+    metric: r.name, status: r.status, hypothesis: HYP[r.name][0], verify: HYP[r.name][1],
+    evidence: `${r.name} ${r.value}${r.unit} vs 기준 ${r.benchmark.value}${r.unit} (기준 대비 ${r.rel}%, ${r.basis})`,
+  }));
+  return { rows, hypotheses, unusedMetrics };
+}
+
+module.exports = { loadBenchmark, parseBenchmarkRows, select, compare, byStat };
+
+};
+defs["finance/decompose"] = function (module, exports, require) {
+'use strict';
+/* 손익 증감 분해: 영업이익·순이익이 전기 대비 왜 바뀌었는지를 매출총이익(규모·마진) / 판관비 항목 / 영업외 / 세금으로 나눈다.
+   계정 이름(한국 결산서 관행)으로 행을 찾으므로 결과는 사람이 확인해야 한다. 원인이 아니라 "어디서 변했는가"만 보여준다. */
+const one = (ls, res) => ls.find((l) => res.some((r) => r.test(l.key)));
+const R = {
+  rev: [/^매출액$/, /^영업수익$/], cogs: [/^매출원가$/], gp: [/^매출총이익$/, /^매출총손익$/],
+  sga: [/^판매비와관리비$/, /^판매비와일반관리비$/, /^판관비$/], op: [/^영업이익$/, /^영업손익$/, /^영업이익손실$/],
+  nonIn: [/^영업외수익$/], nonOut: [/^영업외비용$/], pre: [/^법인세비용차감전/, /^법인세차감전/, /^세전이익$/], tax: [/^법인세등$/, /^법인세비용$/],
+  ni: [/^당기순이익$/, /^당기순손익$/, /^당기순이익손실$/],
+};
+const CASH = [/^현금및현금성자산$/, /^현금$/, /^보통예금$/, /^당좌예금$/, /^정기예금$/];
+const sign = (x) => (x > 0 ? 1 : x < 0 ? -1 : 0);
+const pct = (a, b) => (b ? Math.round((a / b) * 1000) / 10 : null);
+
+function decompose(lines, values = {}) {
+  const out = { available: false, warnings: [] };
+  const sheets = [...new Set(lines.map((l) => l.sheet))];
+  const isSheet = sheets.find((s) => { const ls = lines.filter((l) => l.sheet === s); return one(ls, R.op) && one(ls, R.rev) && (one(ls, R.cogs) || one(ls, R.gp)); });
+  if (!isSheet) { out.warnings.push('손익계산서(매출·매출원가·영업이익)를 찾지 못해 증감 분해를 하지 않았습니다.'); return out; }
+  const ls = lines.filter((l) => l.sheet === isSheet);
+  const g = Object.fromEntries(Object.entries(R).map(([k, v]) => [k, one(ls, v)]));
+  if (!g.rev || !g.op || g.rev.prior == null || g.op.prior == null) { out.warnings.push('전기 금액이 없어 증감 분해를 하지 않았습니다.'); return out; }
+  const cur = (k) => g[k]?.cur ?? 0, pri = (k) => g[k]?.prior ?? 0;
+  const gp = g.gp ? { cur: g.gp.cur, prior: g.gp.prior } : { cur: cur('rev') - cur('cogs'), prior: pri('rev') - pri('cogs') };
+  const sga = { cur: cur('sga'), prior: pri('sga') };
+  out.available = true; out.sheet = isSheet;
+  const dOp = cur('op') - pri('op');
+  const gpm = { cur: gp.cur / cur('rev'), prior: gp.prior / pri('rev') };
+  // 매출총이익 변화 = 매출 규모 효과(전기 마진 유지) + 마진 효과(당기 매출 기준)
+  const volume = (cur('rev') - pri('rev')) * gpm.prior, margin = cur('rev') * (gpm.cur - gpm.prior);
+  out.summary = { revenue: { cur: cur('rev'), prior: pri('rev'), changePct: pct(cur('rev') - pri('rev'), pri('rev')) }, grossMargin: { cur: Math.round(gpm.cur * 1000) / 10, prior: Math.round(gpm.prior * 1000) / 10 },
+    sgaRatio: { cur: Math.round((sga.cur / cur('rev')) * 1000) / 10, prior: Math.round((sga.prior / pri('rev')) * 1000) / 10 }, opMargin: { cur: Math.round((cur('op') / cur('rev')) * 1000) / 10, prior: Math.round((pri('op') / pri('rev')) * 1000) / 10 } };
+  const bridge = [
+    { name: '매출 규모 변화(전기 마진 유지 가정)', delta: Math.round(volume) },
+    { name: '매출총이익률 변화(마진 효과)', delta: Math.round(margin) },
+    { name: '판관비 변화', delta: -(sga.cur - sga.prior) },
+  ];
+  const sumOp = bridge.reduce((a, b) => a + b.delta, 0);
+  if (Math.abs(sumOp - dOp) > Math.max(2, Math.abs(dOp) * 0.001)) out.warnings.push(`영업이익 분해 합계(${sumOp})가 보고된 영업이익 변화(${dOp})와 다릅니다. 판관비·매출원가 행 인식을 확인하세요.`);
+  out.operating = { cur: cur('op'), prior: pri('op'), delta: dOp, bridge: bridge.map((b) => ({ ...b, shareOfChangePct: dOp ? pct(b.delta, dOp) : null })) };
+  const below = [];
+  if (g.nonIn) below.push({ name: '영업외수익 변화', delta: cur('nonIn') - pri('nonIn') });
+  if (g.nonOut) below.push({ name: '영업외비용 변화', delta: -(cur('nonOut') - pri('nonOut')) });
+  if (g.tax) below.push({ name: '법인세 변화', delta: -(cur('tax') - pri('tax')) });
+  if (g.ni) {
+    const dNi = cur('ni') - pri('ni'), sum = dOp + below.reduce((a, b) => a + b.delta, 0);
+    out.net = { cur: cur('ni'), prior: pri('ni'), delta: dNi, steps: [{ name: '영업이익 변화', delta: dOp }, ...below], unexplained: dNi - sum };
+    if (Math.abs(dNi - sum) > Math.max(2, Math.abs(dNi) * 0.001)) out.warnings.push(`순이익 변화 ${dNi} 중 ${dNi - sum}은 인식한 행으로 설명되지 않습니다(영업외·세금 행 확인).`);
+    // 순이익의 질: 영업외 순이익이 세전이익에서 차지하는 비중
+    if (g.pre && cur('pre') > 0) { const non = cur('nonIn') - cur('nonOut'); out.quality = { nonOperatingNet: non, shareOfPretaxPct: pct(non, cur('pre')) }; }
+  }
+  // 판관비 항목: 판관비 행 뒤 ~ 영업이익 행 앞의 세부 행 (번호 없는 행)
+  if (g.sga && g.op && g.sga.order < g.op.order) {
+    const kids = ls.filter((l) => l.order > g.sga.order && l.order < g.op.order && !l.roman && l.prior != null);
+    const dS = sga.cur - sga.prior;
+    out.sgaItems = kids.map((l) => ({ label: l.label, cur: l.cur, prior: l.prior, delta: l.cur - l.prior, changePct: l.prior ? pct(l.cur - l.prior, l.prior) : null, isNew: l.prior === 0 && l.cur > 0,
+      shareOfSgaChangePct: dS ? pct(l.cur - l.prior, dS) : null, shareOfOpChangePct: dOp ? pct(-(l.cur - l.prior), dOp) : null }))
+      .sort((a, b) => Math.abs(b.delta) - Math.abs(a.delta));
+  }
+  // 제조원가명세서 항목(세부 행)의 매출 대비 비중 변화
+  const ms = sheets.find((s) => s !== isSheet && lines.some((l) => l.sheet === s && /^당기총제조비용$/.test(l.key)));
+  if (ms) {
+    const ml = lines.filter((l) => l.sheet === ms), total = one(ml, [/^당기총제조비용$/]);
+    const skip = /합계|총제조|재고|대체|제품제조원가|^원재료비$|^노무비$|^경비$/;
+    out.mfgItems = ml.filter((l) => !l.roman && l.prior != null && !skip.test(l.key)).map((l) => ({ label: l.label, cur: l.cur, prior: l.prior, delta: l.cur - l.prior, changePct: l.prior ? pct(l.cur - l.prior, l.prior) : null,
+      ofRevenuePct: { cur: pct(l.cur, cur('rev')), prior: pct(l.prior, pri('rev')) }, ofMfgCostPct: total ? { cur: pct(l.cur, total.cur), prior: pct(l.prior, total.prior) } : null }))
+      .filter((x) => x.cur || x.prior).sort((a, b) => Math.abs(b.ofRevenuePct.cur - b.ofRevenuePct.prior) - Math.abs(a.ofRevenuePct.cur - a.ofRevenuePct.prior)).slice(0, 8);
+    if (total) out.mfgTotal = { cur: total.cur, prior: total.prior, changePct: pct(total.cur - total.prior, total.prior) };
+  }
+  // 재무상태표: 큰 변동 계정, 현금·유동부채 급변
+  const bsSheet = sheets.find((s) => lines.some((l) => l.sheet === s && /^자산총계$/.test(l.key)));
+  if (bsSheet) {
+    const bl = lines.filter((l) => l.sheet === bsSheet && l.prior != null), ta = one(bl, [/^자산총계$/]);
+    const big = bl.filter((l) => !l.roman && !/총계$/.test(l.key) && ta && l.prior > 0 && Math.abs(l.cur - l.prior) / l.prior >= 0.5 && Math.abs(l.cur - l.prior) >= ta.cur * 0.03)
+      .map((l) => ({ label: l.label, cur: l.cur, prior: l.prior, delta: l.cur - l.prior, changePct: pct(l.cur - l.prior, l.prior) })).sort((a, b) => Math.abs(b.delta) - Math.abs(a.delta));
+    const cash = bl.filter((l) => CASH.some((r) => r.test(l.key)));
+    const cc = cash.reduce((a, l) => a + l.cur, 0), cp = cash.reduce((a, l) => a + l.prior, 0);
+    const cl = one(bl, [/^유동부채$/]);
+    out.balance = { bigMovers: big, cash: cash.length ? { cur: cc, prior: cp, changePct: pct(cc - cp, cp), ofCurrentLiabilitiesPct: cl && cl.cur ? pct(cc, cl.cur) : null } : null,
+      currentLiabilities: cl ? { cur: cl.cur, prior: cl.prior, changePct: pct(cl.cur - cl.prior, cl.prior) } : null };
+    const f = [];
+    if (out.balance.cash && out.balance.cash.changePct !== null && out.balance.cash.changePct <= -50) f.push(`현금성 자산이 ${-out.balance.cash.changePct}% 감소했습니다.`);
+    if (out.balance.cash && out.balance.cash.ofCurrentLiabilitiesPct !== null && out.balance.cash.ofCurrentLiabilitiesPct < 20) f.push(`현금성 자산이 유동부채의 ${out.balance.cash.ofCurrentLiabilitiesPct}%에 그칩니다.`);
+    if (cl && cl.prior && (cl.cur - cl.prior) / cl.prior <= -0.5) f.push(`유동부채가 ${-pct(cl.cur - cl.prior, cl.prior)}% 감소했습니다. 상환인지 장기 재분류인지 확인하지 않으면 유동비율 개선을 지속 가능한 것으로 볼 수 없습니다.`);
+    out.balance.flags = f;
+  }
+  const z = lines.find((l) => /기초/.test(l.key) && l.prior === 0);
+  if (z) out.warnings.push('전기 기초 잔액이 0인 행이 있습니다. 설립 초기 연도라면 전기와의 비교가 정상적인 증감이 아닐 수 있습니다.');
+  return out;
+}
+
+const n = (x) => (x === null || x === undefined ? '-' : Number(x).toLocaleString('ko-KR'));
+const sg = (x) => (x > 0 ? '+' : '') + n(x);
+function toMarkdown(d) {
+  if (!d || !d.available) return d && d.warnings.length ? ['## 손익 증감 분해', ...d.warnings.map((w) => `- ⚠ ${w}`), ''].join('\n') : '';
+  const L = ['## 손익 증감 분해 (전기 대비)', '> 계정 이름으로 찾은 행으로 계산한 "어디서 변했는가"입니다. 원인은 확정이 아니며 사람이 확인하세요.', ''];
+  d.warnings.forEach((w) => L.push(`- ⚠ ${w}`));
+  const s = d.summary;
+  L.push(`- 매출 ${n(s.revenue.prior)} → ${n(s.revenue.cur)} (${s.revenue.changePct}%), 매출총이익률 ${s.grossMargin.prior}% → ${s.grossMargin.cur}%, 판관비율 ${s.sgaRatio.prior}% → ${s.sgaRatio.cur}%, 영업이익률 ${s.opMargin.prior}% → ${s.opMargin.cur}%`);
+  L.push('', `### 영업이익 ${n(d.operating.prior)} → ${n(d.operating.cur)} (${sg(d.operating.delta)})`);
+  d.operating.bridge.forEach((b) => L.push(`- ${b.name}: ${sg(b.delta)}${b.shareOfChangePct !== null ? ` (변화의 ${b.shareOfChangePct}%)` : ''}`));
+  if (d.net) { L.push('', `### 당기순이익 ${n(d.net.prior)} → ${n(d.net.cur)} (${sg(d.net.delta)})`); d.net.steps.forEach((b) => L.push(`- ${b.name}: ${sg(b.delta)}`)); if (d.quality) L.push(d.quality.nonOperatingNet > 0 ? `- 영업외 순이익 ${n(d.quality.nonOperatingNet)}이 세전이익의 ${d.quality.shareOfPretaxPct}% — 본업 이익이 아니므로 일회성 여부 확인` : `- 영업외 순손익은 ${n(d.quality.nonOperatingNet)}(이자비용 등 포함)으로 순이익을 부풀리지 않음`); }
+  if (d.sgaItems && d.sgaItems.length) { L.push('', '### 판관비 항목 (변동 큰 순)'); d.sgaItems.slice(0, 8).forEach((x) => L.push(`- ${x.label}: ${n(x.prior)} → ${n(x.cur)} (${sg(x.delta)}${x.changePct !== null ? `, ${x.changePct}%` : x.isNew ? ', 신규' : ''}) — 판관비 증가의 ${x.shareOfSgaChangePct ?? '-'}%, 영업이익 변화의 ${x.shareOfOpChangePct ?? '-'}%`)); }
+  if (d.mfgItems && d.mfgItems.length) { L.push('', '### 제조원가 항목 (매출 대비 비중 변화 큰 순)'); d.mfgItems.forEach((x) => L.push(`- ${x.label}: 매출 대비 ${x.ofRevenuePct.prior}% → ${x.ofRevenuePct.cur}% (${sg(x.delta)}${x.changePct !== null ? `, ${x.changePct}%` : ''})`)); }
+  if (d.balance) {
+    L.push('', '### 재무상태표 급변');
+    if (d.balance.cash) L.push(`- 현금성 자산 ${n(d.balance.cash.prior)} → ${n(d.balance.cash.cur)} (${d.balance.cash.changePct}%)${d.balance.cash.ofCurrentLiabilitiesPct !== null ? `, 유동부채 대비 ${d.balance.cash.ofCurrentLiabilitiesPct}%` : ''}`);
+    d.balance.bigMovers.slice(0, 8).forEach((x) => L.push(`- ${x.label}: ${n(x.prior)} → ${n(x.cur)} (${x.changePct}%)`));
+    d.balance.flags.forEach((f) => L.push(`- ⚠ ${f}`));
+  }
+  return L.join('\n') + '\n';
+}
+module.exports = { decompose, toMarkdown };
+
+};
+defs["finance/index"] = function (module, exports, require) {
+'use strict';
+const { readStatements } = require('./statements');
+const { compute, integrity } = require('./ratios');
+const { select, compare, byStat } = require('./benchmark');
+const D = require('./decompose');
+
+const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+const NOTICE = '이 결과는 제공된 재무제표와 기준표만으로 계산한 참고 자료이며 공식 평가·감정·회계감사가 아닙니다. 외부에 제출할 때는 입력 자료, 기준표 출처·기준연도, 산식과 계산 기준(기말/평균)을 함께 밝히고, 제출처의 요건에 맞는 자격 있는 기관의 확인이 필요한지 먼저 확인하세요. "가설"로 표시된 항목은 원인이 확정된 것이 아니라 검증 대상입니다.';
+
+/** 부채 구성 사실: 차입금 합계·특수관계자 차입 비중·암묵 이자율. 계정 이름으로 찾은 값이라 사람이 확인해야 한다. */
+function debtFacts(st, ratios) {
+  if (!st.debt.length || !st.values.부채총계) return null;
+  const sum = (k, f = () => true) => st.debt.filter(f).reduce((a, x) => a + (x[k] || 0), 0);
+  const cur = sum('cur'), prior = sum('prior'), rel = sum('cur', (x) => x.related);
+  const liab = st.values.부채총계.cur;
+  if (!(cur > 0) || !(liab > 0)) return null;
+  const avg = st.debt.some((x) => x.prior !== null) && prior > 0 ? (cur + prior) / 2 : cur;
+  const int = st.values.이자비용 ? st.values.이자비용.cur : null;
+  return { borrowings: cur, shareOfLiabilities: Math.round((cur / liab) * 1000) / 10, related: rel, relatedShareOfBorrowings: Math.round((rel / cur) * 1000) / 10,
+    impliedRatePct: int !== null ? Math.round((int / avg) * 1000) / 10 : null, rows: st.debt.map((x) => `${x.label}: ${x.cur}${x.related ? ' (주주·임원 등 표기)' : ''}`) };
+}
+
+function run(docs, bench, { industry, size, method = 'avg', stat = 'mean' } = {}) {
+  const st = readStatements(docs);
+  const checks = integrity(st.values, st.units);
+  const blocked = checks.some((c) => c.severity === 'error') || !Object.keys(st.values).length;
+  const sel = select(byStat(bench, stat), industry, size);
+  const warnings = [...st.warnings];
+  if (stat === 'median') { const only = [...new Set(bench.filter((d) => !Number.isFinite(d.median)).map((d) => d.metric))]; if (only.length) warnings.push(`중앙값이 없는 지표는 비교에서 제외했습니다(평균만 있음): ${only.join(', ')}. 평균 비교는 --stat mean.`); }
+  if (sel.some((b) => /예시/.test(b.source))) warnings.push('⚠ 기준표 값이 "예시값(실제 통계 아님)"입니다. 이 결과를 실제 판단이나 제출에 쓰지 마세요.');
+  const ratios = compute(st.values, method);
+  const cmp = blocked ? { rows: ratios.map((r) => ({ ...r, benchmark: null, status: '검증필요' })), hypotheses: [], unusedMetrics: [] } : compare(ratios, sel);
+  const years = [...new Set(sel.map((b) => b.year).filter(Boolean))];
+  return {
+    generatedAt: new Date().toISOString(), notice: NOTICE, blocked, warnings, integrity: checks,
+    benchmark: { stat, industry: sel[0].industry, size: sel[0].size, years, sources: [...new Set(sel.map((b) => b.source).filter(Boolean))] },
+    method, units: st.units,
+    mapping: Object.values(st.values).map((v) => ({ std: v.std, label: v.label, cur: v.cur, prior: v.prior, sheet: v.sheet, approx: v.approx })),
+    approx: st.approx.map((a) => `"${a.label}"을(를) ${a.std}로 간주했습니다 (기타채권 포함 가능 — 기준 산식과 다를 수 있음)`),
+    ambiguous: st.ambiguous.map((a) => `${a.std}: "${a.kept.label}"(${a.kept.cur})을 사용했고 "${a.other.label}"(${a.other.cur})은 무시했습니다`),
+    unmapped: st.unmapped.map((u) => `${u.sheet}: ${u.label} (${u.cur})`),
+    ratios: cmp.rows.map((r) => ({ name: r.name, formula: r.formula, basis: r.basis, unit: r.unit, value: r.value, skipped: r.skipped, status: r.status, rel: r.rel, unstable: r.unstable, benchmark: r.benchmark && { value: r.benchmark.value, year: r.benchmark.year, source: r.benchmark.source, formula: r.benchmark.formula } })),
+    debt: debtFacts(st, ratios),
+    decomposition: blocked ? null : D.decompose(st.lines, st.values),
+    hypotheses: cmp.hypotheses, unusedBenchmarkMetrics: cmp.unusedMetrics,
+  };
+}
+
+function toMarkdown(r) {
+  const L = ['# 재무제표 비율 진단 (기준표 비교)', '', `> ${r.notice}`, ''];
+  r.warnings.forEach((w) => L.push(`> ${w}`));
+  r.integrity.forEach((c) => L.push(`> [${c.severity === 'error' ? '오류' : '경고'}] ${c.message}`));
+  if (r.blocked) L.push('', '**입력 검증 오류가 있어 비율 비교와 가설을 생성하지 않았습니다.** 아래 계정 매핑을 확인하고 입력을 고쳐 다시 실행하세요.');
+  L.push('', `- 비교 기준: ${r.benchmark.industry} / ${r.benchmark.size}${r.benchmark.stat === 'median' ? ' / 중앙값 기준' : ' / 평균 기준'}${r.benchmark.years.length ? ` / ${r.benchmark.years.join(',')}년` : ''}${r.benchmark.sources.length ? ` / 출처: ${r.benchmark.sources.join(', ')}` : ''}`, `- 계산 기준: ${r.method === 'avg' ? '기초·기말 평균(전기 값이 있을 때), 없으면 기말' : '기말'}`, '', '## 비율');
+  for (const x of r.ratios) L.push(`- ${x.name}: ${x.value === null ? `계산 안 함 (${x.skipped || '검증 필요'})` : `${x.value}${x.unit} [${x.basis}]`}${x.benchmark ? ` vs 기준 ${x.benchmark.value}${x.unit} → **${x.status}** (유리한 방향 기준 ${x.rel}%${x.unstable ? ', 기준이 0에 가까워 상대 차이는 참고용' : ''})` : ''}  _산식: ${x.formula}_`);
+  if (r.debt) L.push('', '## 부채 구성 (계정 이름으로 찾은 값 — 사람이 확인하세요)', `- 차입금·사채 합계 ${r.debt.borrowings} (부채총계의 ${r.debt.shareOfLiabilities}%)${r.debt.related ? `, 그중 주주·임원 등으로 표기된 항목 ${r.debt.related} (${r.debt.relatedShareOfBorrowings}%)` : ''}${r.debt.impliedRatePct !== null ? `, 이자비용 ÷ 평균 차입금 ≈ ${r.debt.impliedRatePct}%` : ''}`, ...r.debt.rows.map((x) => `  - ${x}`));
+  if (r.decomposition) L.push('', D.toMarkdown(r.decomposition));
+  L.push('', '## 검증할 가설');
+  if (!r.hypotheses.length) L.push('- 없음');
+  for (const h of r.hypotheses) L.push(`- [${h.status}] ${h.metric}: ${h.hypothesis}\n  - 근거: ${h.evidence}\n  - 검증: ${h.verify}`);
+  if (r.diagnosis) {
+    L.push('', '## 원인 가설과 개선 방향 (요약)', `> 기준표 대비 "주의·미흡" 비율에서 끌어낸 후보이며 확정이 아닙니다. 확인 질문·개선 방향 전체는 ${r.diagnosis.file}에 있습니다. ${r.diagnosis.kbNote}`);
+    if (!r.diagnosis.top.length) L.push('- 기준 대비 주의·미흡 비율이 없어 원인 후보를 만들지 않았습니다.');
+    r.diagnosis.top.forEach((h, i) => L.push(`${i + 1}. [${h.category}] ${h.name} (증거 강도: ${h.strength}) — 근거: ${h.signals.map((s) => s.label || s.metric || s.name).join(', ')}\n   - 먼저 할 일: ${h.directions[0] ? h.directions[0].action : ''}`));
+  }
+  L.push('', '## 계정 매핑 (사람이 확인하세요)');
+  r.mapping.forEach((m) => L.push(`- ${m.label} → ${m.std}: 당기 ${m.cur}${m.prior !== null ? `, 전기 ${m.prior}` : ''}${m.approx ? ' (근사)' : ''}`));
+  r.approx.concat(r.ambiguous.map((a) => '중복 후보: ' + a)).forEach((a) => L.push(`- ⚠ ${a}`));
+  if (r.unmapped.length) L.push('', `매핑되지 않은 행 ${r.unmapped.length}개 (비율 계산에 쓰이지 않음): ${r.unmapped.slice(0, 15).join('; ')}${r.unmapped.length > 15 ? ' …' : ''}`);
+  if (r.unusedBenchmarkMetrics.length) L.push('', `기준표에는 있으나 계산하지 않은 지표: ${r.unusedBenchmarkMetrics.join(', ')}`);
+  return L.join('\n') + '\n';
+}
+
+function toHtml(r) {
+  const SC = { 유리: '#1b7f3b', 유사: '#475569', 주의: '#9a6700', 미흡: '#b3261e', 검증필요: '#b3261e' };
+  const rows = r.ratios.map((x) => `<tr><td>${esc(x.name)}<br><small>${esc(x.formula)}</small></td><td>${x.value === null ? `<small>${esc(x.skipped || '검증 필요')}</small>` : `${x.value}${esc(x.unit)}<br><small>${esc(x.basis)}</small>`}</td><td>${x.benchmark ? `${x.benchmark.value}${esc(x.unit)}<br><small>${esc([x.benchmark.year, x.benchmark.source].filter(Boolean).join(' · '))}</small>` : '-'}</td><td>${x.benchmark ? `<b style="color:${SC[x.status]}">${esc(x.status)}</b><br><small>${x.rel}%${x.unstable ? '<br>기준이 0에 가까워 상대 차이는 참고용' : ''}</small>` : `<small>${esc(x.status)}</small>`}</td></tr>`).join('');
+  const hyp = r.hypotheses.map((h) => `<tr><td><b style="color:${SC[h.status]}">${esc(h.status)}</b></td><td>${esc(h.metric)}</td><td>${esc(h.hypothesis)}<div class="ev">${esc(h.evidence)}</div></td><td>${esc(h.verify)}</td></tr>`).join('');
+  const map = r.mapping.map((m) => `<tr><td>${esc(m.label)}</td><td>${esc(m.std)}${m.approx ? ' <small>(근사)</small>' : ''}</td><td>${m.cur}</td><td>${m.prior ?? ''}</td><td><small>${esc(m.sheet)}</small></td></tr>`).join('');
+  const dg = r.diagnosis ? `<h2>원인 가설과 개선 방향 (요약)</h2><div class="note">기준표 대비 "주의·미흡" 비율에서 끌어낸 후보이며 확정이 아닙니다. ${esc(r.diagnosis.kbNote)} 확인 질문·개선 방향 전체: <a href="${esc(r.diagnosis.htmlFile)}">${esc(r.diagnosis.file)}</a></div>${r.diagnosis.top.length ? `<table><tr><th>강도</th><th>원인 후보</th><th>근거 비율</th><th>먼저 할 일</th></tr>${r.diagnosis.top.map((h) => `<tr><td>${esc(h.strength)}</td><td><b>[${esc(h.category)}] ${esc(h.name)}</b><div class="ev">${esc(h.description)}</div></td><td>${esc(h.signals.map((s) => s.label || s.metric || s.name).join(', '))}</td><td>${esc(h.directions[0] ? h.directions[0].action : '')}</td></tr>`).join('')}</table>` : '<p>기준 대비 주의·미흡 비율이 없어 원인 후보를 만들지 않았습니다.</p>'}` : '';
+  const notes = [...r.warnings, ...r.integrity.map((c) => `[${c.severity === 'error' ? '오류' : '경고'}] ${c.message}`), ...r.approx, ...r.ambiguous.map((a) => '중복 후보: ' + a)];
+  return `<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>재무비율 진단</title><style>
+body{font:14px/1.55 -apple-system,"Malgun Gothic",sans-serif;margin:0;background:#f6f7f9;color:#1d2330}main{max-width:1100px;margin:0 auto;padding:24px}
+table{width:100%;border-collapse:collapse;background:#fff;margin-bottom:12px}th,td{padding:7px 9px;border-bottom:1px solid #e3e6eb;text-align:left;vertical-align:top}th{background:#eef0f4;font-size:12px}
+.note{background:#fff8e1;border-left:4px solid #9a6700;padding:8px 12px;margin:6px 0}.err{background:#fdecea;border-color:#b3261e}.ev{color:#5a6475;font-size:12px;margin-top:4px}small{color:#5a6475}
+</style></head><body><main><h1>재무제표 비율 진단 (기준표 비교)</h1><small>${esc(r.generatedAt)} · 기준 ${esc(r.benchmark.industry)} / ${esc(r.benchmark.size)}</small>
+<div class="note">${esc(r.notice)}</div>${notes.map((n) => `<div class="note${/오류|예시값/.test(n) ? ' err' : ''}">${esc(n)}</div>`).join('')}
+${r.blocked ? '<div class="note err"><b>입력 검증 오류로 비율 비교와 가설을 생성하지 않았습니다.</b></div>' : ''}
+<h2>비율</h2><table><tr><th>지표</th><th>회사</th><th>기준</th><th>판정</th></tr>${rows}</table>
+${r.debt ? `<h2>부채 구성 <small>(계정 이름으로 찾은 값 — 사람이 확인하세요)</small></h2><p>차입금·사채 합계 <b>${r.debt.borrowings}</b> (부채총계의 ${r.debt.shareOfLiabilities}%)${r.debt.related ? `, 그중 주주·임원 등으로 표기된 항목 ${r.debt.related} (${r.debt.relatedShareOfBorrowings}%)` : ''}${r.debt.impliedRatePct !== null ? `, 이자비용 ÷ 평균 차입금 ≈ ${r.debt.impliedRatePct}%` : ''}<br><small>${r.debt.rows.map(esc).join(' · ')}</small></p>` : ''}
+${r.decomposition ? `<pre style="white-space:pre-wrap;background:#fff;padding:10px">${esc(D.toMarkdown(r.decomposition))}</pre>` : ''}
+<h2>검증할 가설 (${r.hypotheses.length}건)</h2>${r.hypotheses.length ? `<table><tr><th>상태</th><th>지표</th><th>가설과 근거</th><th>검증 방법</th></tr>${hyp}</table>` : '<p>없음</p>'}
+${dg}
+<h2>계정 매핑 — 사람이 확인하세요</h2><table><tr><th>원본 계정</th><th>표준 계정</th><th>당기</th><th>전기</th><th>위치</th></tr>${map}</table>
+${r.unmapped.length ? `<p><small>매핑되지 않은 행 ${r.unmapped.length}개: ${esc(r.unmapped.slice(0, 20).join('; '))}</small></p>` : ''}</main></body></html>`;
+}
+
+module.exports = { run, toMarkdown, toHtml };
+
+};
+defs["diagnosis/match"] = function (module, exports, require) {
+'use strict';
+/* 신호 × 지식베이스 → 원인 가설 순위. 확률처럼 보이는 숫자는 내지 않고 강/중/약으로만 표시한다. */
+
+const band = (s) => (s >= 0.8 ? '강' : s >= 0.5 ? '중' : '약');
+const combine = (ws) => 1 - ws.reduce((a, w) => a * (1 - Math.min(w, 0.95)), 1);
+const fill = (t, target) => String(t).replace(/\{target\}/g, target || '해당 대상');
+
+function matches(trig, s) {
+  if (trig.signal === 'hot') return s.type === 'hot' && (trig.dim === '*' || trig.dim === s.dim);
+  if (trig.signal === 'defect-type') return s.type === 'defect-type' && (trig.match || []).some((k) => String(s.typeName).includes(k));
+  if (trig.signal === 'ratio') return s.type === 'ratio' && trig.metric === s.metric && (!trig.status || trig.status.includes(s.status));
+  if (trig.signal === 'pattern') return s.type === 'pattern' && trig.name === s.name;
+  if (trig.signal === 'assess') return s.type === 'assess' && trig.item === s.item;
+  if (trig.signal === 'gap') return s.type === 'gap' && trig.requirement === s.requirement && (!trig.status || trig.status.includes(s.status));
+  return trig.signal === s.type;
+}
+
+/** answers: { "<causeId>@<target>" | "<causeId>": { q1: "yes"|"no" } } */
+function rank(kb, signals, { answers = {}, gap = null, topN = 6, perTarget = 2 } = {}) {
+  const usable = signals.filter((s) => s.type !== 'good');
+  const inst = [];
+  for (const c of kb.causes) {
+    const hit = new Map(); // target -> signals
+    const global = [];
+    const aux = []; // 다른 종류 대상의 유형 신호: 대상 가설이 이미 있을 때만 보조 증거로 붙음
+    const hotDims = c.triggers.filter((t) => t.signal === 'hot');
+    for (const s of usable) {
+      if (!c.triggers.some((t) => matches(t, s))) continue;
+      // 유형 신호는 그 원인이 다루는 요인 종류(설비·공정…)의 대상에만 붙는다(설비 원인이 작업자에 붙는 어색함 방지)
+      const foreign = s.type === 'defect-type' && s.target !== null && hotDims.length > 0 && !hotDims.some((t) => t.dim === '*' || t.dim === s.dim);
+      if (foreign) aux.push(s);
+      else if (s.target === null || s.type === 'diffuse') global.push(s);
+      else (hit.get(s.target) || hit.set(s.target, []).get(s.target)).push(s);
+    }
+    if (hit.size) global.push(...aux);
+    if (!hit.size && !global.length) continue;
+    // aggregate: 여러 대상의 신호를 한 가설로 합친다(예: 제도 요건 여러 개가 한 원인을 가리킴)
+    if (c.aggregate && hit.size) { global.push(...[...hit.values()].flat()); hit.clear(); }
+    const groups = hit.size ? [...hit].map(([target, ss]) => ({ target, ss: [...ss, ...global] })) : [{ target: null, ss: global }];
+    for (const g of groups) {
+      const ans = { ...(answers[c.id] || {}), ...(answers[`${c.id}@${g.target}`] || {}) };
+      // 종합 가설은 약한 증거를 여러 개 모았다고 강해지지 않도록 가장 강한 신호 + 소폭 가산으로 계산
+      // 설문 신호만으로 이뤄진 종합 원인: 문항이 많이 낮을수록(범위), 더 낮을수록(정도) 강하게. 한 문항만 낮으면 약, 전부 0점이어도 설문만으로는 0.7(중)을 넘지 않는다.
+      const assessOnly = c.aggregate && c.triggers.every((t) => t.signal === 'assess');
+      const hitItems = assessOnly ? [...new Set(g.ss.filter((s) => s.type === 'assess').map((s) => s.item))] : [];
+      let score = assessOnly && hitItems.length ? 0.2 + 0.5 * (hitItems.length / c.triggers.length) * (g.ss.filter((s) => s.type === 'assess').reduce((a, s) => a + s.weight, 0) / hitItems.length / 0.5) : c.aggregate ? Math.min(0.95, Math.max(...g.ss.map((s) => s.weight)) + Math.min(0.15, 0.05 * (g.ss.length - 1))) : combine(g.ss.map((s) => s.weight));
+      const qs = c.confirm.map((q) => {
+        const a = ans[q.id] ?? null;
+        const state = a === null ? 'open' : a === q.supports ? 'supports' : 'contradicts';
+        return { id: q.id, q: fill(q.q, g.target), answer: a, state };
+      });
+      const sup = qs.filter((x) => x.state === 'supports').length, con = qs.filter((x) => x.state === 'contradicts').length;
+      score = Math.max(0, Math.min(0.99, score + 0.12 * sup - 0.25 * con));
+      const excluded = con > 0 && con >= sup + 1 && con >= Math.ceil(qs.length / 2);
+      const reqs = (c.requirements || []).map((id) => {
+        const r = gap && gap.results.find((x) => x.req.id === id);
+        return { id, title: r ? r.req.title : null, status: r ? r.status : '미점검' };
+      });
+      inst.push({
+        causeId: c.id, category: c.category, name: c.name, description: c.description, target: g.target, score, strength: excluded ? '배제 후보' : band(score),
+        signals: g.ss.map((s) => ({ type: s.type, label: s.label, fact: s.fact, note: s.note, status: s.status })), questions: qs,
+        openQuestions: qs.filter((x) => x.state === 'open').length,
+        directions: c.directions.map((d) => ({ horizon: d.horizon, action: fill(d.action, g.target), metric: fill(d.metric, g.target) })),
+        cross: [...(c.cross || []), ...((c.related || []).length ? [`불량 데이터 진단의 원인 후보와 연결: ${c.related.join(', ')} (같은 약점이 불량 데이터에서도 보이면 우선순위를 올려 확인)`] : [])], requirements: reqs, related: c.related || [], source: c.source, status: c.status, excluded,
+        weakEvidence: g.ss.every((s) => s.status === 'explained'),
+      });
+    }
+  }
+  inst.sort((a, b) => (a.excluded - b.excluded) || (b.score - a.score) || a.causeId.localeCompare(b.causeId) || String(a.target).localeCompare(String(b.target)));
+  // 같은 대상에 후보가 몰려 경쟁 가설을 밀어내지 않도록 대상당 최대 perTarget개만 상위에 올린다
+  const cnt = new Map(), top = [];
+  for (const x of inst.filter((y) => !y.excluded)) {
+    if (top.length >= topN) break;
+    const k = x.target ?? '';
+    if (x.target && (cnt.get(k) || 0) >= perTarget) continue;
+    cnt.set(k, (cnt.get(k) || 0) + 1);
+    top.push(x);
+  }
+  return { top, rest: inst.filter((x) => !top.includes(x)), all: inst };
+}
+
+module.exports = { rank, band };
+
+};
+defs["diagnosis/signals"] = function (module, exports, require) {
+'use strict';
+/* 기존 분석 결과(quality/flow)를 공통 "신호"로 바꾼다. 신호 = 데이터가 확인한 사실. 원인은 여기서 말하지 않는다. */
+
+const uniq = (a) => [...new Map(a.map((x) => [`${x.dim}\u0000${x.value}`, x])).values()];
+const SEP = '분리하려면 다른 요인 조합의 생산 기록(예: 같은 작업자가 다른 설비에서 한 작업)이나 교차 투입 시험이 필요함';
+const pct = (x) => `${(x * 100).toFixed(2)}%`;
+const W = { hot: 1.0, 'hot-overlap': 0.6, 'hot-explained': 0.25, 'period-out': 0.5, persistent: 0.6, diffuse: 0.6, rework: 0.6, 'process-defect': 0.8 };
+
+function fromQuality(q, { target = null } = {}) {
+  const out = [];
+  if (!q.ok) return out;
+  for (const h of q.hypotheses) {
+    if (h.kind === '집중') {
+      const ex = uniq(h.explainedBy || []), ov = uniq(h.overlaps || []).filter((o) => !ex.some((e) => e.dim === o.dim && e.value === o.value));
+      const explained = ex.length > 0, overlap = ov.length > 0;
+      out.push({
+        type: 'hot', dim: h.dim, value: h.value, target: `${h.dim} ${h.value}`, weight: explained ? W['hot-explained'] : overlap ? W['hot-overlap'] : W.hot,
+        status: explained ? 'explained' : overlap ? 'overlap' : 'clear',
+        fact: `${h.dim} ${h.value}: 불량률 ${pct(h.rate)} vs 나머지 ${pct(h.restRate)} (${h.rr ? h.rr.toFixed(1) + '배, ' : ''}q=${h.q.toFixed(4)}, ${h.units}개)`,
+        note: explained ? `${ex.map((x) => `${x.dim} ${x.value}`).join(', ')}에 딸려 높아 보일 수 있음 — 원인은 그쪽일 가능성` : overlap ? `${ov.map((x) => `${x.dim} ${x.value}`).join(', ')}와 생산이 겹쳐 효과를 분리할 수 없음(경쟁 가설). ${SEP}` : '',
+        rate: h.rate, restRate: h.restRate,
+      });
+    } else if (h.kind === '우수') {
+      out.push({ type: 'good', dim: h.dim, value: h.value, target: `${h.dim} ${h.value}`, weight: 0, status: uniq(h.overlaps || []).length ? 'overlap' : 'clear',
+        fact: `${h.dim} ${h.value}: 불량률 ${pct(h.rate)} vs 나머지 ${pct(h.restRate)} (q=${h.q.toFixed(4)})`, note: uniq(h.overlaps || []).length ? `${uniq(h.overlaps).map((x) => `${x.dim} ${x.value}`).join(', ')}와 겹쳐 있어 이 대상의 효과인지 불확실` : '' });
+    }
+  }
+  const per = q.periods || [];
+  const outs = per.filter((p) => p.out);
+  if (outs.length) {
+    out.push({ type: 'period-out', target: null, weight: W['period-out'], status: 'clear', fact: `관리한계(3σ)를 넘은 기간 ${outs.length}개: ${outs.map((p) => `${p.period}(${pct(p.rate)})`).join(', ')}`, note: '' });
+    let run = 0, best = 0;
+    for (const p of per) { run = p.out ? run + 1 : 0; best = Math.max(best, run); }
+    if (best >= 3) out.push({ type: 'persistent', target: null, weight: W.persistent, status: 'clear', fact: `관리한계 이탈이 ${best}개 기간 연속됨(일시적 변동이 아닌 지속 상태)`, note: '' });
+  }
+  const hotClear = out.filter((s) => s.type === 'hot' && s.status !== 'explained');
+  if (target !== null && q.overall.rate > target && !hotClear.length) {
+    out.push({ type: 'diffuse', target: null, weight: W.diffuse, status: 'clear', fact: `전체 불량률 ${pct(q.overall.rate)}가 목표 ${pct(target)}보다 높은데 특정 설비·작업자 등에 집중된 곳이 없음(전반적·시스템 수준 문제 가능성)`, note: '' });
+  }
+  return out;
+}
+
+function fromFlow(f) {
+  const out = [];
+  if (!f || !f.ok) return out;
+  for (const h of f.hypotheses) {
+    if (h.kind === '불량집중') out.push({ type: 'process-defect', dim: '공정', value: h.process, target: `공정 ${h.process}`, weight: W['process-defect'], status: 'clear', fact: `공정 ${h.process}: ${h.evidence}`, note: '' });
+    else if (h.kind === '재작업') out.push({ type: 'rework', target: h.process, weight: W.rework, status: 'clear', fact: `재작업 ${h.process}: ${h.evidence}`, note: '' });
+  }
+  return out;
+}
+
+/** 불량 유형 신호: 특정 요인에 치우친 유형(대상 연결) + 전체에서 우세한 유형(전체) */
+function fromTypes(q) {
+  const t = q && q.types;
+  if (!t) return [];
+  const out = [];
+  for (const h of t.hypotheses) {
+    if (h.kind === '유형집중') out.push({ type: 'defect-type', typeName: h.type, dim: h.dim, value: h.value, target: `${h.dim} ${h.value}`, weight: 0.7, status: 'clear', fact: `${h.dim} ${h.value}: 불량 중 "${h.type}" ${(h.share * 100).toFixed(0)}% vs 나머지 ${(h.restShare * 100).toFixed(0)}% (q=${h.q.toFixed(4)})`, note: '' });
+    else if (h.kind === '유형우세') out.push({ type: 'defect-type', typeName: h.type, target: null, weight: 0.5, status: 'clear', fact: `전체 불량의 ${(h.share * 100).toFixed(0)}%가 "${h.type}" 유형`, note: '' });
+  }
+  return out;
+}
+
+/** 재무 비율 판정 → 신호. 유리·유사는 신호를 만들지 않는다. 미흡 > 주의. 복합 패턴도 신호로 낸다. */
+// 비율 하나가 기준에 못 미친다는 사실만으로는 원인을 단정할 수 없으므로, 확인 질문 답변 없이는 '강'이 나오지 않게 0.8 미만으로 둔다.
+const RW = { 미흡: 0.7, 주의: 0.5 };
+function fromFinance(fin) {
+  if (!fin || fin.blocked) return [];
+  const out = [];
+  const by = new Map(fin.ratios.map((r) => [r.name, r]));
+  for (const r of fin.ratios) {
+    if (!r.benchmark || !['미흡', '주의'].includes(r.status)) continue;
+    out.push({ type: 'ratio', metric: r.name, label: r.name, target: r.name, status: r.status, weight: RW[r.status],
+      fact: `${r.name}: ${r.value}${r.unit} vs 기준 ${r.benchmark.value}${r.unit} → ${r.status} (유리한 방향 기준 ${r.rel}%)`, note: '' });
+  }
+  const v = (n) => (by.get(n) && by.get(n).value !== null ? by.get(n).value : null);
+  const op = v('매출액영업이익률'), net = v('매출액순이익률'), g = v('매출액증가율');
+  if (op !== null && net !== null && op > 0 && net < 0) out.push({ type: 'pattern', name: 'profit-gap', label: '영업이익 흑자·순이익 적자', target: null, weight: 0.7, status: 'clear', fact: `영업이익률 ${op}%인데 순이익률 ${net}% — 영업이익은 흑자이나 순이익은 적자`, note: '' });
+  const weakProfit = ['매출액영업이익률', '매출액순이익률'].some((n) => ['미흡', '주의'].includes(by.get(n)?.status) || (v(n) !== null && v(n) <= 0 && n === '매출액순이익률'));
+  if (g !== null && g > 0 && weakProfit && by.get('매출액증가율')?.status !== '미흡') out.push({ type: 'pattern', name: 'growth-without-profit', label: '성장 대비 이익 부진', target: null, weight: 0.6, status: 'clear', fact: `매출액증가율 ${g}%이나 이익률은 기준에 못 미치거나 적자 — 성장이 이익으로 이어지지 않음`, note: '' });
+  const eq = by.get('자기자본비율');
+  if (eq && eq.value !== null && eq.value <= 0) out.push({ type: 'pattern', name: 'capital-erosion', label: '자본잠식', target: null, weight: 0.9, status: 'clear', fact: `자기자본비율 ${eq.value}% — 자본잠식 상태`, note: '자본잠식은 외부 거래·공시에 영향을 줄 수 있어 전문가 확인이 필요합니다' });
+  // ROA = 이익률 × 회전율. ROA가 낮은데 회전율이 양호하면 원인은 자산 활용이 아니라 이익률(원가·가격) 쪽이다.
+  const roa = by.get('총자산순이익률'), turn = by.get('총자산회전율');
+  if (roa && ['미흡', '주의'].includes(roa.status) && turn && turn.benchmark && ['유리', '유사'].includes(turn.status)) out.push({ type: 'pattern', name: 'roa-margin-driven', label: '총자산순이익률 부진(회전율은 양호)', target: null, weight: 0.65, status: 'clear', fact: `총자산순이익률 ${roa.value}%는 기준 ${roa.benchmark.value}%에 못 미치지만 총자산회전율은 ${turn.value}회로 기준 ${turn.benchmark.value}회 대비 ${turn.status} — 자산 활용보다 이익률이 원인일 가능성`, note: '' });
+  const d = fin.debt;
+  if (d && d.relatedShareOfBorrowings >= 30 && fin.ratios.find((r) => r.name === '부채비율' && ['미흡', '주의'].includes(r.status))) out.push({ type: 'pattern', name: 'related-party-debt', label: '주주·임원 등 표기 차입 비중 큼', target: null, weight: 0.7, status: 'clear', fact: `차입금 ${Math.round(d.borrowings)}이 부채의 ${d.shareOfLiabilities}%이고 그중 주주·임원 등으로 표기된 차입이 ${d.relatedShareOfBorrowings}%${d.impliedRatePct !== null ? `, 이자비용/평균 차입금 ≈ ${d.impliedRatePct}%` : ''}`, note: '계정 이름으로 찾은 값입니다. 실제 계약·이자 조건은 확인이 필요합니다' });
+  // 증감 분해에서 나온 패턴(전기 대비 "어디서 변했는가"). 분해 합계가 보고값과 맞지 않으면(경고) 쓰지 않는다.
+  const dc = fin.decomposition;
+  if (dc && dc.available && !dc.warnings.some((w) => /다릅니다/.test(w))) {
+    const op = dc.operating, sgaB = op.bridge.find((b) => /판관비/.test(b.name)), mgB = op.bridge.find((b) => /마진/.test(b.name));
+    if (op.delta < 0 && sgaB && sgaB.shareOfChangePct >= 50) {
+      const top = (dc.sgaItems || [])[0];
+      out.push({ type: 'pattern', name: 'sga-driven-decline', label: '영업이익 감소의 절반 이상이 판관비 증가', target: null, weight: 0.7, status: 'clear',
+        fact: `영업이익 ${op.delta} 감소 중 판관비 증가가 ${sgaB.shareOfChangePct}%${top ? `, 판관비 항목 중 ${top.label} ${top.delta >= 0 ? '+' : ''}${top.delta}(판관비 증가의 ${top.shareOfSgaChangePct}%)` : ''}`, note: '계정 이름으로 찾은 값입니다. 항목 내용은 확인이 필요합니다' });
+    }
+    if (op.delta < 0 && mgB && mgB.shareOfChangePct >= 30) out.push({ type: 'pattern', name: 'gross-margin-decline', label: '매출총이익률 하락이 영업이익 감소의 큰 부분', target: null, weight: 0.6, status: 'clear', fact: `영업이익 감소의 ${mgB.shareOfChangePct}%가 매출총이익률 하락(마진 효과)`, note: '' });
+    const b = dc.balance;
+    if (b && b.cash && ((b.cash.changePct !== null && b.cash.changePct <= -50) || (b.cash.ofCurrentLiabilitiesPct !== null && b.cash.ofCurrentLiabilitiesPct < 20)))
+      out.push({ type: 'pattern', name: 'cash-squeeze', label: '현금성 자산 급감 또는 유동부채 대비 과소', target: null, weight: 0.65, status: 'clear', fact: `현금성 자산 ${b.cash.prior} → ${b.cash.cur}(${b.cash.changePct}%)${b.cash.ofCurrentLiabilitiesPct !== null ? `, 유동부채 대비 ${b.cash.ofCurrentLiabilitiesPct}%` : ''}`, note: '유동비율이 높아도 현금이 얇으면 지급 여력이 제한됩니다' });
+  }
+  return out;
+}
+
+const GW = { 불일치: 0.9, 부분: 0.6, 미확인: 0.3 };
+/** 표준 모델 점검 결과의 미충족 요건 → 신호. '미확인'은 문서에서 확인하지 못했다는 뜻이라 가중치를 낮게 둔다. */
+function fromGap(gap) {
+  if (!gap) return [];
+  return gap.results.filter((r) => r.status !== '충족').map((r) => ({
+    type: 'gap', requirement: r.req.id, dim: r.req.domain, value: r.req.title, target: `${r.req.id} ${r.req.title}`, status: r.status,
+    weight: GW[r.status] * (r.req.priority === '필수' ? 1 : 0.8),
+    fact: `${r.req.id} ${r.req.title}: ${r.status}${(r.evidence || [])[0] ? ` — ${r.evidence[0]}` : ''}`,
+    note: r.status === '미확인' ? '문서에서 확인하지 못했다는 뜻이며 실제로 없다는 뜻은 아닐 수 있음' : '',
+  }));
+}
+
+/**
+ * 자체·공동 진단 결과(assess.analyze 반환값 또는 그 JSON)에서 낮은 문항을 신호로 만든다.
+ * 설문은 판단이라 데이터 신호보다 약하게 다룬다: 0.5/0.4/0.25. 한 원인에 여러 문항이 걸려도 단독으로 '강'이 되지 않는다.
+ */
+function fromAssess(rep) {
+  if (!rep || !Array.isArray(rep.rows)) return [];
+  const out = [];
+  for (const r of rep.rows) {
+    if (!r.answered || r.basis === null || r.basis > 1.5) continue;
+    const disputed = r.flags.some((f) => f.type === 'gap');
+    // 평가자 간 2점 이상 차이가 있으면 점수가 확정적이지 않으므로 20% 낮춘다
+    const weight = Math.round((r.basis <= 0.5 ? 0.5 : r.basis <= 1 ? 0.4 : 0.25) * (disputed ? 0.8 : 1) * 1000) / 1000;
+    const who = r.self !== null && r.consultant !== null ? ` (자체 ${r.self} / 컨설턴트 ${r.consultant})` : r.self !== null ? ' (자체평가만)' : ' (컨설턴트 평가만)';
+    out.push({ type: 'assess', item: r.id, label: `${r.id} ${r.sub || ''}`.trim(), target: null, status: r.basis <= 0.5 ? '없음' : r.basis <= 1 ? '관행' : '미흡', weight,
+      fact: `${r.id} ${r.question} — ${r.basis}점${who}`, note: disputed ? '평가자 간 2점 이상 차이가 있어 점수가 확정적이지 않음' : '설문 응답(판단)에서 나온 신호입니다. 문서·현장으로 확인하세요' });
+  }
+  return out;
+}
+
+module.exports = { fromQuality, fromFlow, fromGap, fromTypes, fromFinance, fromAssess, W };
+
+};
+defs["adapters/table"] = function (module, exports, require) {
+'use strict';
+function detectDelimiter(text) {
+  const head = text.split(/\r?\n/).slice(0, 5).join('\n');
+  const c = { ',': 0, '\t': 0, ';': 0 };
+  for (const ch of head) if (ch in c) c[ch]++;
+  return Object.entries(c).sort((a, b) => b[1] - a[1])[0][0];
+}
+
+function parseCsv(text) {
+  text = text.replace(/^\uFEFF/, '');
+  const d = detectDelimiter(text);
+  const rows = [];
+  let row = [], cell = '', q = false;
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i];
+    if (q) {
+      if (c === '"') { if (text[i + 1] === '"') { cell += '"'; i++; } else q = false; }
+      else cell += c;
+    } else if (c === '"' && cell === '') q = true;
+    else if (c === d) { row.push(cell); cell = ''; }
+    else if (c === '\n' || c === '\r') {
+      if (c === '\r' && text[i + 1] === '\n') i++;
+      row.push(cell); cell = ''; rows.push(row); row = [];
+    } else cell += c;
+  }
+  if (cell !== '' || row.length) { row.push(cell); rows.push(row); }
+  return rows;
+}
+
+
+const readXlsxSheets = async () => { throw new Error('브라우저에서는 xlsx 기준표를 직접 읽지 않습니다'); };
+module.exports = { parseCsv, readXlsxSheets };
+};
+
+function norm(from, p) {
+  if (!p.startsWith('.')) return p;
+  const parts = from.split('/').slice(0, -1).concat(p.split('/'));
+  const st = [];
+  for (const x of parts) { if (x === '.' || x === '') continue; if (x === '..') st.pop(); else st.push(x); }
+  return st.join('/');
+}
+function load(name) {
+  if (cache[name]) return cache[name].exports;
+  if (!defs[name]) throw new Error('모듈 없음: ' + name);
+  const m = { exports: {} }; cache[name] = m;
+  defs[name](m, m.exports, (p) => { const n = norm(name, p); return ["fs","path"].includes(n) ? {} : load(n); });
+  return m.exports;
+}
+const F = load('finance/index'), B = load('finance/benchmark'), D = load('finance/decompose'), M = load('diagnosis/match'), S = load('diagnosis/signals'), T = load('adapters/table');
+global.Diag = {
+  parseCsv: T.parseCsv,
+  parseBenchmark: (rows) => B.parseBenchmarkRows(rows),
+  /** docs: [{tables:[{sheet, rows}]}] */
+  runFinance: (docs, bench, opts) => F.run(docs, bench, opts || {}),
+  financeMarkdown: F.toMarkdown,
+  decomposeMarkdown: D.toMarkdown,
+  signalsFromFinance: S.fromFinance,
+  rank: M.rank,
+};
+})(typeof window !== 'undefined' ? window : globalThis);

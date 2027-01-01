@@ -34,3 +34,37 @@ test('홈페이지 계산기: 분해 공식이 src/finance/decompose.js와 같�
   const b = d.operating.bridge;
   assert.ok(Math.abs(b[0].delta - vol) <= 1 && Math.abs(b[1].delta - mar) <= 1 && b[2].delta === sg);
 });
+
+// ───── 진단 앱(브라우저 번들) ─────
+const vm = require('vm');
+function loadEngine() { const g = {}; g.globalThis = g; vm.createContext(g); vm.runInContext(read('engine.js'), g); return g.Diag; }
+
+test('웹 엔진 번들이 최신이다(src가 바뀌면 npm run web:build)', () => {
+  const before = ['engine.js', 'data/bok-2025.csv', 'data/finance-causes.json'].map(read);
+  require('child_process').execFileSync('node', [path.join(W, 'build-engine.js')], { stdio: 'pipe' });
+  const after = ['engine.js', 'data/bok-2025.csv', 'data/finance-causes.json'].map(read);
+  assert.deepStrictEqual(after, before, 'web/engine.js 또는 data가 src와 다릅니다 — npm run web:build 후 커밋하세요');
+});
+
+test('웹 엔진: Node 경로와 같은 진단 결과(비율·분해·원인 순위)를 낸다', async () => {
+  const D = loadEngine();
+  const F = require('../src/finance'), { loadBenchmark } = require('../src/finance/benchmark'), { readCorpus } = require('../src/loader');
+  const file = path.join(__dirname, '..', 'samples', 'finance', 'company.csv'), bf = path.join(__dirname, '..', 'benchmarks', 'bok-2025.csv');
+  const nodeRes = F.run((await readCorpus([{ file }])).docs, await loadBenchmark(bf), { industry: '제조업', size: '중소기업' });
+  const webRes = D.runFinance([{ tables: [{ sheet: 'company.csv', rows: D.parseCsv(fs.readFileSync(file, 'utf8')) }] }], D.parseBenchmark(D.parseCsv(fs.readFileSync(bf, 'utf8'))), { industry: '제조업', size: '중소기업' });
+  const pick = (r) => r.ratios.map((x) => [x.name, x.value, x.status]);
+  const J = (x) => JSON.parse(JSON.stringify(x)); // vm 컨텍스트의 배열은 프로토타입이 달라 직렬화해 비교
+  assert.deepStrictEqual(J(pick(webRes)), J(pick(nodeRes)));
+  const kb = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'knowledge', 'finance-causes.draft.json'), 'utf8'));
+  const top = (R, S, M) => M.rank(kb, S.fromFinance(R), { topN: 5 }).top.map((x) => `${x.causeId}${x.strength}`);
+  const webTop = D.rank(kb, D.signalsFromFinance(webRes), { topN: 5 }).top.map((x) => `${x.causeId}${x.strength}`);
+  assert.deepStrictEqual(J(webTop), top(nodeRes, require('../src/diagnosis/signals'), require('../src/diagnosis/match')));
+});
+
+test('진단 앱 페이지: 서버 전송 코드가 없고 고지·파일 처리 안내가 있다', () => {
+  const html = read('app.html');
+  assert.ok(!/sendBeacon|XMLHttpRequest|WebSocket|method:\s*['"]POST/i.test(html));
+  assert.ok((html.match(/fetch\(/g) || []).length === 2 && /fetch\('data\/bok-2025\.csv'\)/.test(html) && /fetch\('data\/finance-causes\.json'\)/.test(html), 'fetch는 같은 출처의 정적 데이터 두 개만');
+  for (const t of ['내 컴퓨터 밖으로 나가지 않습니다', '공식 평가·감정·회계감사가 아닙니다', '확정이 아닙니다', '사람이 확인하세요']) assert.ok(html.includes(t), t);
+  assert.ok(!/교분/.test(html + read('engine.js')));
+});

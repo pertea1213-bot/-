@@ -1,0 +1,53 @@
+#!/usr/bin/env node
+'use strict';
+/* 브라우저용 엔진 번들 생성: src/의 재무·진단 모듈을 수정 없이 한 파일(engine.js)로 묶는다. 축소하지 않는다.
+   사용: node web/build-engine.js   (src/가 바뀌면 다시 실행. test/web.test.js가 최신 여부를 검사한다) */
+const fs = require('fs');
+const path = require('path');
+const root = path.join(__dirname, '..');
+const read = (p) => fs.readFileSync(path.join(root, p), 'utf8');
+
+const MODS = { util: 'src/util.js', 'finance/statements': 'src/finance/statements.js', 'finance/ratios': 'src/finance/ratios.js', 'finance/benchmark': 'src/finance/benchmark.js',
+  'finance/decompose': 'src/finance/decompose.js', 'finance/index': 'src/finance/index.js', 'diagnosis/match': 'src/diagnosis/match.js', 'diagnosis/signals': 'src/diagnosis/signals.js' };
+// 표 어댑터는 무겁고 exceljs에 의존하므로 CSV 파서만 떼어 쓴다.
+const table = read('src/adapters/table.js');
+const csvSrc = table.slice(table.indexOf('function detectDelimiter'), table.indexOf('/* ---------- 헤더 역할 판별'));
+const SRC = { ...Object.fromEntries(Object.entries(MODS).map(([k, f]) => [k, read(f)])),
+  'adapters/table': `'use strict';\n${csvSrc}\nconst readXlsxSheets = async () => { throw new Error('브라우저에서는 xlsx 기준표를 직접 읽지 않습니다'); };\nmodule.exports = { parseCsv, readXlsxSheets };` };
+const STUB = ['fs', 'path'];
+
+let out = `/* 자동 생성 파일 — 직접 고치지 마세요. node web/build-engine.js 로 src/에서 다시 만듭니다. */\n(function (global) {\n'use strict';\nconst defs = {};\nconst cache = {};\n`;
+for (const [name, src] of Object.entries(SRC)) out += `defs[${JSON.stringify(name)}] = function (module, exports, require) {\n${src}\n};\n`;
+out += `
+function norm(from, p) {
+  if (!p.startsWith('.')) return p;
+  const parts = from.split('/').slice(0, -1).concat(p.split('/'));
+  const st = [];
+  for (const x of parts) { if (x === '.' || x === '') continue; if (x === '..') st.pop(); else st.push(x); }
+  return st.join('/');
+}
+function load(name) {
+  if (cache[name]) return cache[name].exports;
+  if (!defs[name]) throw new Error('모듈 없음: ' + name);
+  const m = { exports: {} }; cache[name] = m;
+  defs[name](m, m.exports, (p) => { const n = norm(name, p); return ${JSON.stringify(STUB)}.includes(n) ? {} : load(n); });
+  return m.exports;
+}
+const F = load('finance/index'), B = load('finance/benchmark'), D = load('finance/decompose'), M = load('diagnosis/match'), S = load('diagnosis/signals'), T = load('adapters/table');
+global.Diag = {
+  parseCsv: T.parseCsv,
+  parseBenchmark: (rows) => B.parseBenchmarkRows(rows),
+  /** docs: [{tables:[{sheet, rows}]}] */
+  runFinance: (docs, bench, opts) => F.run(docs, bench, opts || {}),
+  financeMarkdown: F.toMarkdown,
+  decomposeMarkdown: D.toMarkdown,
+  signalsFromFinance: S.fromFinance,
+  rank: M.rank,
+};
+})(typeof window !== 'undefined' ? window : globalThis);
+`;
+fs.writeFileSync(path.join(__dirname, 'engine.js'), out);
+fs.mkdirSync(path.join(__dirname, 'data'), { recursive: true });
+fs.copyFileSync(path.join(root, 'benchmarks/bok-2025.csv'), path.join(__dirname, 'data/bok-2025.csv'));
+fs.copyFileSync(path.join(root, 'knowledge/finance-causes.draft.json'), path.join(__dirname, 'data/finance-causes.json'));
+console.log(`web/engine.js ${(out.length / 1024).toFixed(0)}KB, web/data/*`);

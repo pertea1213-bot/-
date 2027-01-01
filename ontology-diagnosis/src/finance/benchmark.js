@@ -10,6 +10,11 @@ async function loadBenchmark(file) {
   const ext = path.extname(file).toLowerCase();
   const buf = fs.readFileSync(file);
   const rows = ext === '.xlsx' ? (await readXlsxSheets(buf))[0].rows : parseCsv(buf.toString('utf8'));
+  return parseBenchmarkRows(rows);
+}
+
+/** 표 행(머리글 포함) → 기준 데이터. 브라우저 번들에서도 쓴다. */
+function parseBenchmarkRows(rows) {
   const head = rows[0].map(normKey);
   const idx = Object.fromEntries(Object.entries(COLS).map(([k, al]) => [k, head.findIndex((h) => al.map(normKey).includes(h))]));
   for (const k of ['industry', 'size', 'metric', 'value']) if (idx[k] < 0) throw new Error(`기준표에 '${COLS[k][0]}' 열이 없습니다 (열: ${rows[0].join(', ')})`);
@@ -84,4 +89,4 @@ function compare(ratios, bench) {
   return { rows, hypotheses, unusedMetrics };
 }
 
-module.exports = { loadBenchmark, select, compare, byStat };
+module.exports = { loadBenchmark, parseBenchmarkRows, select, compare, byStat };

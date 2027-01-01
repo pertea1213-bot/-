@@ -11,6 +11,7 @@
     "quality": "node bin/quality.js",
     "valuation": "node bin/valuation.js",
     "demo": "node bin/diagnose.js samples/flawed.ttl samples/ncs.csv samples/notes.txt --survey samples/survey.json --out out/demo",
+    "web:build": "node web/build-engine.js",
     "test": "node --test \"test/*.test.js\""
   },
   "dependencies": {
