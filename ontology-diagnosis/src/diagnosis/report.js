@@ -3,6 +3,12 @@ const esc = (x) => String(x ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').
 const pct = (x) => `${(x * 100).toFixed(2)}%`;
 const ST = { supports: '✔ 가설을 지지', contradicts: '✘ 가설에 불리', open: '□ 미확인' };
 
+/** 확인된 사실은 개별로, '문서에서 확인하지 못함'(미확인) 요건은 한 줄로 묶는다 */
+function splitFacts(facts) {
+  const unk = facts.filter((s) => s.type === 'gap' && s.status === '미확인');
+  return { shown: facts.filter((s) => !unk.includes(s)), unknown: unk, unknownLine: unk.length ? `문서에서 확인하지 못한 요건 ${unk.length}건: ${unk.map((s) => s.requirement).join(', ')} — 문서에 없다는 뜻이 아니라 제공된 문서에서 근거를 찾지 못했다는 뜻이며, 담당자 확인이 필요합니다.` : '' };
+}
+
 const NOTICE = [
   '이 결과는 **원인이 확정된 것이 아니라 확인할 가설**입니다. 데이터가 확인한 사실(신호)과, 지식베이스에서 끌어온 원인 후보를 구분해서 표시합니다.',
   '원인 후보와 개선 방향은 일반 분류(4M·ISO 9001 조항 등)에 기반한 **초안 지식베이스**에서 나온 것입니다. 귀사·업종의 방법론으로 교체하기 전에는 일반론일 수 있습니다.',
@@ -11,18 +17,20 @@ const NOTICE = [
 
 function build({ problem, target, q, flow, signals, ranked, kb, gapUsed, warnings: warn }) {
   const warnings = [...warn, ...(gapUsed ? [] : ['규정·절차 문서(--docs)를 주지 않아 경영 영역(표준 모델) 연계 점검은 하지 않았습니다.'])];
-  return { problem, target, overall: q.ok ? q.overall : null, facts: signals.filter((s) => s.type !== 'good'), good: signals.filter((s) => s.type === 'good'), ranked, kbName: kb.name, kbVersion: kb.version, kbNote: kb.note, gapUsed, warnings, notice: NOTICE, flowUsed: !!(flow && flow.ok) };
+  return { problem, target, overall: q && q.ok ? q.overall : null, facts: signals.filter((s) => s.type !== 'good'), good: signals.filter((s) => s.type === 'good'), ranked, kbName: kb.name, kbVersion: kb.version, kbNote: kb.note, gapUsed, warnings, notice: NOTICE, flowUsed: !!(flow && flow.ok) };
 }
 
 function toMarkdown(r) {
   const L = ['# 문제 진단: 원인 가설과 개선 방향', ''];
   r.notice.forEach((n) => L.push(`> ${n.replace(/\*\*/g, '')}`));
   r.warnings.forEach((w) => L.push(`> ⚠ ${w}`));
-  L.push('', '## 1. 문제 정의', `- ${r.problem || '불량률 문제'}`);
+  L.push('', '## 1. 문제 정의', `- ${r.problem || '문제'}`);
   if (r.overall) L.push(`- 전체 불량률 ${pct(r.overall.rate)} (${r.overall.units}개 중 ${r.overall.defects}개)${r.target !== null ? `, 목표 ${pct(r.target)}` : ''}`);
   L.push('', '## 2. 데이터가 확인한 사실');
+  const F = splitFacts(r.facts);
   if (!r.facts.length) L.push('- 통계적으로 유의한 집중·이탈 신호가 없습니다 (표본 부족 가능성 포함).');
-  r.facts.forEach((s) => L.push(`- ${s.fact}${s.note ? ` — ⚠ ${s.note}` : ''}`));
+  F.shown.forEach((s) => L.push(`- ${s.fact}${s.note ? ` — ⚠ ${s.note}` : ''}`));
+  if (F.unknownLine) L.push(`- ${F.unknownLine}`);
   L.push('', `## 3. 원인 가설 상위 ${r.ranked.top.length}건`);
   if (!r.ranked.top.length) L.push('- 신호에 대응하는 원인 후보가 지식베이스에 없습니다.');
   r.ranked.top.forEach((h, i) => {
@@ -60,8 +68,8 @@ body{font:14px/1.6 -apple-system,"Malgun Gothic",sans-serif;margin:0;background:
 table{width:100%;border-collapse:collapse}th,td{padding:5px 8px;border-bottom:1px solid #e3e6eb;text-align:left;vertical-align:top}th{background:#eef0f4;font-size:12px}
 h4{margin:12px 0 4px}.q{list-style:none;padding-left:4px}.q .supports{color:#1b7f3b}.q .contradicts{color:#b3261e}.src{color:#5a6475;font-size:12px;margin-top:8px}</style></head><body><main>
 <h1>문제 진단: 원인 가설과 개선 방향</h1>${r.notice.map((n) => `<div class="note">${esc(n).replace(/\*\*(.+?)\*\*/g, '$1')}</div>`).join('')}${r.warnings.map((w) => `<div class="note">⚠ ${esc(w)}</div>`).join('')}
-<h2>1. 문제 정의</h2><p>${esc(r.problem || '불량률 문제')}${r.overall ? `<br>전체 불량률 <b>${pct(r.overall.rate)}</b> (${r.overall.units}개 중 ${r.overall.defects}개)${r.target !== null ? `, 목표 ${pct(r.target)}` : ''}` : ''}</p>
-<h2>2. 데이터가 확인한 사실</h2>${r.facts.length ? `<ul>${r.facts.map((s) => `<li>${esc(s.fact)}${s.note ? `<div class="warn">⚠ ${esc(s.note)}</div>` : ''}</li>`).join('')}</ul>` : '<p>통계적으로 유의한 집중·이탈 신호가 없습니다 (표본 부족 가능성 포함).</p>'}
+<h2>1. 문제 정의</h2><p>${esc(r.problem || '문제')}${r.overall ? `<br>전체 불량률 <b>${pct(r.overall.rate)}</b> (${r.overall.units}개 중 ${r.overall.defects}개)${r.target !== null ? `, 목표 ${pct(r.target)}` : ''}` : ''}</p>
+<h2>2. 데이터가 확인한 사실</h2>${r.facts.length ? `<ul>${splitFacts(r.facts).shown.map((s) => `<li>${esc(s.fact)}${s.note ? `<div class="warn">⚠ ${esc(s.note)}</div>` : ''}</li>`).join('')}${splitFacts(r.facts).unknownLine ? `<li class="warn">${esc(splitFacts(r.facts).unknownLine)}</li>` : ''}</ul>` : '<p>통계적으로 유의한 집중·이탈 신호가 없습니다 (표본 부족 가능성 포함).</p>'}
 <h2>3. 원인 가설 상위 ${r.ranked.top.length}건</h2>${r.ranked.top.map(card).join('') || '<p>신호에 대응하는 원인 후보가 지식베이스에 없습니다.</p>'}
 ${r.ranked.rest.length ? `<h2>4. 그 밖의 후보 ${r.ranked.rest.length}건</h2><details><summary>펼치기</summary><ul>${r.ranked.rest.map((h) => `<li>[${esc(h.category)}] ${h.target ? esc(h.target) + ' — ' : ''}${esc(h.name)} (${esc(h.strength)})</li>`).join('')}</ul></details>` : ''}
 ${r.good.length ? `<h2>5. 내부 우수 사례 (이식 후보)</h2><ul>${r.good.map((s) => `<li>${esc(s.fact)}${s.note ? `<div class="warn">⚠ ${esc(s.note)}</div>` : ''}</li>`).join('')}</ul>` : ''}
@@ -75,4 +83,4 @@ function answersTemplate(ranked) {
   return { _설명: '각 질문에 "yes" 또는 "no"를 넣고 다시 실행하면 순위가 조정됩니다. 모르면 null로 두세요. 키는 "원인ID@대상"이며 "원인ID"만 쓰면 모든 대상에 적용됩니다.', ...t };
 }
 
-module.exports = { build, toMarkdown, toHtml, answersTemplate, NOTICE };
+module.exports = { splitFacts, build, toMarkdown, toHtml, answersTemplate, NOTICE };

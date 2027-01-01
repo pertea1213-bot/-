@@ -50,4 +50,16 @@ function fromFlow(f) {
   return out;
 }
 
-module.exports = { fromQuality, fromFlow, W };
+const GW = { 불일치: 0.9, 부분: 0.6, 미확인: 0.3 };
+/** 표준 모델 점검 결과의 미충족 요건 → 신호. '미확인'은 문서에서 확인하지 못했다는 뜻이라 가중치를 낮게 둔다. */
+function fromGap(gap) {
+  if (!gap) return [];
+  return gap.results.filter((r) => r.status !== '충족').map((r) => ({
+    type: 'gap', requirement: r.req.id, dim: r.req.domain, value: r.req.title, target: `${r.req.id} ${r.req.title}`, status: r.status,
+    weight: GW[r.status] * (r.req.priority === '필수' ? 1 : 0.8),
+    fact: `${r.req.id} ${r.req.title}: ${r.status}${(r.evidence || [])[0] ? ` — ${r.evidence[0]}` : ''}`,
+    note: r.status === '미확인' ? '문서에서 확인하지 못했다는 뜻이며 실제로 없다는 뜻은 아닐 수 있음' : '',
+  }));
+}
+
+module.exports = { fromQuality, fromFlow, fromGap, W };

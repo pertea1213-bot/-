@@ -7,6 +7,7 @@ const fill = (t, target) => String(t).replace(/\{target\}/g, target || '해당 �
 
 function matches(trig, s) {
   if (trig.signal === 'hot') return s.type === 'hot' && (trig.dim === '*' || trig.dim === s.dim);
+  if (trig.signal === 'gap') return s.type === 'gap' && trig.requirement === s.requirement && (!trig.status || trig.status.includes(s.status));
   return trig.signal === s.type;
 }
 
@@ -23,10 +24,13 @@ function rank(kb, signals, { answers = {}, gap = null, topN = 6, perTarget = 2 }
       else (hit.get(s.target) || hit.set(s.target, []).get(s.target)).push(s);
     }
     if (!hit.size && !global.length) continue;
+    // aggregate: 여러 대상의 신호를 한 가설로 합친다(예: 제도 요건 여러 개가 한 원인을 가리킴)
+    if (c.aggregate && hit.size) { global.push(...[...hit.values()].flat()); hit.clear(); }
     const groups = hit.size ? [...hit].map(([target, ss]) => ({ target, ss: [...ss, ...global] })) : [{ target: null, ss: global }];
     for (const g of groups) {
       const ans = { ...(answers[c.id] || {}), ...(answers[`${c.id}@${g.target}`] || {}) };
-      let score = combine(g.ss.map((s) => s.weight));
+      // 종합 가설은 약한 증거를 여러 개 모았다고 강해지지 않도록 가장 강한 신호 + 소폭 가산으로 계산
+      let score = c.aggregate ? Math.min(0.95, Math.max(...g.ss.map((s) => s.weight)) + Math.min(0.15, 0.05 * (g.ss.length - 1))) : combine(g.ss.map((s) => s.weight));
       const qs = c.confirm.map((q) => {
         const a = ans[q.id] ?? null;
         const state = a === null ? 'open' : a === q.supports ? 'supports' : 'contradicts';
