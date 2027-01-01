@@ -177,3 +177,5 @@ node bin/assess.js run --self a.xlsx --consultant b.xlsx \
 생산 영역도 연결되어 있습니다(`knowledge/production-assess-causes.draft.json`, PX-01~07: 생산계획·작업표준·설비보전·자재재고·안전환경·외주관리·병목). `assess.js run`은 품질·생산 KB를 합쳐 원인 가설을 만들며, 설비·작업표준·자재 사양 관련 약점은 불량 진단의 EQ-01·EQ-02·MN-02·MT-02에도 약한 신호로 연결됩니다.
 
 재무 영역도 연결되어 있습니다(`knowledge/finance-assess-causes.draft.json`, FX-01~07: 결산·예산, 자금, 세무·내부통제, 채권·채무, 원가·손익, 차입·자본, 재고·자산). `assess.js run --finance 결산서 --benchmark …`을 주면 설문으로 나온 체계 원인(FX)과 재무 데이터로 나온 원인(FR)을 함께 순위에 올리고, 같은 방향이면 "재무 데이터도 같은 방향"으로 표시합니다.
+
+인사(`hr-assess-causes`, HX-01~07)와 마케팅(`marketing-assess-causes`, MX-01~06)도 연결되어, 이제 121개 문항이 모두 원인 가설로 이어집니다. 기본 원인 KB는 품질·생산·재무·인사·마케팅 5종이며 모두 초안입니다(`--kb`로 교체).

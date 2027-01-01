@@ -256,3 +256,45 @@ test('선행 관계(재무): 월 결산(FN01)이 없는데 예산 대비 차이 
   const r = A.analyze(bank, resp({ FN01: 0, FN09: 3 }, {}, { FN09: '월간보고' }));
   assert.ok(r.flagged.find((x) => x.id === 'FN09').flags.some((f) => f.type === 'chain'));
 });
+
+// ───── 전 영역 ─────
+const hkb = loadKb(path.join(__dirname, '..', 'knowledge', 'hr-assess-causes.draft.json'));
+const mkb = loadKb(path.join(__dirname, '..', 'knowledge', 'marketing-assess-causes.draft.json'));
+const skb = loadKb(path.join(__dirname, '..', 'knowledge', 'system-causes.draft.json'));
+
+test('전 영역: 모든 문항(121개)이 적어도 하나의 원인에 연결되고, 원인 ID가 겹치지 않으며 연결 대상이 실재한다', () => {
+  const kbs = [qkb, pkb, fkb, hkb, mkb];
+  const used = new Set(kbs.flatMap((k) => k.causes.flatMap((c) => c.triggers.map((t) => t.item))));
+  for (const i of bank.items) assert.ok(used.has(i.id), `${i.id}가 어느 원인에도 연결되지 않음`);
+  for (const id of used) assert.ok(bank.items.some((i) => i.id === id), `${id}는 문항 은행에 없음`);
+  const every = [...kbs, dkb, frkb, skb];
+  const ids = every.flatMap((k) => k.causes.map((c) => c.id));
+  assert.strictEqual(new Set(ids).size, ids.length, '원인 ID 중복 없음');
+  const idset = new Set(ids);
+  for (const k of kbs) for (const c of k.causes) {
+    assert.ok(c.source && c.confirm.length >= 3 && c.directions.length >= 3, c.id);
+    assert.strictEqual(c.aggregate, true);
+    for (const r of c.related || []) assert.ok(idset.has(r), `${c.id} → ${r}`);
+  }
+});
+
+test('인사: 평가 공정성 문항만 낮으면 평가 원인(HX-01·02)만, 노무 문항만 낮으면 HX-07이 나온다', () => {
+  const a = rank(hkb, fromAssess(A.analyze(bank, resp({ HR01: 0, HR02: 0, HR03: 0, HR04: 0, HR05: 0, HR06: 0, HR07: 0 }, {}))), { topN: 10 });
+  assert.deepStrictEqual(a.top.map((x) => x.causeId).sort(), ['HX-01', 'HX-02']);
+  assert.ok(a.top.find((x) => x.causeId === 'HX-01').related.includes('HS-01'));
+  const b = rank(hkb, fromAssess(A.analyze(bank, resp({ HR22: 0, HR23: 0, HR24: 0 }, {}))), { topN: 10 });
+  assert.strictEqual(b.top[0].causeId, 'HX-07');
+});
+
+test('마케팅: 고객 의존·이탈 문항과 영업 기록 문항이 서로 다른 원인으로 나뉜다', () => {
+  const a = rank(mkb, fromAssess(A.analyze(bank, resp({ MK06: 0, MK20: 0, MK08: 0 }, {}))), { topN: 10 });
+  assert.strictEqual(a.top[0].causeId, 'MX-04');
+  const b = rank(mkb, fromAssess(A.analyze(bank, resp({ MK13: 0, MK14: 0, MK15: 0, MK03: 0 }, {}))), { topN: 10 });
+  assert.strictEqual(b.top[0].causeId, 'MX-03');
+  assert.ok(b.top.every((x) => x.strength !== '강'));
+});
+
+test('선행 관계(인사·마케팅)', () => {
+  const r = A.analyze(bank, resp({ HR18: 0, HR19: 3, MK13: 0, MK14: 3 }, {}, { HR19: 'a', MK14: 'b' }));
+  for (const id of ['HR19', 'MK14']) assert.ok(r.flagged.find((x) => x.id === id).flags.some((f) => f.type === 'chain'), id);
+});

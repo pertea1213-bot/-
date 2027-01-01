@@ -66,7 +66,10 @@
    "priority": "필수",
    "action": "등급 정의·목표 분포·예외 처리 기준을 문서화",
    "requirement": "HR04",
-   "sub": "평가"
+   "sub": "평가",
+   "requires": [
+    "HR02"
+   ]
   },
   {
    "id": "HR05",
@@ -84,7 +87,10 @@
    "priority": "필수",
    "action": "면담 양식과 시기를 정하고 면담 실시 여부를 점검",
    "requirement": "HR06",
-   "sub": "평가"
+   "sub": "평가",
+   "requires": [
+    "HR09"
+   ]
   },
   {
    "id": "HR07",
@@ -129,7 +135,10 @@
    "question": "채용 기준(서류·면접 평가 항목)과 평가 기록이 남는가?",
    "priority": "필수",
    "action": "면접 평가표를 표준화하고 결과를 보관",
-   "requirement": null
+   "requirement": null,
+   "requires": [
+    "HR10"
+   ]
   },
   {
    "id": "HR12",
@@ -165,7 +174,10 @@
    "question": "평가 결과와 보상(성과급·인상)의 연결 기준이 있는가?",
    "priority": "필수",
    "action": "평가 등급별 보상 반영 기준표 작성",
-   "requirement": null
+   "requirement": null,
+   "requires": [
+    "HR14"
+   ]
   },
   {
    "id": "HR16",
@@ -201,7 +213,10 @@
    "question": "교육 실시 기록과 효과(현업 적용)를 확인하는가?",
    "priority": "권장",
    "action": "교육 이수 기록과 3개월 후 적용 점검",
-   "requirement": null
+   "requirement": null,
+   "requires": [
+    "HR18"
+   ]
   },
   {
    "id": "HR20",
@@ -291,7 +306,10 @@
    "priority": "필수",
    "action": "캠페인 종료 후 2주 내 회고 양식(목표 대비, 원인, 다음 조치) 작성",
    "requirement": "MK04",
-   "sub": "성과관리"
+   "sub": "성과관리",
+   "requires": [
+    "MK02"
+   ]
   },
   {
    "id": "MK05",
@@ -300,7 +318,10 @@
    "priority": "권장",
    "action": "채널·캠페인별 배분 기준과 사후 성과 대비 조정 규칙 설정",
    "requirement": "MK05",
-   "sub": "성과관리"
+   "sub": "성과관리",
+   "requires": [
+    "MK02"
+   ]
   },
   {
    "id": "MK06",
@@ -381,7 +402,10 @@
    "question": "견적·수주·실주 기록이 남고 분석되는가?",
    "priority": "필수",
    "action": "수주·실주 사유 기록 양식 운영",
-   "requirement": null
+   "requirement": null,
+   "requires": [
+    "MK13"
+   ]
   },
   {
    "id": "MK15",
@@ -390,7 +414,10 @@
    "question": "판매 목표가 담당·기간별로 배분되어 있는가?",
    "priority": "권장",
    "action": "월별 영업 목표 배분과 실적 점검",
-   "requirement": null
+   "requirement": null,
+   "requires": [
+    "MK13"
+   ]
   },
   {
    "id": "MK16",

@@ -31,7 +31,7 @@ function validate(kb) {
       q.add(f.id);
       if (!['yes', 'no'].includes(f.supports)) err.push(`${at}: 질문 ${f.id}의 supports는 yes/no 여야 합니다.`);
     }
-    if (c.problemTypes !== undefined && (!Array.isArray(c.problemTypes) || c.problemTypes.some((t) => !['불량', '제도', '재무', '품질체계', '생산체계', '재무체계'].includes(t)))) err.push(`${at}: problemTypes는 불량/제도 배열이어야 합니다.`);
+    if (c.problemTypes !== undefined && (!Array.isArray(c.problemTypes) || c.problemTypes.some((t) => !['불량', '제도', '재무', '품질체계', '생산체계', '재무체계', '인사체계', '마케팅체계'].includes(t)))) err.push(`${at}: problemTypes는 불량/제도 배열이어야 합니다.`);
     if (!c.source) err.push(`${at}: source(출처·근거)가 비어 있습니다. 근거 없는 규칙은 허용하지 않습니다.`);
   }
   if (err.length) throw new Error('지식베이스 검증 실패:\n - ' + err.join('\n - '));
