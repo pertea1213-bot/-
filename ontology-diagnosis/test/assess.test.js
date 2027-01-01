@@ -110,7 +110,8 @@ test('응답이 없는 하위 영역은 "미진단"으로 드러나고 종합 �
 // ───── 온톨로지 엔진 연결(품질 영역) ─────
 const { rank } = require('../src/diagnosis/match');
 const { fromAssess } = require('../src/diagnosis/signals');
-const { loadKb } = require('../src/diagnosis/kb');
+const { loadKb, validate: validateKb0 } = require('../src/diagnosis/kb');
+const validateKb = (kbs) => validateKb0({ name: 'm', version: 'd', causes: kbs.flatMap((k) => k.causes) });
 const DR = require('../src/diagnosis/report');
 const qkb = loadKb(path.join(__dirname, '..', 'knowledge', 'quality-assess-causes.draft.json'));
 const dkb = loadKb(path.join(__dirname, '..', 'knowledge', 'defect-causes.draft.json'));
@@ -215,4 +216,43 @@ test('생산 설문 신호는 작업표준 불량 원인(MN-02)을 약하게 끌
 test('선행 관계(생산): 실적 기록(PD10)이 없는데 납기 준수율 측정(PD03)이 높으면 모순', () => {
   const r = A.analyze(bank, resp({ PD10: 0, PD03: 3 }, {}, { PD03: '납기표' }));
   assert.ok(r.flagged.find((x) => x.id === 'PD03').flags.some((f) => f.type === 'chain'));
+});
+
+// ───── 재무 영역 ─────
+const fkb = loadKb(path.join(__dirname, '..', 'knowledge', 'finance-assess-causes.draft.json'));
+const frkb = loadKb(path.join(__dirname, '..', 'knowledge', 'finance-causes.draft.json'));
+const FIDS = bank.items.filter((i) => i.area === '재무').map((i) => i.id);
+
+test('재무 KB: 재무 문항 28개가 모두 원인에 연결되고, 연결 대상(재무 데이터 원인 FR)이 존재한다', () => {
+  const used = new Set(fkb.causes.flatMap((c) => c.triggers.map((t) => t.item)));
+  for (const id of FIDS) assert.ok(used.has(id), `${id}가 어느 원인에도 연결되지 않음`);
+  for (const id of used) assert.ok(FIDS.includes(id), `${id}는 재무 문항이 아님`);
+  const frIds = new Set(frkb.causes.map((c) => c.id));
+  for (const c of fkb.causes) for (const r of c.related) assert.ok(frIds.has(r), `${c.id} → ${r}`);
+  const ids = [...qkb.causes, ...pkb.causes, ...fkb.causes, ...frkb.causes].map((c) => c.id);
+  assert.strictEqual(new Set(ids).size, ids.length, '원인 ID 중복 없음');
+});
+
+test('채권 관련 문항이 낮으면 FX-04, 재무 데이터(매출채권회전율 미흡)가 더해지면 FR-01이 함께 나온다', () => {
+  const sig = fromAssess(A.analyze(bank, resp({ FN04: 0, FN17: 0, FN18: 0, FN19: 0 }, {})));
+  const all = validateKb([fkb, frkb]);
+  const r0 = rank(all, sig, {});
+  assert.deepStrictEqual(r0.top.map((x) => x.causeId), ['FX-04']);
+  const fin = { blocked: false, ratios: [{ name: '매출채권회전율', value: 3, unit: '회', status: '미흡', rel: -50, benchmark: { value: 6 } }] };
+  const r1 = rank(all, [...sig, ...require('../src/diagnosis/signals').fromFinance(fin)], {});
+  const ids = r1.top.map((x) => x.causeId);
+  assert.ok(ids.includes('FX-04') && ids.includes('FR-01'));
+  assert.ok(r1.top.every((x) => x.strength !== '강'), '설문+비율 1개는 강이 아님');
+});
+
+test('재무 체계 원인도 설문만으로는 강이 되지 않는다', () => {
+  const sig = fromAssess(A.analyze(bank, resp(Object.fromEntries(FIDS.map((id) => [id, 0])), {})));
+  const r = rank(fkb, sig, { topN: 10 });
+  assert.strictEqual(r.top.length, 7);
+  assert.ok(r.top.every((x) => x.strength !== '강'));
+});
+
+test('선행 관계(재무): 월 결산(FN01)이 없는데 예산 대비 차이 설명(FN09)이 높으면 모순', () => {
+  const r = A.analyze(bank, resp({ FN01: 0, FN09: 3 }, {}, { FN09: '월간보고' }));
+  assert.ok(r.flagged.find((x) => x.id === 'FN09').flags.some((f) => f.type === 'chain'));
 });

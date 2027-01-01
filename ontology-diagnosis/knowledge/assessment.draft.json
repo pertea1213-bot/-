@@ -1027,7 +1027,10 @@
    "question": "월(또는 분기) 실적을 예산·전기와 비교해 차이를 설명하는가?",
    "priority": "필수",
    "action": "월간 실적-예산-전기 비교표와 차이 원인 기록",
-   "requirement": null
+   "requirement": null,
+   "requires": [
+    "FN01"
+   ]
   },
   {
    "id": "FN10",
@@ -1045,7 +1048,10 @@
    "question": "자금 입출금 계획과 실적을 주간 단위로 관리하는가?",
    "priority": "필수",
    "action": "주간 입출금 계획표와 실적 대조",
-   "requirement": null
+   "requirement": null,
+   "requires": [
+    "FN02"
+   ]
   },
   {
    "id": "FN12",
@@ -1081,7 +1087,10 @@
    "question": "견적 단가와 실제 원가를 비교해 손익을 사후 점검하는가?",
    "priority": "필수",
    "action": "수주 건별 견적 대비 실적 원가 비교",
-   "requirement": null
+   "requirement": null,
+   "requires": [
+    "FN14"
+   ]
   },
   {
    "id": "FN16",
@@ -1090,7 +1099,10 @@
    "question": "손익분기점과 고정비 수준을 파악하는가?",
    "priority": "권장",
    "action": "고정비·변동비 분해와 손익분기 매출 산출",
-   "requirement": null
+   "requirement": null,
+   "requires": [
+    "FN14"
+   ]
   },
   {
    "id": "FN17",
@@ -1108,7 +1120,10 @@
    "question": "장기 미수·부실 채권 판단과 대손 처리 기준이 있는가?",
    "priority": "권장",
    "action": "채권 연령 기준별 대손 검토 규칙",
-   "requirement": null
+   "requirement": null,
+   "requires": [
+    "FN17"
+   ]
   },
   {
    "id": "FN19",
@@ -1162,7 +1177,10 @@
    "question": "부채비율·이자보상 등 재무 안정성 지표를 정기 점검하는가?",
    "priority": "권장",
    "action": "핵심 재무 지표를 분기별로 점검",
-   "requirement": null
+   "requirement": null,
+   "requires": [
+    "FN01"
+   ]
   },
   {
    "id": "FN25",
