@@ -142,4 +142,4 @@ node bin/problem.js 불량.xlsx --kb kb.xlsx                           # 편집�
 ## 한국은행 기업경영분석 기준표
 
 `benchmarks/bok-2025.csv`는 한국은행 「2025년 기업경영분석」 PDF에서 `scripts/bok-benchmark.js`로 추출한 실제 통계입니다(전산업·제조업·비제조업, 대기업·중소기업).
-평균 10개 지표 + 중앙값 5개 지표(`--stat mean|median`). 평균은 일부 대기업에 좌우되므로 가능한 지표는 `--stat median`도 함께 보세요. 평균 숫자는 OCR로 읽었고 검증 방식은 `benchmarks/README.md`에 있습니다. 자세한 범위와 한계는 `benchmarks/README.md`.
+평균 13개 지표 + 중앙값 5개 지표(`--stat mean|median`). 평균은 일부 대기업에 좌우되므로 가능한 지표는 `--stat median`도 함께 보세요. 평균 숫자는 OCR로 읽었고 검증 방식은 `benchmarks/README.md`에 있습니다. 자세한 범위와 한계는 `benchmarks/README.md`.

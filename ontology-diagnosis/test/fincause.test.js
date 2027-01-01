@@ -65,3 +65,28 @@ test('재무 KB 엑셀 왕복(ratio·pattern 트리거 포함)이 동일하다',
   assert.deepStrictEqual(back.causes.map((c) => c.triggers), kb.causes.map((c) => c.triggers));
   assert.deepStrictEqual(back.causes.map((c) => c.problemTypes), kb.causes.map((c) => c.problemTypes));
 });
+
+test('새 비율(당좌비율·총자산순이익률·자기자본순이익률)이 계산되고 원인 후보로 이어진다', async () => {
+  const { compute } = require('../src/finance/ratios');
+  const v = (cur, prior = null) => ({ cur, prior });
+  const r = compute({ 유동자산: v(60), 재고자산: v(20), 유동부채: v(40), 당기순이익: v(-2), 자산총계: v(100, 80), 자본총계: v(40, 40) }, 'avg');
+  const by = Object.fromEntries(r.map((x) => [x.name, x]));
+  assert.strictEqual(by.당좌비율.value, 100);
+  assert.strictEqual(by.총자산순이익률.value, -2.22);
+  assert.strictEqual(by.자기자본순이익률.value, -5);
+  const kb = await loadKbFile(KB);
+  const top = rank(kb, fromFinance(rep([R('당좌비율', 60, '미흡'), R('총자산순이익률', -2, '미흡'), R('자기자본순이익률', -5, '미흡')])), {}).top.map((h) => h.causeId);
+  for (const id of ['FR-05', 'FR-03', 'FR-06']) assert.ok(top.includes(id), id);
+});
+
+test('기준표에 들어 있는 모든 지표는 도구가 계산하는 비율이며 주의·미흡일 때 가설 문구가 있다(누락 시 실행 중 오류)', async () => {
+  const { DEFS } = require('../src/finance/ratios');
+  const { loadBenchmark, compare } = require('../src/finance/benchmark');
+  const bench = await loadBenchmark(path.join(__dirname, '..', 'benchmarks', 'bok-2025.csv'));
+  const names = new Set(DEFS.map((d) => d.name));
+  const unused = [...new Set(bench.map((b) => b.metric))].filter((m) => !names.has(m));
+  assert.deepStrictEqual(unused, [], '계산하지 않는 지표가 기준표에 남아 있음');
+  const rows = DEFS.map((d) => ({ name: d.name, value: d.better === 'high' ? -1000 : 100000, unit: d.unit, better: d.better, formula: '', basis: '기말' }));
+  const sel = bench.filter((b) => b.industry === '전산업' && b.size === '종합' && Number.isFinite(b.value));
+  assert.doesNotThrow(() => compare(rows, sel));
+});

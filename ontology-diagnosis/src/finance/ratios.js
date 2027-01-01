@@ -7,9 +7,12 @@ const DEFS = [
   { name: '총자산회전율', unit: '회', better: 'high', need: ['매출액', '자산총계'], avg: '자산총계', f: (v) => v.매출액 / v.자산총계, formula: '매출액 ÷ 자산총계' },
   { name: '부채비율', unit: '%', better: 'low', need: ['부채총계', '자본총계'], f: (v) => (v.부채총계 / v.자본총계) * 100, formula: '부채총계 ÷ 자본총계 × 100', positive: ['자본총계'] },
   { name: '유동비율', unit: '%', better: 'high', need: ['유동자산', '유동부채'], f: (v) => (v.유동자산 / v.유동부채) * 100, formula: '유동자산 ÷ 유동부채 × 100' },
+  { name: '당좌비율', unit: '%', better: 'high', need: ['유동자산', '재고자산', '유동부채'], f: (v) => ((v.유동자산 - v.재고자산) / v.유동부채) * 100, formula: '(유동자산 − 재고자산) ÷ 유동부채 × 100' },
   { name: '자기자본비율', unit: '%', better: 'high', need: ['자본총계', '자산총계'], f: (v) => (v.자본총계 / v.자산총계) * 100, formula: '자본총계 ÷ 자산총계 × 100' },
   { name: '매출액영업이익률', unit: '%', better: 'high', need: ['영업이익', '매출액'], f: (v) => (v.영업이익 / v.매출액) * 100, formula: '영업이익 ÷ 매출액 × 100' },
   { name: '매출액순이익률', unit: '%', better: 'high', need: ['당기순이익', '매출액'], f: (v) => (v.당기순이익 / v.매출액) * 100, formula: '당기순이익 ÷ 매출액 × 100' },
+  { name: '총자산순이익률', unit: '%', better: 'high', need: ['당기순이익', '자산총계'], avg: '자산총계', f: (v) => (v.당기순이익 / v.자산총계) * 100, formula: '당기순이익 ÷ 자산총계 × 100' },
+  { name: '자기자본순이익률', unit: '%', better: 'high', need: ['당기순이익', '자본총계'], avg: '자본총계', f: (v) => (v.당기순이익 / v.자본총계) * 100, formula: '당기순이익 ÷ 자본총계 × 100', positive: ['자본총계'] },
   { name: '이자보상배율', unit: '배', better: 'high', need: ['영업이익', '이자비용'], f: (v) => v.영업이익 / v.이자비용, formula: '영업이익 ÷ 이자비용' },
   { name: '매출액증가율', unit: '%', better: 'high', need: ['매출액'], growth: '매출액', formula: '(당기 매출액 ÷ 전기 매출액 − 1) × 100' },
 ];
