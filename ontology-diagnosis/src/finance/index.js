@@ -2,6 +2,7 @@
 const { readStatements } = require('./statements');
 const { compute, integrity } = require('./ratios');
 const { select, compare, byStat } = require('./benchmark');
+const D = require('./decompose');
 
 const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 const NOTICE = '이 결과는 제공된 재무제표와 기준표만으로 계산한 참고 자료이며 공식 평가·감정·회계감사가 아닙니다. 외부에 제출할 때는 입력 자료, 기준표 출처·기준연도, 산식과 계산 기준(기말/평균)을 함께 밝히고, 제출처의 요건에 맞는 자격 있는 기관의 확인이 필요한지 먼저 확인하세요. "가설"로 표시된 항목은 원인이 확정된 것이 아니라 검증 대상입니다.';
@@ -40,6 +41,7 @@ function run(docs, bench, { industry, size, method = 'avg', stat = 'mean' } = {}
     unmapped: st.unmapped.map((u) => `${u.sheet}: ${u.label} (${u.cur})`),
     ratios: cmp.rows.map((r) => ({ name: r.name, formula: r.formula, basis: r.basis, unit: r.unit, value: r.value, skipped: r.skipped, status: r.status, rel: r.rel, unstable: r.unstable, benchmark: r.benchmark && { value: r.benchmark.value, year: r.benchmark.year, source: r.benchmark.source, formula: r.benchmark.formula } })),
     debt: debtFacts(st, ratios),
+    decomposition: blocked ? null : D.decompose(st.lines, st.values),
     hypotheses: cmp.hypotheses, unusedBenchmarkMetrics: cmp.unusedMetrics,
   };
 }
@@ -52,6 +54,7 @@ function toMarkdown(r) {
   L.push('', `- 비교 기준: ${r.benchmark.industry} / ${r.benchmark.size}${r.benchmark.stat === 'median' ? ' / 중앙값 기준' : ' / 평균 기준'}${r.benchmark.years.length ? ` / ${r.benchmark.years.join(',')}년` : ''}${r.benchmark.sources.length ? ` / 출처: ${r.benchmark.sources.join(', ')}` : ''}`, `- 계산 기준: ${r.method === 'avg' ? '기초·기말 평균(전기 값이 있을 때), 없으면 기말' : '기말'}`, '', '## 비율');
   for (const x of r.ratios) L.push(`- ${x.name}: ${x.value === null ? `계산 안 함 (${x.skipped || '검증 필요'})` : `${x.value}${x.unit} [${x.basis}]`}${x.benchmark ? ` vs 기준 ${x.benchmark.value}${x.unit} → **${x.status}** (유리한 방향 기준 ${x.rel}%${x.unstable ? ', 기준이 0에 가까워 상대 차이는 참고용' : ''})` : ''}  _산식: ${x.formula}_`);
   if (r.debt) L.push('', '## 부채 구성 (계정 이름으로 찾은 값 — 사람이 확인하세요)', `- 차입금·사채 합계 ${r.debt.borrowings} (부채총계의 ${r.debt.shareOfLiabilities}%)${r.debt.related ? `, 그중 주주·임원 등으로 표기된 항목 ${r.debt.related} (${r.debt.relatedShareOfBorrowings}%)` : ''}${r.debt.impliedRatePct !== null ? `, 이자비용 ÷ 평균 차입금 ≈ ${r.debt.impliedRatePct}%` : ''}`, ...r.debt.rows.map((x) => `  - ${x}`));
+  if (r.decomposition) L.push('', D.toMarkdown(r.decomposition));
   L.push('', '## 검증할 가설');
   if (!r.hypotheses.length) L.push('- 없음');
   for (const h of r.hypotheses) L.push(`- [${h.status}] ${h.metric}: ${h.hypothesis}\n  - 근거: ${h.evidence}\n  - 검증: ${h.verify}`);
@@ -84,6 +87,7 @@ table{width:100%;border-collapse:collapse;background:#fff;margin-bottom:12px}th,
 ${r.blocked ? '<div class="note err"><b>입력 검증 오류로 비율 비교와 가설을 생성하지 않았습니다.</b></div>' : ''}
 <h2>비율</h2><table><tr><th>지표</th><th>회사</th><th>기준</th><th>판정</th></tr>${rows}</table>
 ${r.debt ? `<h2>부채 구성 <small>(계정 이름으로 찾은 값 — 사람이 확인하세요)</small></h2><p>차입금·사채 합계 <b>${r.debt.borrowings}</b> (부채총계의 ${r.debt.shareOfLiabilities}%)${r.debt.related ? `, 그중 주주·임원 등으로 표기된 항목 ${r.debt.related} (${r.debt.relatedShareOfBorrowings}%)` : ''}${r.debt.impliedRatePct !== null ? `, 이자비용 ÷ 평균 차입금 ≈ ${r.debt.impliedRatePct}%` : ''}<br><small>${r.debt.rows.map(esc).join(' · ')}</small></p>` : ''}
+${r.decomposition ? `<pre style="white-space:pre-wrap;background:#fff;padding:10px">${esc(D.toMarkdown(r.decomposition))}</pre>` : ''}
 <h2>검증할 가설 (${r.hypotheses.length}건)</h2>${r.hypotheses.length ? `<table><tr><th>상태</th><th>지표</th><th>가설과 근거</th><th>검증 방법</th></tr>${hyp}</table>` : '<p>없음</p>'}
 ${dg}
 <h2>계정 매핑 — 사람이 확인하세요</h2><table><tr><th>원본 계정</th><th>표준 계정</th><th>당기</th><th>전기</th><th>위치</th></tr>${map}</table>

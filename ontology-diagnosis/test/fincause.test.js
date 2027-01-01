@@ -91,3 +91,47 @@ test('기준표에 들어 있는 모든 지표는 도구가 계산하는 비율�
   const sel = bench.filter((b) => b.industry === '전산업' && b.size === '종합' && Number.isFinite(b.value));
   assert.doesNotThrow(() => compare(rows, sel));
 });
+
+// ───── 손익 증감 분해 ─────
+const { decompose } = require('../src/finance/decompose');
+const ln = (sheet, rows) => rows.map(([label, cur, prior, roman], i) => ({ label, key: label.normalize('NFKC').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ''), roman: !!roman, cur, prior, sheet, order: i }));
+const IS_ = ln('is', [['매출액', 1000, 1200, 1], ['매출원가', 900, 1000, 1], ['매출총이익', 100, 200, 1], ['판매비와관리비', 70, 40, 1], ['급여', 30, 30], ['차량유지비', 30, 2], ['복리후생비', 10, 8], ['영업이익', 30, 160, 1], ['영업외수익', 5, 1, 1], ['영업외비용', 15, 10, 1], ['법인세등', 2, 15, 1], ['당기순이익', 18, 136, 1]]);
+const BS_ = ln('bs', [['현금및현금성자산', 10, 100], ['유동부채', 100, 400, 1], ['자산총계', 1000, 900, 1], ['장기차입금', 300, 100]]);
+
+test('증감 분해: 영업이익 변화가 규모·마진·판관비로 나뉘고 합이 보고값과 일치', () => {
+  const d = decompose([...IS_, ...BS_]);
+  assert.ok(d.available);
+  const sum = d.operating.bridge.reduce((a, b) => a + b.delta, 0);
+  assert.strictEqual(d.operating.delta, -130);
+  assert.ok(Math.abs(sum - -130) <= 1, `합계 ${sum}`);
+  assert.strictEqual(d.operating.bridge[2].delta, -30, '판관비 +30 → 영업이익 −30');
+  assert.ok(!d.warnings.some((w) => /다릅니다/.test(w)));
+});
+
+test('증감 분해: 순이익 단계 합계 일치, 판관비 항목은 변동 큰 순과 기여도', () => {
+  const d = decompose([...IS_, ...BS_]);
+  assert.strictEqual(d.net.unexplained, 0);
+  assert.strictEqual(d.sgaItems[0].label, '차량유지비');
+  assert.strictEqual(d.sgaItems[0].delta, 28);
+  assert.strictEqual(d.sgaItems[0].shareOfSgaChangePct, 93.3);
+  assert.ok(!d.sgaItems.some((x) => x.label === '판매비와관리비' || x.label === '영업이익'), '합계·손익 행은 항목에서 제외');
+});
+
+test('증감 분해: 현금 급감·유동부채 급감·큰 변동 계정 경고', () => {
+  const d = decompose([...IS_, ...BS_]);
+  const f = d.balance.flags.join(' ');
+  assert.ok(f.includes('현금성 자산이 90% 감소') && f.includes('유동부채의 10%') && f.includes('유동부채가 75% 감소'));
+  assert.ok(d.balance.bigMovers.some((x) => x.label === '장기차입금'));
+});
+
+test('증감 분해: 전기 금액이 없거나 손익계산서가 없으면 하지 않고 이유를 알린다', () => {
+  assert.strictEqual(decompose(BS_).available, false);
+  const noPrior = IS_.map((l) => ({ ...l, prior: null }));
+  assert.strictEqual(decompose(noPrior).available, false);
+  assert.ok(decompose(noPrior).warnings.length);
+});
+
+test('증감 분해: 분해 합계가 보고 영업이익과 다르면 경고(인식 오류를 숨기지 않음)', () => {
+  const bad = IS_.map((l) => (l.label === '판매비와관리비' ? { ...l, cur: 50 } : l));
+  assert.ok(decompose([...bad, ...BS_]).warnings.some((w) => /다릅니다/.test(w)));
+});

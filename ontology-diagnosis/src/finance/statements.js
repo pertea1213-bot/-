@@ -45,6 +45,7 @@ function readStatements(docs) {
   const values = {};
   const unmapped = [], ambiguous = [], warnings = [], approx = [];
   const units = new Set();
+  const lines = []; // 모든 행(당기·전기 금액이 있는 것) — 증감 분해용
   const debt = []; // 재무상태표의 차입금·사채 행(회사별 계정 이름이 달라 표준 계정으로 묶지 않고 사실 확인용으로만 모은다)
   let tables = 0;
   for (const d of docs) {
@@ -83,6 +84,7 @@ function readStatements(docs) {
         else { const nums = r.slice(li + 1).map(parseNum).filter((x) => x !== null); cur = nums[0] ?? null; prior = nums[1] ?? null; }
         if (cur === null) continue;
         used++;
+        lines.push({ label: label.replace(/(?<=[가-힣])\s+(?=[가-힣])/g, '').replace(/\s+/g, ' ').trim(), key: normLabel(label), roman: /^\s*[ⅠⅡⅢⅣⅤⅥⅦⅧⅨⅩ]+\s*[.)]/u.test(label), cur, prior, sheet: t.sheet, order: lines.length });
         if (DEBT_RE.test(label.replace(/\s+/g, '')) && !/총계|합계|이자|충당|비용|수익/.test(label.replace(/\s+/g, ''))) tblDebt.push({ label: label.replace(/\s+/g, ' ').trim(), cur, prior, related: RELATED_RE.test(label.replace(/[\s.·,/]+/g, '')) });
         const hit = LOOKUP.get(normLabel(label));
         if (!hit) { unmapped.push({ label, cur, sheet: t.sheet }); continue; }
@@ -99,7 +101,7 @@ function readStatements(docs) {
     }
   }
   if (!tables) warnings.push('재무제표로 읽을 수 있는 표(csv/xlsx)가 없습니다. PDF는 표 추출 오류 위험이 커서 지원하지 않습니다 — 엑셀로 변환해 입력하세요.');
-  return { values, unmapped, ambiguous, approx, units: [...units], warnings, debt };
+  return { values, unmapped, ambiguous, approx, units: [...units], warnings, debt, lines };
 }
 
 module.exports = { readStatements, parseNum, ACCOUNTS };
