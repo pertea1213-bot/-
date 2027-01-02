@@ -32,3 +32,13 @@ test('기술가치 = 유효수명 안의 현금흐름 현재가치 × 기여도;
   assert.ok(r.warnings.some((w) => w.includes('초과분')));
   assert.ok(techValue({ life, factor, cashflows: [1] }).errors.length);
 });
+
+test('로열티공제법: 로열티 절감액의 현재가치 × 조정계수, 수명은 내림, 입력 누락은 오류', () => {
+  const { royaltyReliefValue, LIFE_FACTORS } = require('../src/valuation/techvalue');
+  assert.strictEqual(LIFE_FACTORS.기술요인.length + LIFE_FACTORS.시장요인.length, 10);
+  const r = royaltyReliefValue({ sales: [1000, 1000, 1000], royaltyRate: 0.03, discountRate: 0.1, adjustment: 1.1, life: { effectiveLife: 2.9, errors: [] } });
+  assert.strictEqual(r.horizon, 2);
+  assert.ok(Math.abs(r.baseValue - (30 / 1.1 + 30 / 1.21)) < 1e-9);
+  assert.ok(Math.abs(r.techValue - r.baseValue * 1.1) < 1e-9);
+  assert.ok(royaltyReliefValue({ sales: [1] }).errors.length);
+});

@@ -62,4 +62,27 @@ function techValue({ life, factor, cashflows, discountRate, investYears = 0, mid
   return { errors: [], warnings, horizon, businessValue, techFactor: factor.factor, techValue: value };
 }
 
-module.exports = { economicLife, techFactor, techValue };
+/** 기술수명 영향요인 10개(교재 화면의 항목명). 0 = 보통, 우위면 가점·열위면 감점. */
+const LIFE_FACTORS = {
+  기술요인: ['대체기술 출현가능성', '기술적 우월성', '유사·경쟁기술의 존재(수)', '모방 용이성', '권리 범위'],
+  시장요인: ['시장 집중도(주도기업 존재)', '시장경쟁의 변화', '시장경쟁성', '예상 시장점유율', '신제품 출현빈도'],
+};
+
+/**
+ * 로열티공제(면제)법 변형: 기술가치 = Σ 로열티율×매출액/(1+r)^t × 조정계수. DCF와 달리 현금흐름 대신 로열티 절감액을 쓴다.
+ * 로열티율은 유사 거래사례·업종 통계에서 사용자가 정해 출처와 함께 넣고, 조정계수는 기술성·시장성·사업성 평점으로 사용자가 정한다.
+ */
+function royaltyReliefValue({ sales, royaltyRate, discountRate, adjustment, life, mid = false }) {
+  const errs = [], warnings = [];
+  need(royaltyRate, '로열티율', errs); need(discountRate, '할인율', errs); need(adjustment, '조정계수', errs);
+  if (!Array.isArray(sales) || !sales.length) errs.push('매출액이 필요합니다');
+  if (!life || life.errors?.length) errs.push('경제적 수명 계산이 먼저 필요합니다');
+  if (errs.length) return { errors: errs };
+  const horizon = Math.floor(life.effectiveLife); // 교재 화면: 적용기간 8.22년 → 유효수명 8년(내림)
+  if (sales.length < horizon) warnings.push(`매출액 ${sales.length}년치가 수명 ${horizon}년보다 짧다`);
+  const saved = sales.slice(0, horizon).map((x) => x * royaltyRate);
+  const base = pv(saved, discountRate, mid);
+  return { errors: [], warnings, horizon, royaltySaved: saved, baseValue: base, adjustment, techValue: base * adjustment };
+}
+
+module.exports = { economicLife, techFactor, techValue, royaltyReliefValue, LIFE_FACTORS };
