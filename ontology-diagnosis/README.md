@@ -256,3 +256,13 @@ node bin/onto.js confirm cand.json REC-0001,REC-0002 --by 담당자 --at 2026-02
 node bin/onto.js input cand.json
 ```
 현재 입력 형식은 재무제표뿐입니다(불량 CSV 등은 미구현).
+
+### P3 진단 엔진 (초안)
+`src/onto/diagnose.js`: 그래프 → **정합성 위반 · 표준 격차 · 패턴 일치** → 가설(위치, 근거 사슬, 반례, 확인 질문, 개선 방향, 강도 상한).
+- 강도는 확률이 아니라 근거 사슬의 **가장 약한 증거상태**가 정하는 상한입니다(관측·승인만 강, 미확인·가정 끼면 중, 계획·가상시험 끼면 약).
+- "관계가 없다"는 발견은 부재 자체가 미확인이므로 **최대 중, 확정 아님**입니다.
+- 승인 범위가 문장형이면(대상 목록 `scopeIds` 없음) 범위 밖이라고 단정하지 않습니다.
+- 패턴(`knowledge/onto/patterns.draft.json` 3개)과 표준(`standard-quality-action.draft.json`)은 제가 쓴 **초안·미승인**입니다. 귀하의 표준 모델이 오면 같은 형식으로 교체합니다.
+```
+node bin/onto.js diagnose 그래프.json --standard knowledge/onto/standard-quality-action.draft.json
+```

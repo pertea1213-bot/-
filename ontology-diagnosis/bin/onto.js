@@ -5,7 +5,7 @@ const { load } = require('../src/onto/model');
 const { validate } = require('../src/onto/validate');
 const { loadDomain, coverageMarkdown } = require('../src/onto/seed');
 const [cmd, arg, ...rest] = process.argv.slice(2);
-const usage = () => { console.error('사용법:\n  onto.js model                  상위 모델 요약\n  onto.js coverage <FDE 폴더>    FDE v6 사례 수용 점검\n  onto.js validate <그래프.json> 사례 그래프 검증\n  onto.js ingest <재무제표...> --out <후보.json> [--company 이름]  결산서를 후보 그래프(전부 미확인)로\n  onto.js confirm <후보.json> <id,id,...> --by 이름 --at YYYY-MM-DD [--source 위치] [--out 파일]\n  onto.js input <그래프.json>   판단 입력(확정분)과 제외 사유 요약'); process.exit(2); };
+const usage = () => { console.error('사용법:\n  onto.js model                  상위 모델 요약\n  onto.js coverage <FDE 폴더>    FDE v6 사례 수용 점검\n  onto.js validate <그래프.json> 사례 그래프 검증\n  onto.js ingest <재무제표...> --out <후보.json> [--company 이름]  결산서를 후보 그래프(전부 미확인)로\n  onto.js confirm <후보.json> <id,id,...> --by 이름 --at YYYY-MM-DD [--source 위치] [--out 파일]\n  onto.js diagnose <그래프.json> [--standard 파일.json]  진단(위반·격차·패턴→가설)\n  onto.js input <그래프.json>   판단 입력(확정분)과 제외 사유 요약'); process.exit(2); };
 try {
   const M = load();
   if (cmd === 'model') {
@@ -45,6 +45,11 @@ try {
     const r = confirm(g, ids, { by: opt('--by'), at: opt('--at'), source: opt('--source') });
     fs.writeFileSync(opt('--out') || arg, JSON.stringify(r, null, 1));
     console.log(`${ids.length}건 확정`);
+  } else if (cmd === 'diagnose') {
+    const D = require('../src/onto/diagnose');
+    const i = process.argv.indexOf('--standard');
+    const stds = i > 0 ? [JSON.parse(fs.readFileSync(process.argv[i + 1], 'utf8'))] : [];
+    process.stdout.write(D.toMarkdown(D.diagnose(JSON.parse(fs.readFileSync(arg, 'utf8')), M, { standards: stds })));
   } else if (cmd === 'input') {
     const { judgementInput } = require('../src/onto/ingest');
     const j = judgementInput(JSON.parse(fs.readFileSync(arg, 'utf8')));
