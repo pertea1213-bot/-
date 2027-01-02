@@ -40,7 +40,7 @@ const vm = require('vm');
 function loadEngine() { const g = {}; g.globalThis = g; vm.createContext(g); vm.runInContext(read('engine.js'), g); return g.Diag; }
 
 test('웹 엔진 번들이 최신이다(src가 바뀌면 npm run web:build)', () => {
-  const DATA = ['engine.js', 'data/bok-2025.csv', 'data/finance-causes.json', 'data/assessment.json', 'data/onto-model.json', 'data/onto-patterns.json', ...['quality', 'production', 'finance', 'hr', 'marketing'].map((k) => `data/kb-${k}-assess.json`)];
+  const DATA = ['engine.js', 'data/bok-2025.csv', 'data/finance-causes.json', 'data/assessment.json', 'data/onto-model.json', 'data/onto-patterns.json', 'data/recovery-sample.json', ...['quality', 'production', 'finance', 'hr', 'marketing'].map((k) => `data/kb-${k}-assess.json`)];
   const before = DATA.map(read);
   require('child_process').execFileSync('node', [path.join(W, 'build-engine.js')], { stdio: 'pipe' });
   const after = DATA.map(read);
@@ -132,4 +132,14 @@ test('워크벤치: 외부로 요청하지 않고, 브라우저 번들의 온톨
     const dn = require('../src/onto/diagnose').diagnose(g, require('../src/onto/model').load(), { patterns: pats });
     assert.deepStrictEqual(J(D.Onto.diagnose(b.graph, M, { patterns: pats }).findings.map((f) => [f.code, f.strength, f.confirmed])), J(dn.findings.map((f) => [f.code, f.strength, f.confirmed])));
   }
+});
+
+test('웹 엔진이 기업회생·기술가치·경쟁력 계산을 내보내고, 계산 도구 페이지가 캐시 목록에 있다', () => {
+  const D = loadEngine();
+  const model = JSON.parse(read('data/recovery-sample.json'));
+  const r = D.Onto.recovery(model);
+  assert.ok(r.res.compare.gcAhead && r.graph.nodes.length > 10);
+  assert.ok(D.TechValue.economicLife({ tct: 10, factorScores: Array(10).fill(0), yearsSinceRegistration: 1, legalRemainingYears: 20 }).effectiveLife === 9);
+  assert.ok(D.Competitiveness.percentileScore(5, [1, 2, 3, 4, 6, 7]).score > 0);
+  assert.ok(/tools\.html/.test(read('sw.js')) && fs.existsSync(path.join(W, 'tools.html')));
 });

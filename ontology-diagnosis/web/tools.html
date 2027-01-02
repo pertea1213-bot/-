@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>계산 도구 — 기업회생 진로제시·기술가치평가</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#0a6a78">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans+KR:wght@400;500;600;700&family=Noto+Serif+KR:wght@600;800&display=swap">
+<link rel="stylesheet" href="theme.css">
+<style>
+:root{--ink2:var(--ink-2);--bg:var(--paper);--card:var(--surface);--acc:var(--accent)}
+*{box-sizing:border-box}
+body{margin:0;font:15px/1.6 var(--f-body);color:var(--ink);background:var(--bg);word-break:keep-all;overflow-wrap:break-word}
+a{color:var(--acc)} .wrap{max-width:1040px;margin:0 auto;padding:0 20px}
+h1{font-size:clamp(24px,4vw,32px);letter-spacing:-.03em;line-height:1.25;margin:28px 0 8px} h2{font-size:19px;margin:0 0 10px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:20px;margin:16px 0}
+.note{background:var(--accent-soft);border-left:4px solid var(--acc);padding:10px 14px;border-radius:8px;font-size:14px;margin:12px 0}
+.warn{background:var(--warn-soft);border-left-color:var(--warn,#b45309)}
+textarea{width:100%;min-height:190px;font:13px/1.5 var(--f-mono);padding:10px;border:1px solid var(--line);border-radius:8px;background:var(--paper);color:var(--ink)}
+input[type=text]{padding:7px 9px;border:1px solid var(--line);border-radius:7px;font:inherit;width:130px;background:var(--surface);color:var(--ink)}
+label{display:block;font-size:12.5px;font-weight:700;color:var(--mute);margin-bottom:3px}
+.row{display:flex;gap:12px;flex-wrap:wrap;align-items:flex-end;margin:10px 0}
+.btn{padding:10px 18px;border-radius:9px;font-weight:700;border:1px solid var(--acc);background:var(--acc);color:var(--accent-ink);font:700 15px inherit;font-family:inherit;cursor:pointer}
+.btn.ghost{background:transparent;color:var(--acc)}
+.btn:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+table{width:100%;border-collapse:collapse;font-size:14px;margin:8px 0} th,td{border-bottom:1px solid var(--line);padding:6px 8px;text-align:left} td.num{text-align:right;font-variant-numeric:tabular-nums}
+.f{border:1px solid var(--line);border-radius:10px;padding:10px 14px;margin:10px 0} .f h3{font-size:15px;margin:0 0 4px} .k{font-size:12px;background:var(--accent-soft);padding:1px 7px;border-radius:99px;margin-right:6px}
+.hint{color:var(--mute);font-size:13px}
+header.top{border-bottom:1px solid var(--line);background:var(--surface)} header.top .wrap{display:flex;gap:18px;align-items:center;padding:12px 20px} header.top nav{display:flex;gap:14px;margin-left:auto;font-size:14px} .brand{font-weight:700;text-decoration:none}
+</style>
+</head>
+<body>
+<header class="top"><div class="wrap"><a class="brand" href="index.html">온톨로지 진단 플랫폼</a><nav aria-label="주 메뉴"><a href="index.html">소개</a><a href="app.html">진단 앱</a><a href="onto.html">워크벤치</a></nav></div></header>
+<main class="wrap">
+<h1>계산 도구</h1>
+<div class="note"><b>입력은 이 브라우저 안에서만 계산됩니다</b>(서버로 보내지 않음). 할인율·로열티율·점수 등 가정에는 <b>기본값이 없으며</b>, 아래 예시는 가상 숫자입니다. 결과는 근거 없는 가정 위의 계산이므로 외부 제출 전에 사람이 검토해야 합니다.</div>
+
+<div class="card" id="rec">
+  <h2>기업회생 진로제시 — 청산가치·계속기업가치·차입금·방어기간</h2>
+  <p class="hint">모델(JSON)을 붙여 넣으면 청산가치, 5년 추정 현금흐름의 계속기업가치, 적정차입금, 매출 50·70·100% 시나리오의 차입금 방어기간, 검산 결과, 패턴 기반 원인 가설을 보입니다. 금액 단위는 입력과 같습니다.</p>
+  <textarea id="rjson" spellcheck="false" aria-label="기업회생 모델 JSON"></textarea>
+  <div class="row"><button class="btn" id="rrun" type="button">계산</button><button class="btn ghost" id="rsample" type="button">가상 예시 넣기</button></div>
+  <div id="rout"></div>
+</div>
+
+<div class="card" id="tv">
+  <h2>기술가치평가 — 경제적 수명·기술기여도·현금흐름 현재가치</h2>
+  <p class="hint">기술가치 = (추정기간 현금흐름의 현재가치) × 기술기여도. 기술기여도 = 산업기술요소 × 개별기술강도. 숫자는 모두 직접 넣어야 하며 비율은 % 단위가 아니라 소수로 넣습니다(예: 9% → 0.09).</p>
+  <div class="row">
+    <div><label for="t-tct">TCT(인용특허수명, 년)</label><input id="t-tct" type="text" inputmode="decimal"></div>
+    <div><label for="t-sc">수명 영향요인 평점(쉼표로 10개)</label><input id="t-sc" type="text" style="width:260px" placeholder="0,0,1,0,-1,0,1,1,0,0"></div>
+    <div><label for="t-yr">등록 후 경과년수</label><input id="t-yr" type="text" inputmode="decimal"></div>
+    <div><label for="t-leg">법적 잔존기간(년)</label><input id="t-leg" type="text" inputmode="decimal"></div>
+  </div>
+  <div class="row">
+    <div><label for="t-ind">산업기술요소</label><input id="t-ind" type="text" inputmode="decimal"></div>
+    <div><label for="t-ts">기술성 점수(소수)</label><input id="t-ts" type="text" inputmode="decimal"></div>
+    <div><label for="t-bs">사업성 점수(소수)</label><input id="t-bs" type="text" inputmode="decimal"></div>
+    <div><label for="t-tw">기술성 가중치</label><input id="t-tw" type="text" inputmode="decimal" value="1"></div>
+    <div><label for="t-bw">사업성 가중치</label><input id="t-bw" type="text" inputmode="decimal" value="1"></div>
+  </div>
+  <div class="row">
+    <div><label for="t-r">할인율</label><input id="t-r" type="text" inputmode="decimal"></div>
+    <div><label for="t-inv">사업화 투자기간(년)</label><input id="t-inv" type="text" inputmode="decimal" value="0"></div>
+    <div style="flex:1;min-width:260px"><label for="t-cf">연도별 순현금흐름(쉼표로)</label><input id="t-cf" type="text" style="width:100%" placeholder="-100,120,180,250"></div>
+  </div>
+  <div class="row"><button class="btn" id="trun" type="button">계산</button><button class="btn ghost" id="tsample" type="button">가상 예시 넣기</button></div>
+  <div id="tout"></div>
+</div>
+<p class="hint">이 도구의 식은 사용자가 제공한 교육 자료의 논리를 옮긴 것이며, 기준값 표(산업기술요소·위험프리미엄·로열티율)는 들어 있지 않습니다. 근거 자료와 검증 범위는 저장소의 docs 폴더에 있습니다.</p>
+</main>
+<script src="engine.js"></script>
+<script>
+(function(){
+  'use strict';
+  var $=function(i){return document.getElementById(i)};
+  var esc=function(s){return String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;')};
+  var n0=function(x){return Math.round(x).toLocaleString('ko-KR')};
+  var P=null;
+  function loadKb(){if(P)return Promise.resolve(P);return Promise.all([fetch('data/onto-model.json').then(function(r){return r.json()}),fetch('data/onto-patterns.json').then(function(r){return r.json()})]).then(function(a){P={M:Diag.Onto.model(a[0]),patterns:a[1].patterns};return P})}
+  $('rsample').addEventListener('click',function(){fetch('data/recovery-sample.json').then(function(r){return r.text()}).then(function(t){$('rjson').value=JSON.stringify(JSON.parse(t),null,1)})});
+  $('rrun').addEventListener('click',function(){
+    var out=$('rout'),m;
+    try{m=JSON.parse($('rjson').value)}catch(e){out.innerHTML='<div class="note warn">JSON을 읽지 못했습니다: '+esc(e.message)+'</div>';return}
+    var r;try{r=Diag.Onto.recovery(m,null,{company:'대상 기업',file:'브라우저 입력'})}catch(e){out.innerHTML='<div class="note warn">계산하지 못했습니다: '+esc(e.message)+'</div>';return}
+    var R=r.res,L=R.liquidation,G=R.goingConcern,K=R.compare,h='<table><tbody>';
+    h+='<tr><td>청산가치 / 부채</td><td class="num">'+n0(L.liquidationValue)+' / '+n0(L.debt)+'</td></tr>';
+    h+='<tr><td>계속기업가치(영구가치 비중 '+G.tvSharePct+'%)</td><td class="num">'+n0(G.ev)+'</td></tr>';
+    h+='<tr><td>판단</td><td class="num">'+(K.gcAhead?'계속기업가치 우위':'청산가치 우위')+'</td></tr>';
+    if(R.affordableDebt)h+='<tr><td>적정차입금 / 기존 차입금</td><td class="num">'+n0(R.affordableDebt.affordable)+' / '+n0(R.affordableDebt.existing)+'</td></tr>';
+    (R.defense||[]).forEach(function(d){h+='<tr><td>방어기간 (매출 '+Math.round(d.scenario*100)+'%)</td><td class="num">'+(d.survivesHorizon?'36개월 이상':d.defenseMonths+'개월')+'</td></tr>'});
+    h+='</tbody></table>';
+    (R.audit||[]).forEach(function(a){h+='<div class="note warn">검산 ['+esc(a.code)+'] '+esc(a.message)+'</div>'});
+    (L.warnings||[]).forEach(function(w){h+='<div class="note warn">'+esc(w)+'</div>'});
+    out.innerHTML=h+'<p class="hint">원인 가설을 찾는 중…</p>';
+    loadKb().then(function(p){
+      var dx=Diag.Onto.diagnose(r.graph,p.M,{patterns:p.patterns});var f='';
+      dx.findings.forEach(function(x){f+='<div class="f"><h3><span class="k">'+esc(x.kind)+'</span>'+esc(x.title)+'</h3><div>가능한 원인: '+esc(x.cause||'')+'</div><div class="hint">반례: '+esc(x.counter||'')+'</div></div>'});
+      out.innerHTML=h+'<h3>원인 가설 (모두 가설이며 패턴·임계값은 검증되지 않은 초안)</h3>'+(f||'<div class="note">발견 없음 — 자료나 패턴이 부족한 것일 수 있어 "문제 없음"으로 읽지 마세요.</div>')+'<p class="hint">산출 '+r.graph.nodes.filter(function(x){return x.type==="judgement"}).length+'건·가정 '+r.graph.nodes.filter(function(x){return x.type==="claim"}).length+'건은 전부 "미확인" 상태입니다. 할인율 근거가 없으면 결과를 외부에 제출하지 마세요.</p>';
+    });
+  });
+  var num=function(id){var v=$(id).value.trim().replace(/,/g,'');return v===''?NaN:Number(v)};
+  var list=function(id){var s=$(id).value.trim();return s===''?[]:s.split(/[,\s]+/).map(Number)};
+  $('tsample').addEventListener('click',function(){var v={'t-tct':'10','t-sc':'1,0,1,0,0,0,0,0,0,0','t-yr':'2','t-leg':'12','t-ind':'0.2','t-ts':'0.34','t-bs':'0.39','t-tw':'1','t-bw':'1','t-r':'0.1','t-inv':'0','t-cf':'-100,120,180,250,250,250,250,250,250'};Object.keys(v).forEach(function(k){$(k).value=v[k]})});
+  $('trun').addEventListener('click',function(){
+    var T=Diag.TechValue,out=$('tout');
+    var life=T.economicLife({tct:num('t-tct'),factorScores:list('t-sc'),yearsSinceRegistration:num('t-yr'),legalRemainingYears:num('t-leg')});
+    var fac=T.techFactor({industryFactor:num('t-ind'),techScore:num('t-ts'),bizScore:num('t-bs'),techWeight:num('t-tw'),bizWeight:num('t-bw')});
+    var errs=[].concat(life.errors||[],fac.errors||[]);
+    if(errs.length){out.innerHTML='<div class="note warn"><b>입력이 부족합니다</b><ul>'+errs.map(function(e){return '<li>'+esc(e)+'</li>'}).join('')+'</ul></div>';return}
+    var v=T.techValue({life:life,factor:fac,cashflows:list('t-cf'),discountRate:num('t-r'),investYears:num('t-inv')||0});
+    if(v.errors&&v.errors.length){out.innerHTML='<div class="note warn"><ul>'+v.errors.map(function(e){return '<li>'+esc(e)+'</li>'}).join('')+'</ul></div>';return}
+    var h='<table><tbody><tr><td>경제적 수명 / 적용기간 / 유효수명</td><td class="num">'+life.economicLife.toFixed(2)+' / '+life.appliedPeriod.toFixed(2)+' / '+life.effectiveLife.toFixed(2)+'년'+(life.cappedByLaw?' (법적 잔존기간 상한)':'')+'</td></tr>';
+    h+='<tr><td>현금흐름 추정기간(내림)</td><td class="num">'+v.horizon+'년</td></tr><tr><td>사업가치(현재가치)</td><td class="num">'+n0(v.businessValue)+'</td></tr><tr><td>기술기여도</td><td class="num">'+(v.techFactor*100).toFixed(2)+'%</td></tr><tr><td><b>기술가치</b></td><td class="num"><b>'+n0(v.techValue)+'</b></td></tr></tbody></table>';
+    [].concat(life.warnings||[],fac.warnings||[],v.warnings||[]).forEach(function(w){h+='<div class="note warn">'+esc(w)+'</div>'});
+    out.innerHTML=h+'<p class="hint">같은 기업가치에 특허 가치를 또 더하면 이중계상입니다. 기술기여도가 높으면 경영·투자요인이 함께 공제됐는지 확인하세요.</p>';
+  });
+})();
+</script>
+</body>
+</html>

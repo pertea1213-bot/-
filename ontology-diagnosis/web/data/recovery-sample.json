@@ -1,0 +1,8 @@
+{"assets":[{"name":"현금","cls":"현금","book":100},{"name":"매출채권","cls":"채권","book":200},{"name":"재고자산","cls":"재고","book":100},{"name":"토지","cls":"토지","book":500},{"name":"기계장치","cls":"유형","book":400}],
+"liabilities":[{"name":"장기차입금","book":2000,"interestBearing":true},{"name":"매입채무","book":100}],
+"adjust":{"매출채권":{"rate":0.2,"basis":"연령 6개월 초과 채권 비중"},"기계장치":{"rate":0.5,"basis":"중고 처분가"}},
+"projection":{"sales":[1000,1200,1400,1500,1600],"cogsRatio":0.5,"sgaRatio":0.3,"taxRate":0.1,"depreciation":20,"capex":20,"nwcIncrease":10},
+"wacc":{"ke":0.12,"kd":0.06,"taxRate":0.2,"equityWeight":0.5},"g":0,
+"opex":{"재료":600,"경비":200,"판관비":200},"turnover":{"inventory":10,"receivable":5,"payable":20},
+"defense":{"cash0":100,"principalAnnual":[300],"interestAnnual":[100]},
+"basis":{"sales":"수주 계약서 3건","cost":"최근 3년 평균","wacc":"가정(출처 미확정)","turnover":"결산서","debtService":"상환 약정서"}}

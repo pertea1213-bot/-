@@ -286,6 +286,14 @@ node bin/onto.js diagnose g.json
 ### 컨설팅 직무 전체 기획과 직무 로직 표준 (초안)
 `docs/consulting-portfolio-plan.md`: 인사(직무관리·평가·보상·기업문화)·재무(재무분석·기업회생·기업가치 재평가)·생산·품질의 직무 지도, 실패 구조, 1개 직무 선정. `docs/job-logic-standard.md`: 직무 한 개를 JSON 한 장으로 적는 명세서 틀. `knowledge/jobs/`에 재무분석(실행됨)과 평가(기준 대기) 명세서가 있고 `node bin/onto.js job <파일>`로 검증합니다. 기업회생·직무관리·기업문화는 자료·문항이 없어 미착수입니다.
 
+### 기업회생·기술가치·경쟁력 계산 (초안, 웹 `web/tools.html`)
+- `src/recovery/ctp.js`·`src/onto/recovery.js`: 청산가치, 5년 추정 계속기업가치(DCF), 적정차입금(영업주기), 매출 50·70·100% 차입금 방어기간, 검산. 패턴 7개가 원인 가설로 이어진다. CLI: `node bin/onto.js recovery docs/examples/recovery-model.sample.json --out r.json`. 직무 명세: `knowledge/jobs/recovery-ctp.job.json`.
+- `src/valuation/techvalue.js`: 경제적 수명(TCT·평점·내림)·기술기여도·로열티공제법·기술 할인율. 교재 화면 예시(기술가치 1,207,243천원)를 0.05% 이내로 재현한다. 근거와 한계: `docs/tech-valuation-reference.md`.
+- `src/finance/competitiveness.js`: 업종 분포 백분위 점수(30점 이하 위험요인). 분포 자료가 있어야 쓸 수 있고 한국은행 통계편만으로는 만들 수 없다. `docs/enterprise-value-diagnosis-reference.md`.
+- 기준표 `benchmarks/bok-2023-stats.csv`: 2023 통계편 218개 업종·규모 표(지표 18개). 추출 도구 `tools/bok-stat-extract.py`.
+- 한계: 패턴·임계값·가중치는 초안이며 실사례로 검증하지 않았다. 할인율 등 가정에는 기본값이 없다. 웹 도구는 입력을 서버로 보내지 않는다.
+- 웹 도구는 기업회생 모델을 JSON으로 받는다(양식 자동 읽기는 미구현).
+
 ### 설문 슬라이스 (초안)
 `src/onto/assess.js`: 자체·공동 진단 응답을 **주장(claim) 노드**(전부 미확인)로, 영역별 점검(근거 없는 고득점·평가자 인식 차이·문서/재무 데이터와의 불일치·선행 항목 모순·영역 수준)을 **산출 노드**로 그래프에 붙입니다. 패턴 6개(`S-*`)는 산출의 속성만 봅니다. 응답과 산출을 확정해야 "강"이 될 수 있습니다.
 ```

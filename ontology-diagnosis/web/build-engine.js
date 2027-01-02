@@ -7,7 +7,7 @@ const path = require('path');
 const root = path.join(__dirname, '..');
 const read = (p) => fs.readFileSync(path.join(root, p), 'utf8');
 
-const MODS = { 'onto/evidence': 'src/onto/evidence.js', 'onto/model': 'src/onto/model.js', 'onto/validate': 'src/onto/validate.js', 'onto/ingest': 'src/onto/ingest.js', 'onto/finance': 'src/onto/finance.js', 'onto/action': 'src/onto/action.js', 'onto/diagnose': 'src/onto/diagnose.js', 'onto/assess': 'src/onto/assess.js', util: 'src/util.js', 'finance/statements': 'src/finance/statements.js', 'finance/ratios': 'src/finance/ratios.js', 'finance/benchmark': 'src/finance/benchmark.js',
+const MODS = { 'onto/evidence': 'src/onto/evidence.js', 'onto/model': 'src/onto/model.js', 'onto/validate': 'src/onto/validate.js', 'onto/ingest': 'src/onto/ingest.js', 'onto/finance': 'src/onto/finance.js', 'onto/action': 'src/onto/action.js', 'onto/diagnose': 'src/onto/diagnose.js', 'onto/assess': 'src/onto/assess.js', 'onto/recovery': 'src/onto/recovery.js', 'recovery/ctp': 'src/recovery/ctp.js', 'valuation/model': 'src/valuation/model.js', 'valuation/techvalue': 'src/valuation/techvalue.js', 'finance/competitiveness': 'src/finance/competitiveness.js', util: 'src/util.js', 'finance/statements': 'src/finance/statements.js', 'finance/ratios': 'src/finance/ratios.js', 'finance/benchmark': 'src/finance/benchmark.js',
   'finance/decompose': 'src/finance/decompose.js', 'finance/index': 'src/finance/index.js', 'diagnosis/match': 'src/diagnosis/match.js', 'diagnosis/signals': 'src/diagnosis/signals.js', tableutil: 'src/tableutil.js', 'assess/index': 'src/assess/index.js', 'assess/causes': 'src/assess/causes.js', 'assess/csv': 'src/assess/csv.js', 'project/index': 'src/project/index.js', 'project/report': 'src/project/report.js' };
 // 표 어댑터는 무겁고 exceljs에 의존하므로 CSV 파서만 떼어 쓴다.
 const table = read('src/adapters/table.js');
@@ -36,6 +36,7 @@ function load(name) {
 const F = load('finance/index'), B = load('finance/benchmark'), D = load('finance/decompose'), M = load('diagnosis/match'), S = load('diagnosis/signals'), T = load('adapters/table'), A = load('assess/index'), AC = load('assess/causes'), AV = load('assess/csv'), PJ = load('project/index'), PR = load('project/report');
 const OM = load('onto/model'), OV = load('onto/validate'), OI = load('onto/ingest'), OF = load('onto/finance'), OD = load('onto/diagnose'), OE = load('onto/evidence'), OA = load('onto/action'), OS = load('onto/assess');
 const ST = load('finance/statements');
+const RC = load('recovery/ctp'), ORC = load('onto/recovery'), TV = load('valuation/techvalue'), CP = load('finance/competitiveness');
 global.Diag = {
   Onto: {
     model: OM.check, validate: OV.validate, basisClass: OE.basisClass, chainCap: OE.chainCap, STATUS: OE.STATUS,
@@ -53,6 +54,8 @@ global.Diag = {
       if (!resp.found) return { graph: null, warnings: resp.warnings };
       return { graph: OS.attachAssessment(g || { nodes: [], edges: [] }, A.analyze(bank, resp), meta || {}), warnings: resp.warnings };
     },
+    /** 기업회생 모델 → 계산 결과와 후보 그래프(전부 미확인) */
+    recovery: (model, base, meta) => { const res = RC.analyze(model); return { res, graph: ORC.attachRecovery(base || { nodes: [], edges: [] }, res, model, meta || {}) }; },
     diagnose: OD.diagnose, diagnosisMarkdown: OD.toMarkdown, action: OA,
   },
   parseCsv: T.parseCsv,
@@ -68,6 +71,8 @@ global.Diag = {
   rankAssess: AC.rankAssess,
   mergeKbs: AC.mergeKbs,
   responsesCsv: AV.toCsv,
+  TechValue: TV,
+  Competitiveness: CP,
   Project: PJ,
   projectMarkdown: PR.toMarkdown,
 };
@@ -80,6 +85,7 @@ fs.copyFileSync(path.join(root, 'knowledge/finance-causes.draft.json'), path.joi
 const cp = (from, to) => fs.copyFileSync(path.join(root, from), path.join(__dirname, 'data', to));
 cp('knowledge/assessment.draft.json', 'assessment.json');
 cp('knowledge/onto/upper-model.v0.json', 'onto-model.json');
+cp('docs/examples/recovery-model.sample.json', 'recovery-sample.json');
 cp('knowledge/onto/patterns.draft.json', 'onto-patterns.json');
 for (const k of ['quality', 'production', 'finance', 'hr', 'marketing']) cp(`knowledge/${k}-assess-causes.draft.json`, `kb-${k}-assess.json`);
 console.log(`web/engine.js ${(out.length / 1024).toFixed(0)}KB, web/data/*`);

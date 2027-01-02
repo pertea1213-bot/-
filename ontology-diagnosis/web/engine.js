@@ -605,6 +605,464 @@ function attachAssessment(g, an, { company = '대상 기업', file = '응답표'
 module.exports = { attachAssessment, AREA_NAME };
 
 };
+defs["onto/recovery"] = function (module, exports, require) {
+'use strict';
+/* 기업회생(진로제시 컨설팅) 슬라이스: recovery/ctp.analyze 결과를 그래프에 붙인다.
+   조정률·매출 추정·할인율·상환 일정은 컨설턴트의 "가정"이므로 claim 노드(미확인)로 두고, 청산가치·계속기업가치 등은 그 가정을 입력으로 가진 산출이다.
+   근거(basis)를 적은 가정은 근거 위치가 기록되어 확인(confirm)할 수 있고, 확인 전에는 산출의 증거 강도가 확정으로 올라가지 않는다. */
+const RULE = { id: 'RULE-ctp', name: '진로제시 컨설팅(재무분석·회생) 산식 — 별지 제8호 서식 구조를 옮긴 초안', attrs: { sources: '사용자가 제공한 결과보고서 양식의 재무분석 구조. 산식은 제가 옮긴 초안이며 승인되지 않음' } };
+const pct = (x) => (Number.isFinite(x) ? Math.round(x * 10000) / 100 : null);
+
+function attachRecovery(g, res, model = {}, { company = '대상 기업', file = '회생 모델' } = {}) {
+  const nodes = [...g.nodes], edges = [...g.edges], origin = { ...(g.origin || {}) };
+  let act = nodes.find((n) => n.id === 'ACT-company');
+  if (!act) { act = { id: 'ACT-company', type: 'actor', name: company, status: 'UNVERIFIED', attrs: { role: '진단 대상 기업' }, origin: { file } }; nodes.push(act); }
+  nodes.push({ id: RULE.id, type: 'rule', name: RULE.name, status: 'UNVERIFIED', attrs: RULE.attrs });
+  const basis = model.basis || {};
+  const claim = (id, name, attrs, b) => {
+    nodes.push({ id, type: 'claim', name, status: 'UNVERIFIED', attrs: { kind: '가정', basis: b || '', ...attrs }, origin: { file } });
+    if (b) origin[id] = `${file} 가정 근거: ${b}`;
+    edges.push({ id: `E-${id}-co`, rel: 'refers_to', from: id, to: act.id, scope: '가정 대상', status: 'UNVERIFIED', evidence: [`${file} ${name}`] });
+    return id;
+  };
+  const adj = res.liquidation.assets.rows.filter((r) => r.rate !== 0).map((r, i) => claim(`CLM-R-adj-${i + 1}`, `실사조정: ${r.name} ${pct(r.rate)}% ${r.rate > 0 ? '감액' : '증액'}`, { key: 'adj', account: r.name, rate: r.rate }, r.basis));
+  const sales = claim('CLM-R-sales', '매출 추정', { key: 'sales', values: res.projection.map((p) => p.sales).join(',') }, basis.sales);
+  const cost = claim('CLM-R-cost', '원가율·판관비율·세율·투자 가정', { key: 'cost' }, basis.cost);
+  const disc = claim('CLM-R-wacc', `할인율 ${pct(res.goingConcern.rate)}%, 영구성장률 ${pct(res.goingConcern.g)}%`, { key: 'wacc', rate: res.goingConcern.rate, g: res.goingConcern.g }, basis.wacc);
+  const turn = res.affordableDebt ? claim('CLM-R-turnover', '회전율·연간 영업지출', { key: 'turnover' }, basis.turnover) : null;
+  const svc = res.defense ? claim('CLM-R-debtsvc', '차입금 상환·이자 일정과 보유 현금', { key: 'debtsvc' }, basis.debtService) : null;
+  const assump = [...adj, sales, cost, disc, turn, svc].filter(Boolean);
+
+  const add = (j, ins) => {
+    nodes.push(j);
+    edges.push({ id: `E-${j.id}-rule`, rel: 'governed_by', from: j.id, to: RULE.id, scope: '산식', status: 'UNVERIFIED', evidence: [RULE.attrs.sources] });
+    for (const c of [...new Set(ins)]) edges.push({ id: `E-${j.id}-in-${c}`, rel: 'uses_input', from: j.id, to: c, scope: '산출 입력', status: 'UNVERIFIED', evidence: [`${j.name} 계산 입력`] });
+  };
+  const J = (id, name, attrs) => ({ id, type: 'judgement', name, status: 'UNVERIFIED', attrs: { name, ...attrs } });
+  const L = res.liquidation, G = res.goingConcern, C = res.compare;
+  add(J('JDG-R-LIQ', '청산가치 산정', { liquidationValue: Math.round(L.liquidationValue), debt: Math.round(L.debt), coverage: L.coverage, recoveryPct: pct(L.recoveryRate), adjRatePct: L.assets.adjRatePct }), adj);
+  add(J('JDG-R-GC', '계속기업가치(DCF)', { ev: Math.round(G.ev), equityValue: Math.round(G.equityValue), tvSharePct: G.tvSharePct, ratePct: pct(G.rate), gPct: pct(G.g) }), [sales, cost, disc]);
+  add(J('JDG-R-CMP', '계속기업가치 대 청산가치', { excess: Math.round(C.excess), gcAhead: C.gcAhead ? 1 : 0, gcOverLiq: C.gcOverLiq, recoveryGcPct: pct(C.recoveryGoingConcern), recoveryLiqPct: pct(C.recoveryLiquidation) }), ['JDG-R-LIQ', 'JDG-R-GC']);
+  if (res.affordableDebt) { const A = res.affordableDebt; add(J('JDG-R-DEBT', '적정차입금 대비 기존차입금', { affordable: A.affordable, existing: Math.round(A.existing), excessRatio: A.excessRatio, cycleDays: A.cycleDays }), [turn]); }
+  if (res.defense) {
+    const attrs = { horizon: 36, triggerMonths: res.defenseTriggerMonths };
+    for (const d of res.defense) attrs[`defenseMonths${Math.round(d.scenario * 100)}`] = d.defenseMonths;
+    attrs.worstDefenseMonths = Math.min(...res.defense.map((d) => d.defenseMonths));
+    add(J('JDG-R-DEF', '차입금 방어기간', attrs), [svc, sales, cost]);
+  }
+  add(J('JDG-R-ASSUMP', '가정 근거 점검', { total: assump.length, noBasisCnt: nodes.filter((n) => assump.includes(n.id) && !n.attrs.basis).length }), assump);
+  if (res.audit.length || model.reported) add(J('JDG-R-AUDIT', '산출 검산(보고서 수치 대조)', { issueCnt: res.audit.length, errorCnt: res.audit.filter((a) => a.severity === 'error').length, codes: [...new Set(res.audit.map((a) => a.code))].join(',') }), []);
+  return { ...g, nodes, edges, origin };
+}
+const JUDGEMENT_NAMES = ['청산가치 산정', '계속기업가치(DCF)', '계속기업가치 대 청산가치', '적정차입금 대비 기존차입금', '차입금 방어기간', '가정 근거 점검', '산출 검산(보고서 수치 대조)'];
+module.exports = { attachRecovery, JUDGEMENT_NAMES };
+
+};
+defs["recovery/ctp"] = function (module, exports, require) {
+'use strict';
+/* 기업회생(진로제시 컨설팅) 계산 로직 — 별지 제8호 서식의 재무분석 구조를 함수로 옮긴 초안.
+   실사조정 → 청산가치 → 5년 추정 → 계속기업가치(DCF) → 비교 → 적정차입금 → 차입금 방어기간 순서다.
+   모든 비율은 소수(0.2 = 20%), 금액은 한 단위로 통일(입력 단위 그대로). 조정률·할인율·매출 추정은 컨설턴트의 가정이며 이 코드가 정하지 않는다.
+   현금흐름 부호: 운전자본 "증가"는 현금 유출이므로 양수로 입력한다. */
+const { dcf } = require('../valuation/model');
+
+const sum = (a) => a.reduce((s, x) => s + x, 0);
+const fin = (x) => Number.isFinite(x);
+const r0 = (x) => Math.round(x);
+const r4 = (x) => Math.round(x * 10000) / 10000;
+
+/** 실사조정: 계정별 조정률(양수=감액, 음수=증액). 조정률이 0이 아니면 근거(basis)가 있어야 한다. */
+function adjustAssets(assets, rates = {}) {
+  const warnings = [];
+  const rows = assets.map((a) => {
+    const spec = rates[a.name] ?? rates[a.cls];
+    const rate = spec === undefined ? 0 : (typeof spec === 'number' ? spec : spec.rate);
+    const basis = spec && typeof spec === 'object' ? (spec.basis || '') : '';
+    if (!fin(a.book)) warnings.push(`${a.name}: 장부가가 숫자가 아닙니다`);
+    if (rate !== 0 && !basis) warnings.push(`${a.name}: 조정률 ${r4(rate * 100)}%에 근거가 없습니다`);
+    const adj = a.book * rate;
+    return { name: a.name, cls: a.cls || '', book: a.book, rate, adj, after: a.book - adj, basis };
+  });
+  const book = sum(rows.map((r) => r.book)), after = sum(rows.map((r) => r.after));
+  return { rows, book, after, adjTotal: book - after, adjRatePct: book ? r4(((book - after) / book) * 100) : 0, warnings };
+}
+
+/** 청산가치: 조정 후 자산 − 청산비용 − 부채(실사 증액 포함). 100%를 넘는 분은 채권자 몫이 아니라 주주 몫이므로 회수율은 100%로 자른다. */
+function liquidation({ assets, liabilities, rates, costs = 0 }) {
+  const a = adjustAssets(assets, rates);
+  const debt = sum(liabilities.map((l) => l.book + (l.add || 0)));
+  const distributable = a.after - costs;
+  return {
+    assets: a, debt, costs, liquidationValue: distributable, netAssets: distributable - debt,
+    coverage: debt > 0 ? r4(distributable / debt) : null, recoveryRate: debt > 0 ? r4(Math.min(1, Math.max(0, distributable) / debt)) : 1,
+    warnings: a.warnings,
+  };
+}
+
+/** 5년 추정 → 자유현금흐름(FCFF). ebit 배열을 주면 그것을 쓴다. 세금은 영업이익이 양수일 때만 세율을 적용한다. */
+function projectFcff(p) {
+  const n = p.sales.length;
+  const at = (arr, i, d = 0) => (Array.isArray(arr) ? (arr[i] ?? d) : (arr ?? d));
+  const rows = [];
+  for (let i = 0; i < n; i++) {
+    const sales = p.sales[i];
+    const cogs = p.ebit ? null : sales * at(p.cogsRatio, i);
+    const sga = p.ebit ? null : sales * at(p.sgaRatio, i);
+    const ebit = p.ebit ? p.ebit[i] : sales - cogs - sga;
+    const tax = p.tax ? at(p.tax, i) : Math.max(0, ebit) * at(p.taxRate, i);
+    const dep = at(p.depreciation, i), capex = at(p.capex, i), nwc = at(p.nwcIncrease, i);
+    rows.push({ year: (p.years && p.years[i]) || i + 1, sales, cogs, sga, ebit, tax, nopat: ebit - tax, dep, capex, nwcIncrease: nwc, fcff: ebit - tax + dep - capex - nwc });
+  }
+  return rows;
+}
+
+/** 가중평균자본비용. 모두 소수. equityWeight는 자기자본 비중. */
+function wacc({ ke, kd, taxRate = 0, equityWeight }) {
+  if (![ke, kd, equityWeight].every(fin)) throw new Error('ke, kd, equityWeight가 필요합니다');
+  if (equityWeight < 0 || equityWeight > 1) throw new Error('equityWeight는 0~1이어야 합니다');
+  return r4(ke * equityWeight + kd * (1 - taxRate) * (1 - equityWeight));
+}
+
+/** 계속기업가치(DCF). 영구가치는 마지막 해 FCFF × (1+g) ÷ (r−g)를 마지막 해 계수로 할인한다. */
+function goingConcern({ fcff, rate, g = 0, interestDebt = 0, nonOperating = 0, mid = false }) {
+  if (!(rate > g)) throw new Error('할인율은 영구성장률보다 커야 합니다');
+  const d = dcf(fcff, rate, g, mid);
+  const ev = d.ev + nonOperating;
+  const factors = fcff.map((_, i) => 1 / Math.pow(1 + rate, i + 1 - (mid ? 0.5 : 0)));
+  return { rate, g, factors: factors.map(r4), pvFcff: d.pvFcf, pvTv: d.pvTv, tvSharePct: d.tvShare === null ? null : r4(d.tvShare * 100), nonOperating, ev, interestDebt, equityValue: ev - interestDebt };
+}
+
+/** 계속기업가치와 청산가치 비교. 채권자 회수율은 각각 부채 대비 min(1, 가치/부채)이다. */
+function compare({ ev, liquidationValue, debt }) {
+  const rec = (v) => (debt > 0 ? r4(Math.min(1, Math.max(0, v) / debt)) : 1);
+  return { ev, liquidationValue, excess: ev - liquidationValue, gcAhead: ev > liquidationValue, gcOverLiq: liquidationValue > 0 ? r4(ev / liquidationValue) : null, recoveryGoingConcern: rec(ev), recoveryLiquidation: rec(liquidationValue) };
+}
+
+/** 영업주기를 감안한 적정 차입금 = 연간 영업지출 × 영업주기(일)/365. 영업주기 = 재고일수 + 매출채권일수 − 매입채무일수. */
+function affordableDebt({ opex, turnover, existing, days = 365 }) {
+  const { inventory, receivable, payable } = turnover;
+  if (![inventory, receivable, payable].every((x) => fin(x) && x > 0)) throw new Error('회전율은 0보다 큰 숫자여야 합니다');
+  const cycleDays = days / inventory + days / receivable - days / payable;
+  const annualOpex = sum(Object.values(opex));
+  const affordable = Math.max(0, (annualOpex * cycleDays) / days);
+  return { cycleDays: r4(cycleDays), annualOpex, affordable: r0(affordable), existing, excessRatio: affordable > 0 ? r4(existing / affordable) : null };
+}
+
+/** 차입금 방어기간: 월별 누적 현금이 처음 0 아래로 내려가기 직전 달. 매출 시나리오는 영업현금흐름에 비례 적용(고정비 효과를 무시하는 단순화). */
+function defense({ cash0 = 0, cfoAnnual, principalAnnual = [], interestAnnual = [], dueNow = 0, scenarios = [0.5, 0.7, 1], horizon = 36 }) {
+  return scenarios.map((s) => {
+    let cash = cash0 - dueNow, defenseMonths = null, minCash = cash;
+    const cum = {};
+    for (let m = 1; m <= horizon; m++) {
+      const y = Math.min(cfoAnnual.length, Math.ceil(m / 12)) - 1;
+      const v = (arr) => (arr[y] ?? arr[arr.length - 1] ?? 0) / 12;
+      cash += (cfoAnnual[y] * s) / 12 - v(principalAnnual) - v(interestAnnual);
+      minCash = Math.min(minCash, cash);
+      if (cash < 0 && defenseMonths === null) defenseMonths = m - 1;
+      if ([3, 6, 12, 24, 36].includes(m)) cum[m] = r0(cash);
+    }
+    if (cash0 - dueNow < 0) defenseMonths = 0;
+    return { scenario: s, defenseMonths: defenseMonths === null ? horizon : defenseMonths, survivesHorizon: defenseMonths === null, minCash: r0(minCash), cashAt: cum };
+  });
+}
+
+// ───────── 검산: 이미 작성된 보고서·계산서의 수치가 서로 맞는지 확인한다 ─────────
+const near = (a, b, tol = 0.005) => fin(a) && fin(b) && Math.abs(a - b) <= tol * Math.max(1, Math.abs(a), Math.abs(b));
+const issue = (code, severity, message, extra = {}) => ({ code, severity, message, ...extra });
+
+/** DCF 표 검산. t: {rate, g, fcff[], factors[], pvFcff, pvTv, ev, nonOperating, enterpriseValue, interestDebt, equity, tvBasis} */
+function auditDcfTable(t) {
+  const out = [];
+  const n = t.fcff.length;
+  if (t.factors) {
+    const exp = t.fcff.map((_, i) => 1 / Math.pow(1 + t.rate, i + 1));
+    const bad = t.factors.map((f, i) => ({ i, f, e: exp[i] })).filter((x) => !near(x.f, x.e, 0.002));
+    if (bad.length) out.push(issue('DF-MISMATCH', 'error', `현가계수가 1/(1+${r4(t.rate * 100)}%)^t와 다릅니다: ${bad.map((b) => `${b.i + 1}년차 ${r4(b.f)} (기대 ${r4(b.e)})`).join(', ')}`, { expected: exp.map(r4), actual: t.factors }));
+    else if (t.factors.some((f, i) => i > 0 && f >= t.factors[i - 1])) out.push(issue('DF-NOT-DECREASING', 'error', '현가계수가 연차가 갈수록 줄어들지 않습니다'));
+  }
+  const f = t.factors || t.fcff.map((_, i) => 1 / Math.pow(1 + t.rate, i + 1));
+  if (fin(t.pvFcff)) {
+    const sumPv = sum(t.fcff.map((c, i) => c * f[i]));
+    if (!near(t.pvFcff, sumPv, 0.01)) out.push(issue('PV-SUM', 'error', `추정기간 현재가치(${r0(t.pvFcff)})가 표의 현금흐름×현가계수 합(${r0(sumPv)})과 다릅니다`, { expected: r0(sumPv), actual: t.pvFcff }));
+  }
+  if (fin(t.tvBasis)) {
+    const expect = t.fcff[n - 1] * (1 + (t.g || 0));
+    if (!near(t.tvBasis, expect, 0.005)) out.push(issue('TV-BASIS', 'error', `영구가치 산식에 쓴 현금흐름(${r0(t.tvBasis)})이 마지막 해 FCFF×(1+g)(${r0(expect)})와 다릅니다. 세후영업이익 등 다른 항목을 쓴 것은 아닌지 확인하세요`, { expected: r0(expect), actual: t.tvBasis }));
+  }
+  if (fin(t.pvFcff) && fin(t.pvTv) && fin(t.ev) && !near(t.ev, t.pvFcff + t.pvTv + (t.nonOperating || 0), 0.005)) out.push(issue('EV-SUM', 'error', `기업가치(${r0(t.ev)})가 추정기간 현재가치+영구가치+비영업가치(${r0(t.pvFcff + t.pvTv + (t.nonOperating || 0))})와 다릅니다`));
+  if (fin(t.ev) && fin(t.interestDebt) && fin(t.equity) && !near(t.equity, t.ev - t.interestDebt, 0.005)) out.push(issue('EQUITY-BRIDGE', 'error', `자기자본 가치(${r0(t.equity)})가 기업가치−이자부부채(${r0(t.ev - t.interestDebt)})와 다릅니다`, { expected: r0(t.ev - t.interestDebt), actual: t.equity }));
+  return out;
+}
+
+/** 재무상태표 항등식과 합계 검산. b: {assets, liabilities, equity, assetRows[], liabRows[]} */
+function auditBalance(b, label = '재무상태표') {
+  const out = [];
+  if ([b.assets, b.liabilities, b.equity].every(fin) && !near(b.assets, b.liabilities + b.equity, 0.001)) out.push(issue('BS-IDENTITY', 'error', `${label}: 자산총계(${r0(b.assets)})가 부채+자본(${r0(b.liabilities + b.equity)})과 다릅니다 (차이 ${r0(b.assets - b.liabilities - b.equity)})`));
+  if (b.assetRows && fin(b.assets) && !near(sum(b.assetRows), b.assets, 0.001)) out.push(issue('BS-ASSET-SUM', 'error', `${label}: 자산 항목의 합(${r0(sum(b.assetRows))})이 자산총계(${r0(b.assets)})와 다릅니다`));
+  if (b.liabRows && fin(b.liabilities) && !near(sum(b.liabRows), b.liabilities, 0.001)) out.push(issue('BS-LIAB-SUM', 'error', `${label}: 부채 항목의 합(${r0(sum(b.liabRows))})이 부채총계(${r0(b.liabilities)})와 다릅니다`));
+  return out;
+}
+
+/** 같은 양이 보고서 여러 곳에 다르게 적혀 있는지 확인. groups: [{quantity, values:[{where, value}]}] */
+function auditCrossRefs(groups, tol = 0.01) {
+  const out = [];
+  for (const g of groups) {
+    const v = g.values.filter((x) => fin(x.value));
+    if (v.length < 2) continue;
+    const lo = Math.min(...v.map((x) => x.value)), hi = Math.max(...v.map((x) => x.value));
+    if (!near(lo, hi, tol)) out.push(issue('XREF', 'error', `${g.quantity}이(가) 곳에 따라 다릅니다: ${v.map((x) => `${x.where} ${x.value}`).join(' / ')}`, { values: v }));
+  }
+  return out;
+}
+
+/** 서식 규칙: 차입금 방어기간이 6개월 미만이면 회생절차 진행가능성 분석 대상(별지 제8호 서식 종합의견 안내). */
+const DEFENSE_TRIGGER_MONTHS = 6;
+
+/** 모델 한 벌로 전체를 돌린다. model 구조는 docs/recovery-ctp.md 참고. */
+function analyze(model) {
+  const liq = liquidation({ assets: model.assets, liabilities: model.liabilities, rates: model.adjust, costs: model.liquidationCosts || 0 });
+  const proj = projectFcff(model.projection);
+  const rate = fin(model.discountRate) ? model.discountRate : wacc(model.wacc);
+  const interestDebt = model.interestDebt ?? sum(model.liabilities.filter((l) => l.interestBearing).map((l) => l.book));
+  const gc = goingConcern({ fcff: proj.map((r) => r.fcff), rate, g: model.g || 0, interestDebt, nonOperating: model.nonOperating || 0, mid: !!model.midYear });
+  const cmp = compare({ ev: gc.ev, liquidationValue: liq.liquidationValue, debt: liq.debt });
+  const existing = model.existingDebt ?? interestDebt;
+  const debt = model.opex && model.turnover ? affordableDebt({ opex: model.opex, turnover: model.turnover, existing }) : null;
+  const def = model.defense ? defense({ cfoAnnual: model.defense.cfoAnnual || proj.map((r) => r.fcff), ...model.defense }) : null;
+  const audit = [];
+  const rep = model.reported;
+  if (rep) {
+    if (rep.dcf) audit.push(...auditDcfTable(rep.dcf));
+    for (const b of rep.balances || []) audit.push(...auditBalance(b.values, b.label));
+    if (rep.crossRefs) audit.push(...auditCrossRefs(rep.crossRefs));
+  }
+  return { liquidation: liq, projection: proj, goingConcern: gc, compare: cmp, affordableDebt: debt, defense: def, audit, defenseTriggerMonths: DEFENSE_TRIGGER_MONTHS };
+}
+
+module.exports = { adjustAssets, liquidation, projectFcff, wacc, goingConcern, compare, affordableDebt, defense, auditDcfTable, auditBalance, auditCrossRefs, analyze, DEFENSE_TRIGGER_MONTHS };
+
+};
+defs["valuation/model"] = function (module, exports, require) {
+'use strict';
+/*
+ * 가치평가 계산 핵심. 기본값(할인율·로열티율 등)을 일절 두지 않는다: 모든 입력은 사용자 가정이며
+ * 출처가 없으면 "근거 미제출"로 기록된다. 결과는 단일 값이 아니라 비관/기준/낙관 범위다.
+ */
+const SC = ['비관', '기준', '낙관'];
+const DAY = 86400000;
+
+/** { value, source, evidence } 래퍼를 풀고 가정 등록부에 기록한다. 래퍼 없이 값만 주면 출처 없음으로 기록. */
+function A(raw, label, reg) {
+  if (raw === undefined || raw === null) return undefined;
+  let value = raw, source = '', evidence = '';
+  if (typeof raw === 'object' && !Array.isArray(raw) && 'value' in raw) { value = raw.value; source = String(raw.source || ''); evidence = String(raw.evidence || ''); }
+  if (value === undefined || value === null) return undefined;
+  reg.push({ label, value, source, evidence });
+  return value;
+}
+
+function triple(v, label, errs) {
+  if (typeof v === 'number' && Number.isFinite(v)) return { 비관: v, 기준: v, 낙관: v, _scalar: true };
+  if (v && SC.every((k) => Number.isFinite(v[k]))) return v;
+  errs.push(`${label}: 비관/기준/낙관 값이 모두 필요합니다 (예: {"비관":0.14,"기준":0.12,"낙관":0.10}).`);
+  return null;
+}
+
+/** 현금흐름 현재가치. midYear면 기중 발생 가정(t-0.5). */
+function pv(cfs, r, mid = false) {
+  return cfs.reduce((a, cf, i) => a + cf / Math.pow(1 + r, i + 1 - (mid ? 0.5 : 0)), 0);
+}
+
+function dcf(fcf, r, g, mid = false) {
+  if (!(r > g)) return null;
+  const n = fcf.length;
+  const pvFcf = pv(fcf, r, mid);
+  const tv = (fcf[n - 1] * (1 + g)) / (r - g);
+  const pvTv = tv / Math.pow(1 + r, n - (mid ? 0.5 : 0));
+  const ev = pvFcf + pvTv;
+  return { pvFcf, pvTv, ev, tvShare: ev > 0 ? pvTv / ev : null };
+}
+
+/** 로열티 면제법. 법적 만료·경제적 수명 중 짧은 쪽까지, 세후 로열티 절감액의 현재가치. */
+function ipLife(ip, valDate) {
+  const exp = Date.parse(ip.expiry);
+  let L = Number.isFinite(exp) ? Math.max(0, (exp - valDate) / (365.25 * DAY)) : NaN;
+  if (Number.isFinite(ip.economicLifeYears)) L = Math.min(L, ip.economicLifeYears);
+  return L;
+}
+
+function ipValue(ip, s, valDate, { royaltyMult = 1, discountShift = 0, mid = false } = {}) {
+  const L = ipLife(ip, valDate);
+  if (!(L > 0)) return { value: 0, life: Math.max(0, L || 0), expired: true };
+  const full = Math.floor(L + 0.01);
+  let frac = L - full; if (frac < 0.01) frac = 0;
+  const need = full + (frac > 0 ? 1 : 0);
+  const rev = ip.revenue[s];
+  if (rev.length < need) return { error: `${ip.name}: 남은 수명 ${L.toFixed(1)}년에 필요한 ${need}년치 귀속 매출이 없습니다 (${rev.length}년치 입력됨).` };
+  const r = ip.discountRate[s] + discountShift, roy = ip.royaltyRate[s] * royaltyMult, tax = ip.taxRate;
+  let v = 0;
+  for (let i = 0; i < need; i++) {
+    const w = i < full ? 1 : frac;
+    v += (w * rev[i] * roy * (1 - tax)) / Math.pow(1 + r, i + 1 - (mid ? 0.5 : 0));
+  }
+  return { value: v * (ip.status === '출원' ? ip.probabilityOfGrant : 1), life: L, need };
+}
+
+module.exports = { SC, A, triple, pv, dcf, ipLife, ipValue };
+
+};
+defs["valuation/techvalue"] = function (module, exports, require) {
+'use strict';
+/*
+ * 기술가치평가(수익접근·DCF) 계산 골격. 사용자의 교육 자료(기술가치평가 과정)의 논리를 내 말로 옮긴 것이며,
+ * 기본값(할인율·TCT·점수·산업기술요소)은 일절 두지 않는다: 모든 입력은 사용자가 근거와 함께 준다.
+ * 흐름: 경제적 수명 → 적용기간 → 유효수명 → 현금흐름 추정기간 → 사업가치(기존 pv) → 기술기여도 → 기술가치.
+ */
+const { pv } = require('./model');
+
+const need = (v, label, errs) => { if (!(typeof v === 'number' && Number.isFinite(v))) { errs.push(`${label}: 숫자가 필요합니다`); return false; } return true; };
+
+/**
+ * 기술의 경제적 수명 = 조정 인용특허수명(TCT 중앙값) × (1 + 평점합계/20), 평점합계는 -20~+20 (10개 요인).
+ * 적용기간 = 경제적 수명 − 등록 후 경과년수. 유효수명 = min(적용기간, 법적 잔존기간).
+ */
+function economicLife({ tct, factorScores, yearsSinceRegistration, legalRemainingYears }) {
+  const errs = [], warnings = [];
+  need(tct, 'TCT(인용특허수명) 중앙값', errs); need(yearsSinceRegistration, '등록 후 경과년수', errs); need(legalRemainingYears, '법적 잔존기간', errs);
+  if (!Array.isArray(factorScores) || !factorScores.length) errs.push('기술수명 영향요인 평점이 필요합니다');
+  if (errs.length) return { errors: errs };
+  const sum = factorScores.reduce((a, b) => a + b, 0);
+  const clamped = Math.max(-20, Math.min(20, sum));
+  if (clamped !== sum) warnings.push(`평점 합계 ${sum}를 범위(-20~+20)로 잘랐다`);
+  if (factorScores.length !== 10) warnings.push(`요인 수가 ${factorScores.length}개다(교재 기준은 10개)`);
+  const economic = tct * (1 + clamped / 20);
+  const applied = Math.max(0, economic - yearsSinceRegistration);
+  const effective = Math.min(applied, Math.max(0, legalRemainingYears));
+  return { errors: [], warnings, scoreSum: clamped, economicLife: economic, appliedPeriod: applied, effectiveLife: effective, cappedByLaw: applied > legalRemainingYears };
+}
+
+/** 기술기여도 = 산업기술요소 × 개별기술강도. 산업기술요소 = 최대실현 무형자산가치비율 × 평균기술자산비율. */
+function techFactor({ industryFactor, intangibleRatio, techAssetRatio, techScore, bizScore, techWeight, bizWeight }) {
+  const errs = [], warnings = [];
+  let ind = industryFactor;
+  if (ind === undefined) {
+    if (need(intangibleRatio, '최대실현 무형자산가치비율', errs) & need(techAssetRatio, '평균기술자산비율', errs)) ind = intangibleRatio * techAssetRatio;
+  } else need(ind, '산업기술요소', errs);
+  need(techScore, '기술성 점수', errs); need(bizScore, '사업성 점수', errs); need(techWeight, '기술성 가중치', errs); need(bizWeight, '사업성 가중치', errs);
+  if (errs.length) return { errors: errs };
+  const strength = techScore * techWeight + bizScore * bizWeight; // 교재 예: 34×100% + 39×100% = 73%
+  if (strength < 0 || strength > 1.0001) warnings.push(`개별기술강도 ${(strength * 100).toFixed(1)}%가 0~100%를 벗어났다: 점수·가중치의 척도를 확인`);
+  return { errors: [], warnings, industryFactor: ind, strength, factor: ind * strength };
+}
+
+/**
+ * 기술가치. 사업가치는 추정 현금흐름(현금흐름 추정기간 = 사업화 투자기간 + 유효수명)의 현재가치.
+ * cashflows: 해마다 현금흐름 배열. 유효수명보다 길면 잘라 계산하고, 짧으면 경고한다.
+ */
+function techValue({ life, factor, cashflows, discountRate, investYears = 0, mid = false }) {
+  const errs = [], warnings = [];
+  need(discountRate, '할인율', errs);
+  if (!Array.isArray(cashflows) || !cashflows.length) errs.push('현금흐름이 필요합니다');
+  if (!life || life.errors?.length) errs.push('경제적 수명 계산이 먼저 필요합니다');
+  if (!factor || factor.errors?.length) errs.push('기술기여도 계산이 먼저 필요합니다');
+  if (errs.length) return { errors: errs };
+  const horizon = Math.floor(investYears + life.effectiveLife); // 교재 화면: 적용기간 8.22→8년, 7.45→7년(내림)
+  if (cashflows.length < horizon) warnings.push(`현금흐름 ${cashflows.length}년치가 추정기간 ${horizon}년보다 짧다`);
+  if (cashflows.length > horizon) warnings.push(`현금흐름 ${cashflows.length}년치 중 ${horizon}년까지만 쓴다(유효수명 초과분 제외)`);
+  const used = cashflows.slice(0, horizon);
+  const businessValue = pv(used, discountRate, mid);
+  const value = businessValue * factor.factor;
+  if (factor.factor > 0.5) warnings.push(`기술기여도 ${(factor.factor * 100).toFixed(1)}%: 높다 — 경영·투자요인을 함께 공제했는지 확인`);
+  return { errors: [], warnings, horizon, businessValue, techFactor: factor.factor, techValue: value };
+}
+
+/** 기술수명 영향요인 10개(교재 화면의 항목명). 0 = 보통, 우위면 가점·열위면 감점. */
+const LIFE_FACTORS = {
+  기술요인: ['대체기술 출현가능성', '기술적 우월성', '유사·경쟁기술의 존재(수)', '모방 용이성', '권리 범위'],
+  시장요인: ['시장 집중도(주도기업 존재)', '시장경쟁의 변화', '시장경쟁성', '예상 시장점유율', '신제품 출현빈도'],
+};
+
+/**
+ * 로열티공제(면제)법 변형: 기술가치 = Σ 로열티율×매출액/(1+r)^t × 조정계수. DCF와 달리 현금흐름 대신 로열티 절감액을 쓴다.
+ * 로열티율은 유사 거래사례·업종 통계에서 사용자가 정해 출처와 함께 넣고, 조정계수는 기술성·시장성·사업성 평점으로 사용자가 정한다.
+ */
+function royaltyReliefValue({ sales, royaltyRate, discountRate, adjustment, life, mid = false }) {
+  const errs = [], warnings = [];
+  need(royaltyRate, '로열티율', errs); need(discountRate, '할인율', errs); need(adjustment, '조정계수', errs);
+  if (!Array.isArray(sales) || !sales.length) errs.push('매출액이 필요합니다');
+  if (!life || life.errors?.length) errs.push('경제적 수명 계산이 먼저 필요합니다');
+  if (errs.length) return { errors: errs };
+  const horizon = Math.floor(life.effectiveLife); // 교재 화면: 적용기간 8.22년 → 유효수명 8년(내림)
+  if (sales.length < horizon) warnings.push(`매출액 ${sales.length}년치가 수명 ${horizon}년보다 짧다`);
+  const saved = sales.slice(0, horizon).map((x) => x * royaltyRate);
+  const base = pv(saved, discountRate, mid);
+  return { errors: [], warnings, horizon, royaltySaved: saved, baseValue: base, adjustment, techValue: base * adjustment };
+}
+
+/**
+ * 기술 할인율(WACC) = (CAPM+규모프리미엄+기술사업화 위험프리미엄) × 자기자본비율 + 타인자본비용 × 타인자본비율 × (1−법인세율).
+ * 비율은 소수. 위험프리미엄은 체크리스트 평점에서 산업별 표로 구하는데 그 표는 자료에 없으므로 값 자체를 사용자가 넣는다.
+ */
+function techWacc({ capm, riskPremium, equityRatio, debtCost, taxRate }) {
+  const errs = [];
+  need(capm, 'CAPM(+규모 프리미엄)', errs); need(riskPremium, '기술사업화 위험프리미엄', errs); need(equityRatio, '자기자본비율', errs); need(debtCost, '타인자본비용', errs); need(taxRate, '법인세율', errs);
+  if (errs.length) return { errors: errs };
+  const ke = capm + riskPremium;
+  return { errors: [], costOfEquity: ke, wacc: ke * equityRatio + debtCost * (1 - equityRatio) * (1 - taxRate) };
+}
+
+/** 연도별 순현금흐름 = 세후영업이익 + 감가상각비 − 자본적지출 − 운전자본증가 + 투자액 회수. */
+function netCashflows(rows) {
+  return rows.map((r) => r.noplat + (r.dep || 0) - (r.capex || 0) - (r.nwc || 0) + (r.recovery || 0));
+}
+
+module.exports = { economicLife, techFactor, techValue, royaltyReliefValue, techWacc, netCashflows, LIFE_FACTORS };
+
+};
+defs["finance/competitiveness"] = function (module, exports, require) {
+'use strict';
+/*
+ * 기업 경쟁력 점수화(교육 자료 17번 기본분석의 논리를 내 말로 옮김).
+ * 지표별로 같은 업종 분포에서 기업이 차지하는 백분위를 1~100점으로 보고, 30점 이하는 위험요인(Risk Factor)으로 표시한다.
+ * 4개 범주(성장성·안정성·활동성·가치) 점수의 평균이 총평균 점수다. 분포 자료(업종 내 기업별 값)는 사용자가 출처와 함께 준다:
+ * 한국은행 통계편은 평균·중앙값만 있어 이 점수를 만들 수 없다.
+ */
+const RISK_CUTOFF = 30;
+
+/** 낮을수록 좋은 지표(부채비율 등)는 lowerBetter로 뒤집는다. 점수 = 기업보다 나쁜 값의 비율 × 100, 1~100으로 자른다. */
+function percentileScore(value, distribution, { lowerBetter = false } = {}) {
+  if (!Number.isFinite(value)) return { error: '기업 값이 숫자가 아닙니다' };
+  const d = (distribution || []).filter(Number.isFinite);
+  if (d.length < 5) return { error: `업종 분포 값이 ${d.length}개뿐이다(5개 이상 필요)` };
+  const worse = d.filter((x) => (lowerBetter ? x > value : x < value)).length;
+  const score = Math.max(1, Math.min(100, Math.round((worse / d.length) * 100)));
+  return { score, risk: score <= RISK_CUTOFF, n: d.length };
+}
+
+/** items: [{name, category, value, distribution, lowerBetter}] → 지표별 점수, 범주 평균, 총평균, 위험요인 목록. */
+function competitiveness(items) {
+  const rows = [], errors = [];
+  for (const it of items) {
+    const r = percentileScore(it.value, it.distribution, { lowerBetter: it.lowerBetter });
+    if (r.error) { errors.push(`${it.name}: ${r.error}`); continue; }
+    rows.push({ name: it.name, category: it.category, value: it.value, score: r.score, risk: r.risk });
+  }
+  const cats = {};
+  for (const r of rows) (cats[r.category] ||= []).push(r.score);
+  const byCategory = Object.fromEntries(Object.entries(cats).map(([k, v]) => [k, v.reduce((a, b) => a + b, 0) / v.length]));
+  const vals = Object.values(byCategory);
+  return { rows, errors, byCategory, total: vals.length ? vals.reduce((a, b) => a + b, 0) / vals.length : null, riskFactors: rows.filter((r) => r.risk).map((r) => r.name) };
+}
+
+/** 교재의 표기: 고유위험 할인율 = 지역 부도율 × (1 − 총평균 점수/100). 교재 예시 값(0.43%·52.75점 → 0.25%)은 이 식으로 재현되지 않는다(0.20%). */
+function specificRiskDiscount(regionDefaultRate, totalScore) {
+  if (![regionDefaultRate, totalScore].every(Number.isFinite)) return { error: '지역 부도율과 총평균 점수가 필요합니다' };
+  return { rate: regionDefaultRate * (1 - totalScore / 100) };
+}
+
+module.exports = { RISK_CUTOFF, percentileScore, competitiveness, specificRiskDiscount };
+
+};
 defs["util"] = function (module, exports, require) {
 'use strict';
 
@@ -1852,6 +2310,7 @@ function load(name) {
 const F = load('finance/index'), B = load('finance/benchmark'), D = load('finance/decompose'), M = load('diagnosis/match'), S = load('diagnosis/signals'), T = load('adapters/table'), A = load('assess/index'), AC = load('assess/causes'), AV = load('assess/csv'), PJ = load('project/index'), PR = load('project/report');
 const OM = load('onto/model'), OV = load('onto/validate'), OI = load('onto/ingest'), OF = load('onto/finance'), OD = load('onto/diagnose'), OE = load('onto/evidence'), OA = load('onto/action'), OS = load('onto/assess');
 const ST = load('finance/statements');
+const RC = load('recovery/ctp'), ORC = load('onto/recovery'), TV = load('valuation/techvalue'), CP = load('finance/competitiveness');
 global.Diag = {
   Onto: {
     model: OM.check, validate: OV.validate, basisClass: OE.basisClass, chainCap: OE.chainCap, STATUS: OE.STATUS,
@@ -1869,6 +2328,8 @@ global.Diag = {
       if (!resp.found) return { graph: null, warnings: resp.warnings };
       return { graph: OS.attachAssessment(g || { nodes: [], edges: [] }, A.analyze(bank, resp), meta || {}), warnings: resp.warnings };
     },
+    /** 기업회생 모델 → 계산 결과와 후보 그래프(전부 미확인) */
+    recovery: (model, base, meta) => { const res = RC.analyze(model); return { res, graph: ORC.attachRecovery(base || { nodes: [], edges: [] }, res, model, meta || {}) }; },
     diagnose: OD.diagnose, diagnosisMarkdown: OD.toMarkdown, action: OA,
   },
   parseCsv: T.parseCsv,
@@ -1884,6 +2345,8 @@ global.Diag = {
   rankAssess: AC.rankAssess,
   mergeKbs: AC.mergeKbs,
   responsesCsv: AV.toCsv,
+  TechValue: TV,
+  Competitiveness: CP,
   Project: PJ,
   projectMarkdown: PR.toMarkdown,
 };
