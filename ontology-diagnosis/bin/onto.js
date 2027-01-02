@@ -5,7 +5,7 @@ const { load } = require('../src/onto/model');
 const { validate } = require('../src/onto/validate');
 const { loadDomain, coverageMarkdown } = require('../src/onto/seed');
 const [cmd, arg, ...rest] = process.argv.slice(2);
-const usage = () => { console.error('사용법:\n  onto.js model                  상위 모델 요약\n  onto.js coverage <FDE 폴더>    FDE v6 사례 수용 점검\n  onto.js validate <그래프.json> 사례 그래프 검증\n  onto.js ingest <재무제표...> --out <후보.json> [--company 이름]  결산서를 후보 그래프(전부 미확인)로\n  onto.js finance <재무제표...> --benchmark <기준표> --out <그래프.json> [--industry --size --stat --company]  결산서+기준표 → 후보 그래프(산출 노드 포함)\n  onto.js confirm <후보.json> <id,id,...> --by 이름 --at YYYY-MM-DD [--source 위치] [--out 파일]\n  onto.js diagnose <그래프.json> [--standard 파일.json]  진단(위반·격차·패턴→가설)\n  onto.js input <그래프.json>   판단 입력(확정분)과 제외 사유 요약'); process.exit(2); };
+const usage = () => { console.error('사용법:\n  onto.js model                  상위 모델 요약\n  onto.js coverage <FDE 폴더>    FDE v6 사례 수용 점검\n  onto.js validate <그래프.json> 사례 그래프 검증\n  onto.js ingest <재무제표...> --out <후보.json> [--company 이름]  결산서를 후보 그래프(전부 미확인)로\n  onto.js finance <재무제표...> --benchmark <기준표> --out <그래프.json> [--industry --size --stat --company]  결산서+기준표 → 후보 그래프(산출 노드 포함)\n  onto.js confirm <후보.json> <id,id,...> --by 이름 --at YYYY-MM-DD [--source 위치] [--out 파일]\n  onto.js diagnose <그래프.json> [--standard 파일.json]  진단(위반·격차·패턴→가설)\n  onto.js standard-template [--out 파일.csv]   표준 요건 표 양식(예시 3행 포함)\n  onto.js standard <표.csv|xlsx> --out <표준.json> [--name 이름]  요건 표를 표준으로 변환·검증\n  onto.js input <그래프.json>   판단 입력(확정분)과 제외 사유 요약'); process.exit(2); };
 try {
   const M = load();
   if (cmd === 'model') {
@@ -65,6 +65,24 @@ try {
     const r = confirm(g, ids, { by: opt('--by'), at: opt('--at'), source: opt('--source') });
     fs.writeFileSync(opt('--out') || arg, JSON.stringify(r, null, 1));
     console.log(`${ids.length}건 확정`);
+  } else if (cmd === 'standard-template') {
+    const St = require('../src/onto/standards');
+    const i = process.argv.indexOf('--out');
+    if (i > 0) { fs.writeFileSync(process.argv[i + 1], St.templateCsv()); console.log(`양식 저장: ${process.argv[i + 1]}`); } else process.stdout.write(St.templateCsv());
+  } else if (cmd === 'standard') {
+    const St = require('../src/onto/standards');
+    const opt = (k) => { const i = process.argv.indexOf(k); return i > 0 ? process.argv[i + 1] : undefined; };
+    const out = opt('--out'); if (!arg || !out) usage();
+    (async () => {
+      const { parseCsv, readXlsxSheets } = require('../src/adapters/table');
+      const buf = fs.readFileSync(arg);
+      const rows = /\.xlsx$/i.test(arg) ? (await readXlsxSheets(buf))[0].rows : parseCsv(buf.toString('utf8'));
+      const r = St.fromRows(rows, M, { name: opt('--name') || require('path').basename(arg).replace(/\.[^.]+$/, '') });
+      r.warnings.forEach((w) => console.log(`[경고] ${w}`));
+      if (!r.standard) { r.errors.forEach((e) => console.error(`[오류] ${e}`)); console.error(`변환 실패(오류 ${r.errors.length}건)`); process.exit(1); }
+      fs.writeFileSync(out, JSON.stringify(r.standard, null, 1));
+      console.log(`요건 ${r.standard.requirements.length}개 변환 → ${out} (초안·미승인으로 표시됨)`);
+    })().catch((e) => { console.error(e.message); process.exit(2); });
   } else if (cmd === 'diagnose') {
     const D = require('../src/onto/diagnose');
     const i = process.argv.indexOf('--standard');

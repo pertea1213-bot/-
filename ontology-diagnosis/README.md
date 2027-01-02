@@ -286,3 +286,11 @@ node bin/onto.js diagnose g.json
 ### 온톨로지 워크벤치 (웹, 초안)
 `web/onto.html`: 결산서를 올려 그래프를 만들고(전부 미확인), **산출 단위로 확정**(확인자·확인일·근거 메모·원자료 대조 체크 필수)하고, 진단 발견과 강도 상한, 근거 사슬, 관계 보기(SVG)를 봅니다. 그래프는 localStorage와 내려받은 `.json`에만 저장되며 서버로 보내지 않습니다. 엔진은 `web/engine.js`의 `Diag.Onto`(`npm run web:build`로 재생성).
 조치·승인·성과(6절)도 화면에서 쓸 수 있습니다(승인 범위가 대상을 덮지 않으면 착수 차단, 완료는 근거 필수, 성과는 결과 실측만). 한계: 승인자 본인 인증은 없고, 승인은 조치 대상 전체 범위로만 기록합니다. 지표 기준선·목표는 수동 입력(가정)입니다.
+
+### 표준 모델 가져오기 (초안)
+요건 표(엑셀·CSV)를 표준으로 변환·검증합니다. 형식 안내: `docs/standard-model-format.md`.
+```
+node bin/onto.js standard-template --out 표준양식.csv
+node bin/onto.js standard 내표준.xlsx --out 표준.json
+```
+표현 가능한 요건은 "이 유형의 각 항목에 이 관계가 있다"와 "이 유형이 존재한다" 두 가지뿐입니다.
