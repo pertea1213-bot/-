@@ -52,7 +52,7 @@ function techValue({ life, factor, cashflows, discountRate, investYears = 0, mid
   if (!life || life.errors?.length) errs.push('경제적 수명 계산이 먼저 필요합니다');
   if (!factor || factor.errors?.length) errs.push('기술기여도 계산이 먼저 필요합니다');
   if (errs.length) return { errors: errs };
-  const horizon = Math.round(investYears + life.effectiveLife);
+  const horizon = Math.floor(investYears + life.effectiveLife); // 교재 화면: 적용기간 8.22→8년, 7.45→7년(내림)
   if (cashflows.length < horizon) warnings.push(`현금흐름 ${cashflows.length}년치가 추정기간 ${horizon}년보다 짧다`);
   if (cashflows.length > horizon) warnings.push(`현금흐름 ${cashflows.length}년치 중 ${horizon}년까지만 쓴다(유효수명 초과분 제외)`);
   const used = cashflows.slice(0, horizon);

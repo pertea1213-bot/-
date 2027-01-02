@@ -61,4 +61,7 @@ test('교재 화면 예시 재현: 할인율 9.27%, 기술기여도 28.77%, 8년
   assert.strictEqual(cf[0], -167748); assert.strictEqual(cf[7], 4230121);
   const r = techValue({ life: { effectiveLife: 8, errors: [] }, factor: f, cashflows: cf, discountRate: w.wacc });
   assert.ok(Math.abs(r.businessValue / 4196289 - 1) < 0.0002, String(r.businessValue));
+  assert.ok(Math.abs(r.techValue / 1207243 - 1) < 0.0005, String(r.techValue)); // 교재 종합의견 화면의 기술가치 금액
+  const l2 = economicLife({ tct: 8, factorScores: Array(10).fill(0), yearsSinceRegistration: 0.55, legalRemainingYears: 19.1 });
+  assert.ok(Math.abs(l2.appliedPeriod - 7.45) < 1e-9 && Math.floor(l2.effectiveLife) === 7);
 });
