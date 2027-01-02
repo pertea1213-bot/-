@@ -43,7 +43,7 @@ test('표준 격차·정합성 위반: 기준 없는 판정은 잡히되 부재 
   assert.strictEqual(gap.confirmed, false);
   assert.strictEqual(gap.strength, '중');
   assert.match(gap.absent, /부재|없음/);
-  assert.ok(r.findings.some((x) => x.kind === '정합성 위반' && x.code === 'C-JUDGE-RULE'));
+  assert.ok(!r.findings.some((x) => x.code === 'C-JUDGE-RULE' && /J1/.test(x.location)), '표준 격차와 중복되어 제약 위반은 숨김');
 });
 
 test('미확인 입력: 판정이 확인되지 않은 기록을 입력으로 쓰면 상한이 중이고 확정이 아니다', () => {
@@ -98,4 +98,13 @@ test('보고서: 확정 아님 표기, 근거 사슬, 확인 질문이 출력되
   assert.match(md, /확정 아님/); assert.match(md, /근거 사슬/); assert.match(md, /확인 질문/);
   const empty = toMarkdown({ inputErrors: [], findings: [], validation: {} });
   assert.match(empty, /문제 없음"으로 읽지 마세요/);
+});
+
+test('같은 대상의 같은 관계 부재는 제약 위반과 표준 격차로 중복 보고하지 않는다', () => {
+  const r = diagnose(base(), M, { standards: [STD] });
+  const dup = r.findings.filter((f) => /J1/.test(f.location + f.title) && (f.code === 'C-JUDGE-RULE' || f.code === 'STD-QA-ACTION:R1'));
+  assert.strictEqual(dup.length, 1);
+  assert.strictEqual(dup[0].kind, '표준 격차');
+  // 표준이 없으면 제약 위반은 그대로 남는다
+  assert.ok(diagnose(base(), M).findings.some((f) => f.code === 'C-JUDGE-RULE'));
 });

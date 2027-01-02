@@ -508,7 +508,7 @@ function diagnose(g, M, { standards = [], patterns } = {}) {
   for (const w of v.all.filter((x) => constraintCodes.has(x.code))) {
     const n = ix.nodes.get(w.id);
     findings.push(hyp({ kind: '정합성 위반', code: w.code, title: w.message.replace(/^[^:]+: /, ''), cause: '필요한 관계가 기록되지 않았습니다. 실제로 없는 것인지, 기록만 안 된 것인지는 현장 확인이 필요합니다.', counter: '관계는 존재하나 자료에 반영되지 않았을 수 있습니다(부재 자체가 미확인).', confirm: ['이 항목과 연결되어야 할 기록이 실제로 있는가?'], directions: ['누락된 관계를 기록하거나, 없다면 업무 절차에 추가'] },
-      { location: `${w.id}`, chain: n ? [fact(n), ABSENT] : [ABSENT] }));
+      { location: `${w.id}`, chain: n ? [fact(n), ABSENT] : [ABSENT], rels: [].concat((M.constraints.find((c) => c.id === w.code) || { require: { rel: [] } }).require.rel) }));
   }
   // ② 표준 격차
   for (const std of standards) for (const r of std.requirements) {
@@ -522,7 +522,7 @@ function diagnose(g, M, { standards = [], patterns } = {}) {
       if (r.when && !(r.when.in || []).includes((n.attrs || {})[r.when.attr])) continue;
       const list = ((r.dir === 'out' ? ix.out : ix.inn).get(n.id) || []).filter((e) => e.rel === r.rel && e.status !== 'SUPERSEDED');
       if (list.length) continue;
-      findings.push(hyp({ kind: '표준 격차', code: `${std.id}:${r.id}`, standard: std.name, title: `${n.id} ${n.name}: ${r.text}`, cause: r.cause, counter: r.counter, confirm: r.confirm, directions: r.directions, absent: '관계 없음(기록 부재인지 확인 불가)' }, { location: `${n.id}`, chain: [fact(n), ABSENT] }));
+      findings.push(hyp({ kind: '표준 격차', code: `${std.id}:${r.id}`, standard: std.name, title: `${n.id} ${n.name}: ${r.text}`, cause: r.cause, counter: r.counter, confirm: r.confirm, directions: r.directions, absent: '관계 없음(기록 부재인지 확인 불가)' }, { location: `${n.id}`, chain: [fact(n), ABSENT], rels: [r.rel] }));
     }
   }
   // ③ 패턴 일치
@@ -531,6 +531,9 @@ function diagnose(g, M, { standards = [], patterns } = {}) {
     const d = D[p.detector]; if (!d) continue;
     for (const m of d(g, p)) findings.push(hyp({ kind: '패턴 일치', code: p.id, title: p.title, cause: p.cause, counter: p.counter, confirm: p.confirm, directions: p.directions }, { location: m.location, chain: m.chain }));
   }
+  // 같은 대상의 같은 관계 부재를 상위 모델 제약과 표준이 함께 잡으면 설명이 더 풍부한 표준 격차만 남긴다.
+  const std = findings.filter((f) => f.kind === '표준 격차' && f.rels);
+  for (let i = findings.length - 1; i >= 0; i--) { const f = findings[i]; if (f.kind === '정합성 위반' && f.rels && std.some((x) => x.location === f.location && x.rels.some((r) => f.rels.includes(r)))) findings.splice(i, 1); }
   const order = { 강: 0, 중: 1, 약: 2 };
   findings.sort((a, b) => order[a.strength] - order[b.strength]);
   return { inputErrors, findings, validation: { ok: v.ok, errors: v.errors.length, warnings: v.warnings.length } };
