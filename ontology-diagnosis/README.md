@@ -266,3 +266,11 @@ node bin/onto.js input cand.json
 ```
 node bin/onto.js diagnose 그래프.json --standard knowledge/onto/standard-quality-action.draft.json
 ```
+
+### P4 실행·성과 루프 (초안)
+`src/onto/action.js`: 조치를 그래프 노드로 다룹니다(`addAction → approve → start → complete → measure → outcome`).
+- 계획은 증거상태 **계획**이라 실적이 아닙니다. 완료는 근거·확인자·일자가 있어야 **관측**이 되고, 완료는 효과가 아닙니다.
+- **승인 범위(대상 목록)가 조치 대상 전부를 덮지 못하면 착수가 차단**됩니다. 승인이 없거나 철회·기간 경과여도 차단됩니다.
+- 성과는 결과 실측으로만 판정하고, 활동 지표는 성과로 세지 않으며, 실측 1회는 경고합니다.
+- 규칙을 우회해 그래프를 직접 고쳐도 진단 엔진(P3)이 승인 범위 밖 조치를 다시 잡습니다.
+한계: 기존 `src/project` 모듈과는 아직 별개입니다(데이터 이전·통합은 미구현). 기준선·목표는 지표 노드에 수동 입력해야 합니다.
