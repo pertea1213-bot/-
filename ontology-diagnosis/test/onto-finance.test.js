@@ -69,3 +69,19 @@ test('사람이 산출 노드와 입력을 모두 확정하면 강도 상한이 
   assert.strictEqual(f.confirmed, true); assert.strictEqual(f.strength, '강');
   assert.ok(judgementInput(g).nodes.some((n) => n.name === '부채비율'));
 });
+
+test('회귀: 실제 서식처럼 원문 계정명에 공백이 있어도 표준 계정에 연결되고 산출 입력이 이어진다', () => {
+  const st = { units: '원', values: { 부채총계: { std: '부채총계', label: '부 채  총 계', cur: 900, prior: 800, sheet: 'BS' }, 자본총계: { std: '자본총계', label: '자  본  총  계', cur: 100, prior: 150, sheet: 'BS' } },
+    lines: [{ label: '부채총계', cur: 900, prior: 800, sheet: 'BS', order: 0 }, { label: '자본총계', cur: 100, prior: 150, sheet: 'BS', order: 1 }] };
+  const g = attachFinance(fromStatements(st), rep());
+  assert.ok(g.edges.some((e) => e.rel === 'refers_to' && e.to === 'MET-부채총계'));
+  const j = g.nodes.find((n) => n.name === '부채비율');
+  assert.strictEqual(g.edges.filter((e) => e.rel === 'uses_input' && e.from === j.id).length, 2);
+});
+
+test('회귀: 모든 산출은 입력 기록을 하나 이상 가진다(입력 없는 산출은 확정해도 근거가 비어 있다)', () => {
+  const g = build();
+  for (const j of g.nodes.filter((n) => n.type === 'judgement' && ['부채비율', '이자보상배율', '영업이익 증감 분해', '현금성 자산 변동'].includes(n.name))) {
+    assert.ok(g.edges.some((e) => e.rel === 'uses_input' && e.from === j.id), j.name);
+  }
+});

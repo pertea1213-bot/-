@@ -40,7 +40,7 @@ const vm = require('vm');
 function loadEngine() { const g = {}; g.globalThis = g; vm.createContext(g); vm.runInContext(read('engine.js'), g); return g.Diag; }
 
 test('웹 엔진 번들이 최신이다(src가 바뀌면 npm run web:build)', () => {
-  const DATA = ['engine.js', 'data/bok-2025.csv', 'data/finance-causes.json', 'data/assessment.json', ...['quality', 'production', 'finance', 'hr', 'marketing'].map((k) => `data/kb-${k}-assess.json`)];
+  const DATA = ['engine.js', 'data/bok-2025.csv', 'data/finance-causes.json', 'data/assessment.json', 'data/onto-model.json', 'data/onto-patterns.json', ...['quality', 'production', 'finance', 'hr', 'marketing'].map((k) => `data/kb-${k}-assess.json`)];
   const before = DATA.map(read);
   require('child_process').execFileSync('node', [path.join(W, 'build-engine.js')], { stdio: 'pipe' });
   const after = DATA.map(read);
@@ -103,4 +103,33 @@ test('웹 엔진: 과제·성과 모듈이 브라우저에서도 같은 규칙�
   assert.throws(() => P.addResult(p, { metric: '불량률', baseline: 2, target: 1, better: 'lower', actual: 1.5 }), /출처/);
   assert.ok(!/--[a-z]/.test((() => { try { P.addResult(p, { metric: '불량률', baseline: 2, target: 1, better: 'lower', actual: 1.5 }); } catch (e) { return e.message; } })()), '웹에서 보이는 오류에 CLI 옵션 이름이 없어야 함');
   assert.ok(/검토용 초안/.test(D.projectMarkdown(p)));
+});
+
+test('워크벤치: 외부로 요청하지 않고, 브라우저 번들의 온톨로지 경로가 Node 경로와 같은 그래프·진단을 낸다', () => {
+  const html = read('onto.html');
+  assert.ok(html.startsWith('<!DOCTYPE html>') && /<html lang="ko"/.test(html));
+  const calls = html.match(/fetch\([^)]*\)/g) || [];
+  assert.ok(calls.length >= 3 && calls.every((c) => /'data\//.test(c)), calls.join(' | '));
+  assert.ok(!/@[\w.-]+\.(com|net|kr)/.test(html), '이메일 형태 없음');
+  assert.match(html, /공식 평가·감정·회계감사가 아닙니다/);
+  assert.match(html, /확정 전에는|미확인/);
+  // 같은 입력이 양쪽에서 같은 결과
+  const D = loadEngine(), J = (x) => JSON.parse(JSON.stringify(x));
+  const csv = '과목,당기,전기\n부채총계,900,800\n자본총계,100,150\n영업이익,10,90\n이자비용,8,7\n매출액,1000,1100\n자산총계,1000,950\n';
+  const docs = [{ name: 'a.csv', tables: [{ sheet: 'a.csv', rows: D.parseCsv(csv) }] }];
+  const bench = D.parseBenchmark(D.parseCsv(read('data/bok-2025.csv')));
+  const M = D.Onto.model(JSON.parse(read('data/onto-model.json'))), pats = JSON.parse(read('data/onto-patterns.json')).patterns;
+  const b = D.Onto.build(docs, bench, { industry: '제조업', size: '중소기업' }, { company: 'A', file: 'a.csv' });
+  assert.strictEqual(b.blocked, false);
+  {
+    const F = require('../src/finance'), { readStatements } = require('../src/finance/statements');
+    const { fromStatements } = require('../src/onto/ingest'), { attachFinance } = require('../src/onto/finance');
+    const nodeDocs = [{ name: 'a.csv', tables: [{ sheet: 'a.csv', rows: require('../src/adapters/table').parseCsv(csv) }] }];
+    const nb = require('../src/finance/benchmark').parseBenchmarkRows(require('../src/adapters/table').parseCsv(read('data/bok-2025.csv')));
+    const rep = F.run(nodeDocs, nb, { industry: '제조업', size: '중소기업' });
+    const g = attachFinance(fromStatements(readStatements(nodeDocs), { company: 'A', file: 'a.csv' }), rep);
+    assert.deepStrictEqual(J(b.graph), J(g));
+    const dn = require('../src/onto/diagnose').diagnose(g, require('../src/onto/model').load(), { patterns: pats });
+    assert.deepStrictEqual(J(D.Onto.diagnose(b.graph, M, { patterns: pats }).findings.map((f) => [f.code, f.strength, f.confirmed])), J(dn.findings.map((f) => [f.code, f.strength, f.confirmed])));
+  }
 });

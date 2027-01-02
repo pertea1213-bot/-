@@ -2,9 +2,9 @@
 /* 상위 모델 적재와 자체 점검 */
 const fs = require('fs');
 const path = require('path');
-const DEFAULT = path.join(__dirname, '..', '..', 'knowledge', 'onto', 'upper-model.v0.json');
+const defaultFile = () => path.join(__dirname, '..', '..', 'knowledge', 'onto', 'upper-model.v0.json');
 
-function load(file = DEFAULT) { return check(JSON.parse(fs.readFileSync(file, 'utf8'))); }
+function load(file = defaultFile()) { return check(JSON.parse(fs.readFileSync(file, 'utf8'))); }
 
 /** 모델 자체가 일관적인지: id 유일, 관계의 domain·range와 제약이 실제 유형을 가리키는가 */
 function check(m) {
@@ -26,4 +26,4 @@ function check(m) {
   if (errs.length) throw new Error('상위 모델 오류:\n- ' + errs.join('\n- '));
   return { ...m, typeById: types, relById: rels };
 }
-module.exports = { load, check, DEFAULT };
+module.exports = { load, check, defaultFile };

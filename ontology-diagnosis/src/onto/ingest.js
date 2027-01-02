@@ -3,6 +3,8 @@
    원자료 한 줄이 어느 노드에서 왔는지 origin으로 역추적할 수 있어야 한다(기획안 P2 종료 기준). */
 const { basisClass } = require('./evidence');
 
+/** statements.js가 lines.label에 쓰는 정규화와 같아야 한다(한글 사이 공백 제거). values.label은 원문이라 그대로 비교하면 실제 서식에서 어긋난다. */
+const tidy = (l) => String(l).replace(/(?<=[가-힣])\s+(?=[가-힣])/g, '').replace(/\s+/g, ' ').trim();
 const slug = (s) => String(s).replace(/[^0-9A-Za-z가-힣]+/g, '_').replace(/^_|_$/g, '');
 
 /** 재무제표 읽기 결과(readStatements) → 후보 그래프.
@@ -13,7 +15,7 @@ function fromStatements(st, { company = '대상 기업', file = '재무제표' }
   const cid = 'ACT-company';
   nodes.push({ id: cid, type: 'actor', name: company, status: 'UNVERIFIED', attrs: { role: '평가 대상 기업' }, origin: { file } });
   const stdBy = new Map(); // sheet|label → std
-  for (const v of Object.values(st.values || {})) stdBy.set(`${v.sheet}|${v.label}`, v.std);
+  for (const v of Object.values(st.values || {})) stdBy.set(`${v.sheet}|${tidy(v.label)}`, v.std);
   const metricIds = new Map();
   const ensureMetric = (std) => {
     if (metricIds.has(std)) return metricIds.get(std);

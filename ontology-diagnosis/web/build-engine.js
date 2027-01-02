@@ -7,7 +7,7 @@ const path = require('path');
 const root = path.join(__dirname, '..');
 const read = (p) => fs.readFileSync(path.join(root, p), 'utf8');
 
-const MODS = { util: 'src/util.js', 'finance/statements': 'src/finance/statements.js', 'finance/ratios': 'src/finance/ratios.js', 'finance/benchmark': 'src/finance/benchmark.js',
+const MODS = { 'onto/evidence': 'src/onto/evidence.js', 'onto/model': 'src/onto/model.js', 'onto/validate': 'src/onto/validate.js', 'onto/ingest': 'src/onto/ingest.js', 'onto/finance': 'src/onto/finance.js', 'onto/action': 'src/onto/action.js', 'onto/diagnose': 'src/onto/diagnose.js', util: 'src/util.js', 'finance/statements': 'src/finance/statements.js', 'finance/ratios': 'src/finance/ratios.js', 'finance/benchmark': 'src/finance/benchmark.js',
   'finance/decompose': 'src/finance/decompose.js', 'finance/index': 'src/finance/index.js', 'diagnosis/match': 'src/diagnosis/match.js', 'diagnosis/signals': 'src/diagnosis/signals.js', tableutil: 'src/tableutil.js', 'assess/index': 'src/assess/index.js', 'assess/causes': 'src/assess/causes.js', 'assess/csv': 'src/assess/csv.js', 'project/index': 'src/project/index.js', 'project/report': 'src/project/report.js' };
 // 표 어댑터는 무겁고 exceljs에 의존하므로 CSV 파서만 떼어 쓴다.
 const table = read('src/adapters/table.js');
@@ -34,7 +34,16 @@ function load(name) {
   return m.exports;
 }
 const F = load('finance/index'), B = load('finance/benchmark'), D = load('finance/decompose'), M = load('diagnosis/match'), S = load('diagnosis/signals'), T = load('adapters/table'), A = load('assess/index'), AC = load('assess/causes'), AV = load('assess/csv'), PJ = load('project/index'), PR = load('project/report');
+const OM = load('onto/model'), OV = load('onto/validate'), OI = load('onto/ingest'), OF = load('onto/finance'), OD = load('onto/diagnose'), OE = load('onto/evidence'), OA = load('onto/action');
+const ST = load('finance/statements');
 global.Diag = {
+  Onto: {
+    model: OM.check, validate: OV.validate, basisClass: OE.basisClass, STATUS: OE.STATUS,
+    /** docs+기준표 → 후보 그래프(전부 미확인). 산출 노드 포함 */
+    build: (docs, bench, opts, meta) => { const rep = F.run(docs, bench, opts || {}); if (rep.blocked) return { blocked: true, report: rep }; return { blocked: false, report: rep, graph: OF.attachFinance(OI.fromStatements(ST.readStatements(docs), meta || {}), rep) }; },
+    confirm: OI.confirm, reject: OI.reject, judgementInput: OI.judgementInput, traceAll: OI.traceAll,
+    diagnose: OD.diagnose, diagnosisMarkdown: OD.toMarkdown, action: OA,
+  },
   parseCsv: T.parseCsv,
   parseBenchmark: (rows) => B.parseBenchmarkRows(rows),
   /** docs: [{tables:[{sheet, rows}]}] */
@@ -59,5 +68,7 @@ fs.copyFileSync(path.join(root, 'benchmarks/bok-2025.csv'), path.join(__dirname,
 fs.copyFileSync(path.join(root, 'knowledge/finance-causes.draft.json'), path.join(__dirname, 'data/finance-causes.json'));
 const cp = (from, to) => fs.copyFileSync(path.join(root, from), path.join(__dirname, 'data', to));
 cp('knowledge/assessment.draft.json', 'assessment.json');
+cp('knowledge/onto/upper-model.v0.json', 'onto-model.json');
+cp('knowledge/onto/patterns.draft.json', 'onto-patterns.json');
 for (const k of ['quality', 'production', 'finance', 'hr', 'marketing']) cp(`knowledge/${k}-assess-causes.draft.json`, `kb-${k}-assess.json`);
 console.log(`web/engine.js ${(out.length / 1024).toFixed(0)}KB, web/data/*`);

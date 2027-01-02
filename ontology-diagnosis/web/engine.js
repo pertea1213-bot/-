@@ -3,6 +3,551 @@
 'use strict';
 const defs = {};
 const cache = {};
+defs["onto/evidence"] = function (module, exports, require) {
+'use strict';
+/* 증거상태: FDE v6 증거상태 분류표의 7종을 채택. 상태는 "이 사실을 판단에 어떻게 쓸 수 있는가"를 정한다.
+   강도 상한(chainCap)은 제가 정한 초안 규칙이며, 실사례로 조정해야 합니다. */
+const STATUS = {
+  OBSERVED: { ko: '관측', use: '근거 위치·확인자·확인일이 있으면 판단 입력' },
+  PLANNED: { ko: '계획', use: '완료 실적으로 사용 금지' },
+  ASSUMED: { ko: '가정', use: '시나리오·민감도 비교에만 사용, 가정이 바뀌면 재계산' },
+  SIMULATED: { ko: '가상시험', use: '현장 실적·효과 증거로 사용 금지' },
+  UNVERIFIED: { ko: '미확인', use: '확대 적용과 확정 판단 보류' },
+  APPROVED: { ko: '승인', use: '승인 범위·유효기간 밖으로 확대 금지' },
+  SUPERSEDED: { ko: '대체됨', use: '이력 보존만, 현행 판단에 직접 사용 금지' },
+};
+const CODES = Object.keys(STATUS);
+const isStatus = (s) => CODES.includes(s);
+
+/** 사실 1건이 판단의 "근거"로 쓰일 수 있는가. class: fact(확정 판단 입력) / scenario(가정 비교용) / blocked(쓸 수 없음) */
+function basisClass(f) {
+  const s = f.status;
+  if (!isStatus(s)) return { class: 'blocked', reason: `알 수 없는 증거상태 "${s}"` };
+  if (s === 'OBSERVED') {
+    const miss = ['source', 'confirmedBy', 'confirmedAt'].filter((k) => !f[k]);
+    return miss.length ? { class: 'blocked', reason: `관측에는 근거 위치·확인자·확인일이 필요합니다(없음: ${miss.join(', ')}). 확인 전에는 미확인으로 다루세요.` } : { class: 'fact', reason: '' };
+  }
+  if (s === 'APPROVED') {
+    const miss = ['approver', 'scope'].filter((k) => !f[k]);
+    return miss.length ? { class: 'blocked', reason: `승인에는 승인자와 범위가 필요합니다(없음: ${miss.join(', ')}).` } : { class: 'fact', reason: '' };
+  }
+  if (s === 'ASSUMED') return { class: 'scenario', reason: '가정은 확정 근거가 아닙니다' };
+  return { class: 'blocked', reason: `${STATUS[s].ko}: ${STATUS[s].use}` };
+}
+
+/** 근거 사슬의 증거상태 목록 → 가설 강도 상한. 가장 약한 고리가 상한을 정한다. */
+function chainCap(facts) {
+  if (!facts.length) return { cap: '약', confirmed: false, reasons: ['근거가 없습니다'] };
+  const reasons = [];
+  let cap = '강';
+  const lower = (to) => { const o = { 강: 3, 중: 2, 약: 1 }; if (o[to] < o[cap]) cap = to; };
+  let confirmed = true;
+  for (const f of facts) {
+    const b = basisClass(f);
+    if (b.class === 'fact') continue;
+    confirmed = false;
+    if (f.status === 'ASSUMED' || f.status === 'UNVERIFIED') { lower('중'); reasons.push(`${f.label || f.id}: ${STATUS[f.status]?.ko || f.status}`); }
+    else { lower('약'); reasons.push(`${f.label || f.id}: ${b.reason}`); }
+  }
+  return { cap, confirmed, reasons };
+}
+module.exports = { STATUS, CODES, isStatus, basisClass, chainCap };
+
+};
+defs["onto/model"] = function (module, exports, require) {
+'use strict';
+/* 상위 모델 적재와 자체 점검 */
+const fs = require('fs');
+const path = require('path');
+const defaultFile = () => path.join(__dirname, '..', '..', 'knowledge', 'onto', 'upper-model.v0.json');
+
+function load(file = defaultFile()) { return check(JSON.parse(fs.readFileSync(file, 'utf8'))); }
+
+/** 모델 자체가 일관적인지: id 유일, 관계의 domain·range와 제약이 실제 유형을 가리키는가 */
+function check(m) {
+  const errs = [];
+  const types = new Map(), rels = new Map();
+  for (const t of m.types || []) { if (types.has(t.id)) errs.push(`유형 id 중복: ${t.id}`); types.set(t.id, t); }
+  for (const r of m.relations || []) {
+    if (rels.has(r.id)) errs.push(`관계 id 중복: ${r.id}`); rels.set(r.id, r);
+    for (const side of ['domain', 'range']) {
+      if (!Array.isArray(r[side]) || !r[side].length) errs.push(`관계 ${r.id}: ${side}가 비어 있습니다`);
+      for (const t of r[side] || []) if (!types.has(t)) errs.push(`관계 ${r.id}: ${side}의 유형 "${t}"이(가) 정의되지 않았습니다`);
+    }
+  }
+  for (const c of m.constraints || []) {
+    if (!types.has(c.type)) errs.push(`제약 ${c.id}: 유형 "${c.type}" 미정의`);
+    for (const r of [].concat(c.require?.rel || [])) if (!rels.has(r)) errs.push(`제약 ${c.id}: 관계 "${r}" 미정의`);
+    if (!['out', 'in'].includes(c.require?.dir)) errs.push(`제약 ${c.id}: dir은 out 또는 in`);
+  }
+  if (errs.length) throw new Error('상위 모델 오류:\n- ' + errs.join('\n- '));
+  return { ...m, typeById: types, relById: rels };
+}
+module.exports = { load, check, defaultFile };
+
+};
+defs["onto/validate"] = function (module, exports, require) {
+'use strict';
+/* 사례 그래프 검증: 정합성 위반을 찾는다. 심각도 error는 그래프를 판단에 쓸 수 없다는 뜻, warning은 확인 필요. */
+const { isStatus, basisClass, STATUS } = require('./evidence');
+
+function validate(g, M) {
+  const V = [];
+  const add = (code, severity, id, message) => V.push({ code, severity, id, message });
+  const nodes = new Map();
+  for (const n of g.nodes || []) {
+    if (nodes.has(n.id)) add('E001', 'error', n.id, `노드 id가 중복됩니다: ${n.id}`);
+    nodes.set(n.id, n);
+    if (!M.typeById.has(n.type)) add('E002', 'error', n.id, `알 수 없는 노드 유형 "${n.type}"`);
+    if (!isStatus(n.status)) add('E008', 'error', n.id, `증거상태가 올바르지 않습니다: "${n.status}"`);
+    else {
+      const b = basisClass(n);
+      if (n.status === 'OBSERVED' && b.class === 'blocked') add('E010', 'error', n.id, `${n.id}: ${b.reason}`);
+      if (n.status === 'APPROVED' && b.class === 'blocked') add('E009', 'error', n.id, `${n.id}: ${b.reason}`);
+    }
+    if (n.supersededBy) {
+      const t = (g.nodes || []).find((x) => x.id === n.supersededBy);
+      if (!t) add('E012', 'error', n.id, `${n.id}: supersededBy "${n.supersededBy}"가 존재하지 않습니다`);
+      else if (t.type !== n.type) add('E012', 'error', n.id, `${n.id}: 대체 대상 유형이 다릅니다(${n.type} → ${t.type})`);
+      if (n.status !== 'SUPERSEDED') add('E013', 'error', n.id, `${n.id}: supersededBy가 있으면 상태는 SUPERSEDED여야 합니다`);
+    } else if (n.status === 'SUPERSEDED') add('E013', 'error', n.id, `${n.id}: SUPERSEDED인데 무엇이 대체했는지(supersededBy)가 없습니다`);
+  }
+  const edgeIds = new Set();
+  for (const e of g.edges || []) {
+    if (edgeIds.has(e.id)) add('E001', 'error', e.id, `간선 id가 중복됩니다: ${e.id}`);
+    edgeIds.add(e.id);
+    const rel = M.relById.get(e.rel);
+    if (!rel) { add('E004', 'error', e.id, `알 수 없는 관계 "${e.rel}"`); continue; }
+    const a = nodes.get(e.from), b = nodes.get(e.to);
+    if (!a) add('E003', 'error', e.id, `${e.id}: 시작 노드 "${e.from}"가 없습니다`);
+    if (!b) add('E003', 'error', e.id, `${e.id}: 끝 노드 "${e.to}"가 없습니다`);
+    if (a && !rel.domain.includes(a.type)) add('E005', 'error', e.id, `${e.id}: "${rel.name}"의 시작은 ${rel.domain.map((t) => M.typeById.get(t).name).join('/')}여야 하는데 ${M.typeById.get(a.type)?.name || a.type}입니다`);
+    if (b && !rel.range.includes(b.type)) add('E005', 'error', e.id, `${e.id}: "${rel.name}"의 끝은 ${rel.range.map((t) => M.typeById.get(t).name).join('/')}여야 하는데 ${M.typeById.get(b.type)?.name || b.type}입니다`);
+    if (!String(e.scope || '').trim()) add('E006', 'error', e.id, `${e.id}: 관계에는 범위(어디까지 유효한가)가 필요합니다`);
+    if (rel.label_required && !String(e.label || '').trim()) add('E014', 'error', e.id, `${e.id}: "${rel.name}"에는 원표기 관계명(label)이 필요합니다`);
+    if (!isStatus(e.status)) add('E008', 'error', e.id, `증거상태가 올바르지 않습니다: "${e.status}"`);
+    else if (!(e.evidence || []).length && !['UNVERIFIED', 'ASSUMED', 'PLANNED', 'SIMULATED'].includes(e.status)) add('E007', 'error', e.id, `${e.id}: ${STATUS[e.status].ko} 관계에는 근거 위치가 있어야 합니다`);
+    // 현행 판단에 대체된 노드를 쓰는가
+    for (const end of [a, b]) if (end && end.status === 'SUPERSEDED' && e.status !== 'SUPERSEDED') add('E011', 'error', e.id, `${e.id}: 대체된 노드 ${end.id}를 현행 관계가 가리킵니다(이력이 아니면 ${end.supersededBy || '새 노드'}로 옮기세요)`);
+  }
+  // 필수 관계 제약
+  const out = new Map(), inn = new Map();
+  for (const e of g.edges || []) { (out.get(e.from) || out.set(e.from, []).get(e.from)).push(e); (inn.get(e.to) || inn.set(e.to, []).get(e.to)).push(e); }
+  for (const c of M.constraints || []) {
+    for (const n of g.nodes || []) {
+      if (n.type !== c.type || n.status === 'SUPERSEDED') continue;
+      if (c.unless && (c.unless.in || []).includes((n.attrs || {})[c.unless.attr])) continue;
+      if (c.when && !(c.when.in || []).includes((n.attrs || {})[c.when.attr])) continue;
+      const list = (c.require.dir === 'out' ? out : inn).get(n.id) || [];
+      const k = list.filter((e) => [].concat(c.require.rel).includes(e.rel) && e.status !== 'SUPERSEDED').length;
+      if (k < (c.require.min || 1)) add(c.id, c.severity, n.id, `${n.id}(${n.name || n.type}): ${c.message}`);
+    }
+  }
+  return { ok: !V.some((v) => v.severity === 'error'), errors: V.filter((v) => v.severity === 'error'), warnings: V.filter((v) => v.severity !== 'error'), all: V };
+}
+module.exports = { validate };
+
+};
+defs["onto/ingest"] = function (module, exports, require) {
+'use strict';
+/* P2 수집·정규화: 자료를 "후보" 대상·관계로 바꾼다. 후보는 전부 미확인이며, 사람이 확정하기 전에는 판단 입력이 되지 않는다.
+   원자료 한 줄이 어느 노드에서 왔는지 origin으로 역추적할 수 있어야 한다(기획안 P2 종료 기준). */
+const { basisClass } = require('./evidence');
+
+/** statements.js가 lines.label에 쓰는 정규화와 같아야 한다(한글 사이 공백 제거). values.label은 원문이라 그대로 비교하면 실제 서식에서 어긋난다. */
+const tidy = (l) => String(l).replace(/(?<=[가-힣])\s+(?=[가-힣])/g, '').replace(/\s+/g, ' ').trim();
+const slug = (s) => String(s).replace(/[^0-9A-Za-z가-힣]+/g, '_').replace(/^_|_$/g, '');
+
+/** 재무제표 읽기 결과(readStatements) → 후보 그래프.
+ *  회사 1개(행위자), 표준 계정마다 지표 1개, 원자료 행의 당기·전기 값마다 기록 1개. */
+function fromStatements(st, { company = '대상 기업', file = '재무제표' } = {}) {
+  const nodes = [], edges = [];
+  const origin = {};
+  const cid = 'ACT-company';
+  nodes.push({ id: cid, type: 'actor', name: company, status: 'UNVERIFIED', attrs: { role: '평가 대상 기업' }, origin: { file } });
+  const stdBy = new Map(); // sheet|label → std
+  for (const v of Object.values(st.values || {})) stdBy.set(`${v.sheet}|${tidy(v.label)}`, v.std);
+  const metricIds = new Map();
+  const ensureMetric = (std) => {
+    if (metricIds.has(std)) return metricIds.get(std);
+    const id = `MET-${slug(std)}`;
+    metricIds.set(std, id);
+    nodes.push({ id, type: 'metric', name: std, status: 'UNVERIFIED', attrs: { unit: st.units || '' }, origin: { file, std: true } });
+    return id;
+  };
+  let n = 0;
+  for (const ln of st.lines || []) {
+    for (const [period, val] of [['당기', ln.cur], ['전기', ln.prior]]) {
+      if (val === null || val === undefined || !Number.isFinite(val)) continue;
+      n += 1;
+      const id = `REC-${String(n).padStart(4, '0')}`;
+      const loc = `${file} / ${ln.sheet} / ${ln.order + 1}번째 계정행`;
+      nodes.push({ id, type: 'record', name: `${ln.label} ${period}`, status: 'UNVERIFIED', attrs: { label: ln.label, period, value: val, unit: st.units || '' }, origin: { file, sheet: ln.sheet, order: ln.order, period } });
+      origin[id] = loc;
+      edges.push({ id: `E-${id}-co`, rel: 'attributed_to', from: id, to: cid, scope: `${period} 결산`, status: 'UNVERIFIED', evidence: [loc] });
+      const std = stdBy.get(`${ln.sheet}|${ln.label}`);
+      if (std) edges.push({ id: `E-${id}-met`, rel: 'refers_to', from: id, to: ensureMetric(std), scope: `${period} 결산`, status: 'UNVERIFIED', evidence: [loc], note: '계정 이름으로 찾은 표준 계정 대응(사람이 확인 필요)' });
+    }
+  }
+  return { version: 1, kind: 'candidate-graph', source: { file }, nodes, edges, origin };
+}
+
+/** 후보를 사람이 확정한다. 노드는 관측(근거 위치·확인자·확인일 필수)으로, 관계는 관측으로 바꾼다. 확정 기록은 덮어쓰지 않고 confirmation에 남는다. */
+function confirm(g, ids, { by, at, source } = {}) {
+  if (!by || !at) throw new Error('확정하려면 확인자와 확인일이 필요합니다');
+  const set = new Set(ids);
+  const done = [];
+  const nodes = g.nodes.map((n) => {
+    if (!set.has(n.id) || n.status !== 'UNVERIFIED') return n;
+    const loc = source || g.origin?.[n.id];
+    if (!loc) throw new Error(`${n.id}: 근거 위치(source)가 없어 확정할 수 없습니다`);
+    done.push(n.id);
+    return { ...n, status: 'OBSERVED', source: loc, confirmedBy: by, confirmedAt: at };
+  });
+  const edges = g.edges.map((e) => {
+    if (!set.has(e.id) || e.status !== 'UNVERIFIED') return e;
+    if (!(e.evidence || []).length && !source) throw new Error(`${e.id}: 근거 위치가 없어 확정할 수 없습니다`);
+    done.push(e.id);
+    return { ...e, status: 'OBSERVED', evidence: e.evidence?.length ? e.evidence : [source], confirmedBy: by, confirmedAt: at };
+  });
+  const missing = ids.filter((i) => !done.includes(i) && ![...g.nodes, ...g.edges].some((x) => x.id === i));
+  if (missing.length) throw new Error(`없는 항목: ${missing.join(', ')}`);
+  return { ...g, nodes, edges, confirmations: [...(g.confirmations || []), { ids: done, by, at }] };
+}
+
+/** 기각: 후보를 판단에서 영구히 뺀다(삭제하지 않고 상태로 남겨 이력 유지). */
+function reject(g, ids, { by, at, reason } = {}) {
+  if (!by || !at || !reason) throw new Error('기각하려면 확인자·확인일·사유가 필요합니다');
+  const set = new Set(ids);
+  return { ...g, rejected: [...(g.rejected || []), ...ids.filter((i) => [...g.nodes, ...g.edges].some((x) => x.id === i)).map((id) => ({ id, by, at, reason }))] , nodes: g.nodes.filter((n) => !set.has(n.id)), edges: g.edges.filter((e) => !set.has(e.id) && !set.has(e.from) && !set.has(e.to)) };
+}
+
+/** 판단 입력: 확정(관측·승인 중 근거 요건을 갖춘) 노드와, 양 끝이 모두 확정된 관계만. 나머지는 제외하고 사유를 돌려준다. */
+function judgementInput(g) {
+  const okNode = new Map();
+  const excluded = [];
+  for (const n of g.nodes) {
+    const b = basisClass(n);
+    if (b.class === 'fact') okNode.set(n.id, n);
+    else excluded.push({ id: n.id, status: n.status, reason: b.reason || '확정 전' });
+  }
+  const edges = [];
+  for (const e of g.edges) {
+    const b = basisClass({ ...e, source: (e.evidence || [])[0], approver: e.approver, scope: e.scope });
+    if (b.class === 'fact' && okNode.has(e.from) && okNode.has(e.to)) edges.push(e);
+    else excluded.push({ id: e.id, status: e.status, reason: b.class !== 'fact' ? (b.reason || '확정 전') : '끝점 중 확정되지 않은 노드가 있음' });
+  }
+  return { nodes: [...okNode.values()], edges, excluded };
+}
+
+/** 역추적: 노드 id → 원자료 위치. 모든 후보 기록 노드는 위치를 가져야 한다. */
+function traceAll(g) {
+  const recs = g.nodes.filter((n) => n.type === 'record');
+  const missing = recs.filter((n) => !g.origin?.[n.id]);
+  return { total: recs.length, traced: recs.length - missing.length, missing: missing.map((n) => n.id) };
+}
+module.exports = { fromStatements, confirm, reject, judgementInput, traceAll };
+
+};
+defs["onto/finance"] = function (module, exports, require) {
+'use strict';
+/* 재무 슬라이스: 기존 재무 계산(비율·기준표 비교·증감 분해)을 "판정·산출" 노드로 그래프에 붙인다.
+   산출 노드는 기준표(규칙 노드)를 적용받고, 계산에 쓰인 원자료 기록을 입력으로 가진다. 전부 미확인으로 시작한다(계산 결과는 사람이 확인하기 전까지 확정이 아님). */
+const { DEFS } = require('../finance/ratios');
+
+const num = (x) => (Number.isFinite(x) ? x : null);
+
+function attachFinance(g, rep) {
+  const nodes = [...g.nodes], edges = [...g.edges];
+  const recBy = new Map(); // std → {cur:[ids], prior:[ids]}
+  const stdOf = new Map(g.edges.filter((e) => e.rel === 'refers_to' && e.to.startsWith('MET-')).map((e) => [e.from, e.to.slice(4)]));
+  for (const n of g.nodes.filter((x) => x.type === 'record')) {
+    const std = stdOf.get(n.id); if (!std) continue;
+    const slot = recBy.get(std) || recBy.set(std, { 당기: [], 전기: [] }).get(std);
+    slot[n.attrs.period]?.push(n.id);
+  }
+  const inputs = (stds, withPrior) => [...new Set(stds.flatMap((s) => { const r = recBy.get(s.replace(/\s/g, '')) || recBy.get(s); return r ? [...r.당기, ...(withPrior ? r.전기 : [])] : []; }))];
+  const rule = { id: 'RULE-benchmark', type: 'rule', name: `기준표 ${rep.benchmark.industry} / ${rep.benchmark.size} / ${rep.benchmark.stat === 'median' ? '중앙값' : '평균'}`, status: 'UNVERIFIED', attrs: { years: (rep.benchmark.years || []).join(','), sources: (rep.benchmark.sources || []).join('; ') } };
+  nodes.push(rule);
+  const add = (j, ins) => {
+    nodes.push(j);
+    edges.push({ id: `E-${j.id}-rule`, rel: 'governed_by', from: j.id, to: rule.id, scope: '비교 기준', status: 'UNVERIFIED', evidence: [rule.attrs.sources || '기준표'] });
+    for (const r of ins) edges.push({ id: `E-${j.id}-in-${r}`, rel: 'uses_input', from: j.id, to: r, scope: '산출 입력', status: 'UNVERIFIED', evidence: [`${j.name} 계산 입력`] });
+  };
+  const defBy = new Map(DEFS.map((d) => [d.name, d]));
+  let k = 0;
+  for (const r of rep.ratios) {
+    if (r.value === null || r.value === undefined) continue;
+    const d = defBy.get(r.name);
+    add({ id: `JDG-${String(++k).padStart(2, '0')}`, type: 'judgement', name: r.name, status: 'UNVERIFIED', attrs: { name: r.name, value: r.value, unit: r.unit, status: r.status, relPct: num(r.rel), benchmark: r.benchmark ? num(r.benchmark.value) : null, formula: r.formula } },
+      inputs(d ? d.need : [], !!(d && (d.avg || d.growth))));
+  }
+  const dc = rep.decomposition;
+  if (dc && dc.available && dc.operating) {
+    const mismatch = (dc.warnings || []).some((w) => /분해 합계/.test(w));
+    const b = Object.fromEntries(dc.operating.bridge.map((x) => [x.name.slice(0, 2), x.shareOfChangePct]));
+    const op = { id: 'JDG-op-bridge', type: 'judgement', name: '영업이익 증감 분해', status: 'UNVERIFIED', attrs: { name: '영업이익 증감 분해', opDelta: dc.operating.delta, volumeSharePct: b['매출'] ?? null, marginSharePct: b['매출'] === undefined ? null : dc.operating.bridge.find((x) => /마진/.test(x.name)).shareOfChangePct, sgaSharePct: dc.operating.bridge.find((x) => /판관비/.test(x.name)).shareOfChangePct, bridgeMismatch: mismatch } };
+    if (!mismatch) add(op, inputs(['매출액', '영업이익'], true));
+  }
+  const bal = dc && dc.balance;
+  if (bal && bal.cash) add({ id: 'JDG-cash', type: 'judgement', name: '현금성 자산 변동', status: 'UNVERIFIED', attrs: { name: '현금성 자산 변동', cashChangePct: bal.cash.changePct, cashOfCurLiabPct: bal.cash.ofCurrentLiabilitiesPct } }, inputs(['유동부채'], true));
+  return { ...g, nodes, edges };
+}
+module.exports = { attachFinance };
+
+};
+defs["onto/action"] = function (module, exports, require) {
+'use strict';
+/* P4 실행·성과 루프: 조치를 그래프 노드로 다루고, 승인 범위 밖 실행을 규칙으로 막는다.
+   계획은 실적이 아니고(증거상태 계획), 완료는 근거와 확인자가 있어야 관측이 되며, 활동 지표는 성과로 세지 않는다. 모든 함수는 새 그래프를 돌려준다. */
+const need = (o, keys, what) => { const m = keys.filter((k) => !o || !String(o[k] ?? '').trim()); if (m.length) throw new Error(`${what}: ${m.join(', ')}이(가) 필요합니다`); };
+const find = (g, id, type) => { const n = g.nodes.find((x) => x.id === id); if (!n) throw new Error(`없는 항목: ${id}`); if (type && n.type !== type) throw new Error(`${id}은(는) ${type}이(가) 아닙니다`); return n; };
+const put = (g, node) => ({ ...g, nodes: g.nodes.map((n) => (n.id === node.id ? node : n)) });
+const log = (g, ev) => ({ ...g, history: [...(g.history || []), ev] });
+
+/** 과제 초안 등록: 상태 계획, 증거상태 PLANNED. 대상은 기존 노드여야 한다. */
+function addAction(g, { id, name, targets = [], owner, due }) {
+  need({ id, name }, ['id', 'name'], '조치 등록');
+  if (g.nodes.some((n) => n.id === id)) throw new Error(`이미 있는 id: ${id}`);
+  const edges = targets.map((t) => { find(g, t); return { id: `E-${id}-tgt-${t}`, rel: 'targets', from: id, to: t, scope: '조치 대상', status: 'PLANNED', evidence: [] }; });
+  const node = { id, type: 'action', name, status: 'PLANNED', attrs: { state: '계획', owner: owner || '', due: due || '' } };
+  return log({ ...g, nodes: [...g.nodes, node], edges: [...g.edges, ...edges] }, { at: due || '', what: `조치 ${id} 계획 등록` });
+}
+
+/** 승인: 승인자·일자·범위(대상 목록)·유효기간이 있어야 한다. 범위는 다른 조치로 복사되지 않는다(조치 1건에만 연결). */
+function approve(g, actionId, { by, at, scopeIds, validUntil, source }) {
+  const a = find(g, actionId, 'action');
+  need({ by, at, source }, ['by', 'at', 'source'], '승인');
+  if (!Array.isArray(scopeIds) || !scopeIds.length) throw new Error('승인: 범위(scopeIds 목록)이 필요합니다');
+  for (const s of scopeIds) find(g, s);
+  const id = `DEC-${actionId}-${(g.nodes.filter((n) => n.type === 'decision' && n.id.startsWith(`DEC-${actionId}-`)).length + 1)}`;
+  const dec = { id, type: 'decision', name: `${a.name} 승인`, status: 'APPROVED', approver: by, scope: scopeIds.join(','), scopeIds, source, confirmedBy: by, confirmedAt: at, attrs: { outcome: '승인', validUntil: validUntil || '', revoked: false } };
+  const edge = { id: `E-${id}`, rel: 'permits_within_scope', from: id, to: actionId, scope: scopeIds.join(','), status: 'APPROVED', approver: by, evidence: [source], confirmedBy: by, confirmedAt: at };
+  return log({ ...g, nodes: [...g.nodes, dec], edges: [...g.edges, edge] }, { at, what: `${by}이(가) ${actionId} 승인(범위 ${scopeIds.join(',')})` });
+}
+
+function revoke(g, decisionId, { by, at, reason }) {
+  const d = find(g, decisionId, 'decision'); need({ by, at, reason }, ['by', 'at', 'reason'], '철회');
+  return log(put(g, { ...d, attrs: { ...d.attrs, revoked: true, revokedAt: at, revokedReason: reason } }), { at, what: `${by}이(가) ${decisionId} 철회: ${reason}` });
+}
+
+/** 유효한 승인이 조치의 모든 대상을 덮는지 검사. 막히면 사유를 돌려준다. */
+function guard(g, actionId, at) {
+  const a = find(g, actionId, 'action');
+  const targets = g.edges.filter((e) => e.rel === 'targets' && e.from === actionId).map((e) => e.to);
+  if (!targets.length) return { ok: false, reason: '조치 대상이 없습니다' };
+  const decs = g.edges.filter((e) => e.rel === 'permits_within_scope' && e.to === actionId).map((e) => g.nodes.find((n) => n.id === e.from)).filter(Boolean);
+  const valid = decs.filter((d) => d.status === 'APPROVED' && !d.attrs?.revoked && (!d.attrs?.validUntil || !at || at <= d.attrs.validUntil));
+  if (!valid.length) return { ok: false, reason: decs.length ? '승인이 철회되었거나 유효기간이 지났습니다' : '승인이 없습니다' };
+  const covered = new Set(valid.flatMap((d) => d.scopeIds || []));
+  const out = targets.filter((t) => !covered.has(t));
+  if (out.length) return { ok: false, reason: `승인 범위 밖 대상: ${out.join(', ')}`, outside: out };
+  return { ok: true, reason: '' };
+}
+
+function start(g, actionId, { at, owner }) {
+  const a = find(g, actionId, 'action');
+  need({ at }, ['at'], '착수');
+  if (a.attrs.state !== '계획') throw new Error(`${actionId}: 상태가 "${a.attrs.state}"라 착수할 수 없습니다`);
+  const own = owner || a.attrs.owner; if (!own) throw new Error('착수: 담당자가 필요합니다');
+  const gd = guard(g, actionId, at);
+  if (!gd.ok) throw new Error(`착수 차단 — ${gd.reason}`);
+  return log(put(g, { ...a, attrs: { ...a.attrs, state: '진행', owner: own, startedAt: at } }), { at, what: `${actionId} 착수` });
+}
+
+/** 완료: 진행 중이어야 하고 완료 근거·확인자·일자가 있어야 한다. 그제야 조치가 관측이 된다. 완료는 효과가 아니다. */
+function complete(g, actionId, { at, evidence, by }) {
+  const a = find(g, actionId, 'action');
+  need({ at, evidence, by }, ['at', 'evidence', 'by'], '완료');
+  if (a.attrs.state !== '진행') throw new Error(`${actionId}: 진행 중이 아니라 완료할 수 없습니다(현재 ${a.attrs.state})`);
+  return log(put(g, { ...a, status: 'OBSERVED', source: evidence, confirmedBy: by, confirmedAt: at, attrs: { ...a.attrs, state: '완료', completedAt: at } }), { at, what: `${actionId} 완료(효과 판정은 별도 실측 필요)` });
+}
+
+/** 측정 기록: kind는 결과(result)/활동(activity). 근거 위치·확인자·일자 필수. 대상 지표는 metric 노드여야 한다. */
+function measure(g, { id, metricId, actionId, kind, value, period, source, by, at }) {
+  need({ id, kind, period, source, by, at }, ['id', 'kind', 'period', 'source', 'by', 'at'], '측정 기록');
+  if (!['result', 'activity'].includes(kind)) throw new Error('측정 기록: kind는 result 또는 activity');
+  if (!Number.isFinite(value)) throw new Error('측정 기록: 값은 숫자여야 합니다');
+  find(g, metricId, 'metric'); if (actionId) find(g, actionId, 'action');
+  const rec = { id, type: 'record', name: `${metricId} ${period}`, status: 'OBSERVED', source, confirmedBy: by, confirmedAt: at, attrs: { kind, value, period, actionId: actionId || '' } };
+  const e = { id: `E-${id}`, rel: 'refers_to', from: id, to: metricId, scope: period, status: 'OBSERVED', evidence: [source], confirmedBy: by, confirmedAt: at };
+  return log({ ...g, nodes: [...g.nodes, rec], edges: [...g.edges, e] }, { at, what: `측정 ${id} (${kind})` });
+}
+
+/** 성과 판정: 결과 기록만 본다. 기준선과 목표는 지표 노드 attrs(baseline,target,direction 'down'|'up')에서 읽는다. */
+function outcome(g, actionId) {
+  const a = find(g, actionId, 'action');
+  const recs = g.nodes.filter((n) => n.type === 'record' && n.attrs?.actionId === actionId && n.status === 'OBSERVED');
+  const res = recs.filter((r) => r.attrs.kind === 'result');
+  const act = recs.filter((r) => r.attrs.kind === 'activity');
+  const out = { actionId, state: a.attrs.state, results: res.length, activities: act.length, verdicts: [], notes: [] };
+  if (a.attrs.state !== '완료') out.notes.push('완료되지 않은 조치라 성과를 판정하지 않습니다');
+  if (act.length && !res.length) out.notes.push('활동 지표만 있습니다(성과 아님)');
+  const byMetric = new Map();
+  for (const r of res) { const e = g.edges.find((x) => x.rel === 'refers_to' && x.from === r.id); if (e) (byMetric.get(e.to) || byMetric.set(e.to, []).get(e.to)).push(r); }
+  for (const [mid, list] of byMetric) {
+    const m = find(g, mid); const { baseline, target, direction } = m.attrs || {};
+    list.sort((x, y) => String(x.attrs.period).localeCompare(String(y.attrs.period)));
+    const last = list[list.length - 1].attrs.value;
+    if (![baseline, target].every(Number.isFinite) || !['down', 'up'].includes(direction)) { out.verdicts.push({ metric: mid, verdict: '판정 불가', reason: '기준선·목표·방향이 지표에 없습니다' }); continue; }
+    const better = direction === 'down' ? last < baseline : last > baseline;
+    const worse = direction === 'down' ? last > baseline : last < baseline;
+    const hit = direction === 'down' ? last <= target : last >= target;
+    out.verdicts.push({ metric: mid, baseline, target, latest: last, verdict: hit ? '목표 달성' : better ? '개선(목표 미달)' : worse ? '악화' : '변화 없음', single: list.length === 1 });
+    if (list.length === 1) out.notes.push(`${mid}: 실측이 1회뿐이라 일시적 변동과 구분할 수 없습니다`);
+  }
+  if (a.attrs.state === '완료' && !res.length) out.verdicts.push({ verdict: '실측 없음' });
+  return out;
+}
+module.exports = { addAction, approve, revoke, guard, start, complete, measure, outcome };
+
+};
+defs["onto/diagnose"] = function (module, exports, require) {
+'use strict';
+/* P3 진단 엔진: 정합성 위반 · 표준 격차 · 패턴 일치 → 가설(위치·근거 사슬·반례·확인 질문·강도 상한).
+   강도는 확률이 아니라 근거 사슬 중 가장 약한 증거상태가 정하는 "상한"이다. */
+const fs = require('fs');
+const path = require('path');
+const { validate } = require('./validate');
+const { chainCap, STATUS } = require('./evidence');
+const loadJson = (f) => JSON.parse(fs.readFileSync(path.join(__dirname, '..', '..', 'knowledge', 'onto', f), 'utf8'));
+const loadPatterns = () => loadJson('patterns.draft.json').patterns;
+const loadStandard = (f) => loadJson(f);
+
+function index(g) {
+  const nodes = new Map(g.nodes.map((n) => [n.id, n]));
+  const out = new Map(), inn = new Map();
+  for (const e of g.edges) { (out.get(e.from) || out.set(e.from, []).get(e.from)).push(e); (inn.get(e.to) || inn.set(e.to, []).get(e.to)).push(e); }
+  return { nodes, out, inn };
+}
+const live = (n) => n && n.status !== 'SUPERSEDED';
+const fact = (o, label) => ({ id: o.id, label: label || o.name || o.id, status: o.status, source: o.source || (o.evidence || [])[0], confirmedBy: o.confirmedBy, confirmedAt: o.confirmedAt, approver: o.approver, scope: o.scope });
+
+function detectors(ix) {
+  return {
+    'action-outside-approval-scope'(g) {
+      const res = [];
+      for (const a of g.nodes.filter((n) => n.type === 'action' && live(n))) {
+        const targets = (ix.out.get(a.id) || []).filter((e) => e.rel === 'targets');
+        const apps = (ix.inn.get(a.id) || []).filter((e) => e.rel === 'permits_within_scope' && live(ix.nodes.get(e.from)));
+        for (const ap of apps) {
+          const dec = ix.nodes.get(ap.from);
+          const allowed = ap.scopeIds || dec.scopeIds;
+          if (!Array.isArray(allowed)) continue; // 범위가 대상 목록으로 표현되지 않으면 판단하지 않음(문장형 범위는 사람이 읽어야 함)
+          for (const t of targets) if (!allowed.includes(t.to)) res.push({ at: a, targetEdge: t, chain: [fact(a), fact(t, `조치→대상 ${t.to}`), fact(ap, `승인 범위 ${allowed.join(',')}`), fact(dec)], location: `${a.id} →(대상) ${t.to}  |  승인 ${dec.id} 범위 밖` });
+        }
+      }
+      return res;
+    },
+    'judgement-uses-superseded-rule'(g) {
+      const res = [];
+      for (const e of g.edges) {
+        if (e.rel !== 'governed_by' || e.status === 'SUPERSEDED') continue;
+        const j = ix.nodes.get(e.from), r = ix.nodes.get(e.to);
+        if (j && r && r.status === 'SUPERSEDED' && j.type === 'judgement') res.push({ at: j, chain: [fact(j), fact(e, '적용 관계'), fact(r, `기준 ${r.id}(대체됨 → ${r.supersededBy || '?'})`)], location: `${j.id} →(적용) ${r.id}[대체됨]` });
+      }
+      return res;
+    },
+    'judgement-attrs'(g, p) {
+      const js = g.nodes.filter((n) => n.type === 'judgement' && live(n));
+      const ok = (c, n) => {
+        if (c.anyOf) return c.anyOf.some((x) => ok(x, n));
+        if (n.attrs?.name !== c.name) return false;
+        if (c.status) return c.status.includes(n.attrs.status);
+        const v = n.attrs[c.attr]; if (!Number.isFinite(v)) return false;
+        return { '<': v < c.value, '<=': v <= c.value, '>': v > c.value, '>=': v >= c.value }[c.op];
+      };
+      const names = (c) => (c.anyOf ? c.anyOf.flatMap(names) : [c.name]);
+      const hits = [];
+      for (const c of p.when) {
+        const m = js.filter((n) => ok(c, n));
+        if (!m.length) return [];
+        hits.push(...m);
+      }
+      const uniq = [...new Map(hits.map((n) => [n.id, n])).values()];
+      const chain = [];
+      for (const n of uniq) {
+        chain.push(fact(n, `${n.name}${n.attrs.value !== undefined ? ' ' + n.attrs.value + (n.attrs.unit || '') : ''}${n.attrs.status ? ' [' + n.attrs.status + ']' : ''}`));
+        for (const e of (ix.out.get(n.id) || []).filter((x) => x.rel === 'uses_input')) { const r = ix.nodes.get(e.to); if (r) chain.push(fact(r, `입력 ${r.name}`)); }
+      }
+      const seen = new Set();
+      const dedup = chain.filter((c) => !seen.has(c.id) && seen.add(c.id));
+      return [{ chain: dedup, location: uniq.map((n) => n.id).join(' + ') }];
+    },
+    'judgement-unconfirmed-input'(g) {
+      const res = [];
+      for (const e of g.edges) {
+        if (e.rel !== 'uses_input' || e.status === 'SUPERSEDED') continue;
+        const j = ix.nodes.get(e.from), i = ix.nodes.get(e.to);
+        if (j && i && live(j) && j.status !== 'UNVERIFIED' && ['UNVERIFIED', 'ASSUMED', 'PLANNED', 'SIMULATED'].includes(i.status)) res.push({ at: j, chain: [fact(j), fact(e, '입력 관계'), fact(i, `입력 ${i.id}`)], location: `${j.id} ←(입력) ${i.id}[${STATUS[i.status].ko}]` });
+      }
+      return res;
+    },
+  };
+}
+
+const ABSENT = { id: 'absence', label: '관계·기록의 부재(실제로 없는지 확인 전)', status: 'UNVERIFIED' };
+function hyp(base, extra) {
+  const cap = chainCap(extra.chain);
+  return { ...base, ...extra, strength: cap.cap, confirmed: cap.confirmed, capReasons: cap.reasons };
+}
+
+function diagnose(g, M, { standards = [], patterns } = {}) {
+  patterns = patterns || loadPatterns();
+  const ix = index(g);
+  const v = validate(g, M);
+  const findings = [];
+  // ① 정합성 위반(제약 위반만 가설 대상, 형식 오류는 입력 오류로 분리)
+  const constraintCodes = new Set((M.constraints || []).map((c) => c.id));
+  const inputErrors = v.errors.filter((x) => !constraintCodes.has(x.code));
+  for (const w of v.all.filter((x) => constraintCodes.has(x.code))) {
+    const n = ix.nodes.get(w.id);
+    findings.push(hyp({ kind: '정합성 위반', code: w.code, title: w.message.replace(/^[^:]+: /, ''), cause: '필요한 관계가 기록되지 않았습니다. 실제로 없는 것인지, 기록만 안 된 것인지는 현장 확인이 필요합니다.', counter: '관계는 존재하나 자료에 반영되지 않았을 수 있습니다(부재 자체가 미확인).', confirm: ['이 항목과 연결되어야 할 기록이 실제로 있는가?'], directions: ['누락된 관계를 기록하거나, 없다면 업무 절차에 추가'] },
+      { location: `${w.id}`, chain: n ? [fact(n), ABSENT] : [ABSENT] }));
+  }
+  // ② 표준 격차
+  for (const std of standards) for (const r of std.requirements) {
+    if (r.exists) {
+      const all = g.nodes.filter((n) => n.type === r.exists && live(n));
+      if (!all.length) findings.push(hyp({ kind: '표준 격차', code: `${std.id}:${r.id}`, standard: std.name, title: r.text, cause: r.cause, counter: r.counter, confirm: r.confirm, directions: r.directions, absent: '자료에 없음(기록이 없는지, 제출되지 않았는지 구분 필요)' }, { location: `${std.name} ${r.id}`, chain: [ABSENT] }));
+      else if (all.every((n) => n.status === 'UNVERIFIED')) findings.push(hyp({ kind: '표준 격차', code: `${std.id}:${r.id}`, standard: std.name, title: r.text + ' — 있으나 전부 미확인', cause: '기록은 있으나 확인되지 않았습니다.', counter: r.counter, confirm: r.confirm, directions: r.directions }, { location: `${std.name} ${r.id}`, chain: all.map((n) => fact(n)) }));
+      continue;
+    }
+    for (const n of g.nodes.filter((x) => x.type === r.each && live(x))) {
+      if (r.when && !(r.when.in || []).includes((n.attrs || {})[r.when.attr])) continue;
+      const list = ((r.dir === 'out' ? ix.out : ix.inn).get(n.id) || []).filter((e) => e.rel === r.rel && e.status !== 'SUPERSEDED');
+      if (list.length) continue;
+      findings.push(hyp({ kind: '표준 격차', code: `${std.id}:${r.id}`, standard: std.name, title: `${n.id} ${n.name}: ${r.text}`, cause: r.cause, counter: r.counter, confirm: r.confirm, directions: r.directions, absent: '관계 없음(기록 부재인지 확인 불가)' }, { location: `${n.id}`, chain: [fact(n), ABSENT] }));
+    }
+  }
+  // ③ 패턴 일치
+  const D = detectors(ix);
+  for (const p of patterns) {
+    const d = D[p.detector]; if (!d) continue;
+    for (const m of d(g, p)) findings.push(hyp({ kind: '패턴 일치', code: p.id, title: p.title, cause: p.cause, counter: p.counter, confirm: p.confirm, directions: p.directions }, { location: m.location, chain: m.chain }));
+  }
+  const order = { 강: 0, 중: 1, 약: 2 };
+  findings.sort((a, b) => order[a.strength] - order[b.strength]);
+  return { inputErrors, findings, validation: { ok: v.ok, errors: v.errors.length, warnings: v.warnings.length } };
+}
+
+function toMarkdown(r) {
+  const L = ['# 온톨로지 진단 결과 (초안)', '', '> 가설은 확정이 아니라 **검토 대상**입니다. 강도는 확률이 아니라 근거 사슬의 가장 약한 증거상태가 정한 상한입니다. 패턴·표준은 초안(미승인)입니다.', ''];
+  if (r.inputErrors.length) { L.push('## 입력 오류 (진단 전에 고쳐야 함)'); r.inputErrors.forEach((e) => L.push(`- ${e.code} ${e.message}`)); L.push(''); }
+  if (!r.findings.length) L.push('발견 없음(현재 그래프·표준·패턴 기준). 자료가 부족한 것일 수 있어 "문제 없음"으로 읽지 마세요.');
+  r.findings.forEach((f, i) => {
+    L.push(`## ${i + 1}. [${f.kind}] ${f.title}`, `- 위치: ${f.location}`, `- 강도 상한: **${f.strength}**${f.confirmed ? '' : ' (확정 아님)'}${f.capReasons.length ? ' — ' + f.capReasons.join('; ') : ''}`);
+    if (f.absent) L.push(`- 부재의 성격: ${f.absent}`);
+    L.push(`- 원인 가설: ${f.cause}`, `- 반례 후보: ${f.counter}`);
+    if (f.chain.length) { L.push('- 근거 사슬:'); f.chain.forEach((c) => L.push(`  - [${STATUS[c.status]?.ko || c.status}] ${c.label}`)); }
+    L.push('- 확인 질문:'); f.confirm.forEach((q) => L.push(`  - ${q}`));
+    L.push('- 개선 방향:'); f.directions.forEach((d) => L.push(`  - ${d}`)); L.push('');
+  });
+  return L.join('\n');
+}
+module.exports = { diagnose, toMarkdown, loadStandard, loadPatterns };
+
+};
 defs["util"] = function (module, exports, require) {
 'use strict';
 
@@ -1240,7 +1785,16 @@ function load(name) {
   return m.exports;
 }
 const F = load('finance/index'), B = load('finance/benchmark'), D = load('finance/decompose'), M = load('diagnosis/match'), S = load('diagnosis/signals'), T = load('adapters/table'), A = load('assess/index'), AC = load('assess/causes'), AV = load('assess/csv'), PJ = load('project/index'), PR = load('project/report');
+const OM = load('onto/model'), OV = load('onto/validate'), OI = load('onto/ingest'), OF = load('onto/finance'), OD = load('onto/diagnose'), OE = load('onto/evidence'), OA = load('onto/action');
+const ST = load('finance/statements');
 global.Diag = {
+  Onto: {
+    model: OM.check, validate: OV.validate, basisClass: OE.basisClass, STATUS: OE.STATUS,
+    /** docs+기준표 → 후보 그래프(전부 미확인). 산출 노드 포함 */
+    build: (docs, bench, opts, meta) => { const rep = F.run(docs, bench, opts || {}); if (rep.blocked) return { blocked: true, report: rep }; return { blocked: false, report: rep, graph: OF.attachFinance(OI.fromStatements(ST.readStatements(docs), meta || {}), rep) }; },
+    confirm: OI.confirm, reject: OI.reject, judgementInput: OI.judgementInput, traceAll: OI.traceAll,
+    diagnose: OD.diagnose, diagnosisMarkdown: OD.toMarkdown, action: OA,
+  },
   parseCsv: T.parseCsv,
   parseBenchmark: (rows) => B.parseBenchmarkRows(rows),
   /** docs: [{tables:[{sheet, rows}]}] */

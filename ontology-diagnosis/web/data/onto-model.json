@@ -1,0 +1,45 @@
+{
+  "name": "온톨로지 진단 플랫폼 공통 상위 모델",
+  "version": "v0",
+  "status": "초안",
+  "note": "FDE v6 세 사례(제조·카페·인사평가)에서 반복되는 구조를 제가 뽑은 안입니다. 승인된 표준이 아니며, 사례 수용 시험(bin/onto.js coverage)으로 계속 검증·수정합니다. 새 유형은 그것으로 표현되는 진단 패턴이 있을 때만 추가합니다.",
+  "types": [
+    { "id": "actor", "name": "행위자·역할", "description": "사람, 조직, 직무 같은 역할 수행 주체", "attrs": ["식별자", "역할", "권한 범위"] },
+    { "id": "thing", "name": "업무 대상", "description": "관리하는 실체(원재료 묶음, 주문, 메뉴, 제품 단위 등). 종류와 개별 식별자를 구분한다", "attrs": ["식별자", "원표기", "종류"] },
+    { "id": "record", "name": "기록", "description": "원본이 있는 기록(투입, 성과, 비용, 인수, 관찰). 기록은 대상이 아니다", "attrs": ["원본 위치", "수량·단위", "시점", "귀속"] },
+    { "id": "event", "name": "사건", "description": "시점과 주체가 있는 일(검사, 이의 제기, 재검토)", "attrs": ["시점", "주체", "대상"] },
+    { "id": "rule", "name": "기준·규칙(버전)", "description": "판단 기준, 산출 규칙, 계획, 행사 조건. 유효시점과 버전을 가진다", "attrs": ["버전", "유효시점", "적용 범위"] },
+    { "id": "metric", "name": "지표·측정", "description": "측정 대상과 단위·분모·방향", "attrs": ["단위", "분모", "방향"] },
+    { "id": "judgement", "name": "판정·산출", "description": "기준을 적용해 만든 결과(검사 판정, 점수, 정산, 기여액). 기준 버전 없이 존재할 수 없다", "attrs": ["입력", "적용 기준 버전", "계산 시점"] },
+    { "id": "action", "name": "조치·과제", "description": "계획된 또는 수행된 개선 작업", "attrs": ["선행 조건", "완료 증거", "담당", "기한"] },
+    { "id": "decision", "name": "결정·승인", "description": "권한자가 범위와 조건으로 내린 결정(승인·보류·기각·시험 설계 승인)", "attrs": ["결정자", "범위", "조건", "유효기간", "철회 여부"] },
+    { "id": "resource", "name": "자원·권한·제약", "description": "작업 자원, 열람·인계 권한, 제약", "attrs": ["가용 구간", "허용 역할", "유효기간"] },
+    { "id": "scope", "name": "범위·기간", "description": "집계·비교·적용의 경계(기간, 채널, 포함 조건)", "attrs": ["시작", "종료", "포함 조건"] },
+    { "id": "claim", "name": "주장", "description": "담당자 설명·설문 응답 등 확인되지 않은 진술. FDE 사전에는 없으나 플랫폼이 설문·면담을 다루려면 필요", "attrs": ["주장자", "시점", "근거", "확인 여부"] }
+  ],
+  "relations": [
+    { "id": "refers_to", "name": "지칭·대응한다", "domain": ["record", "claim"], "range": ["thing", "metric", "actor", "decision", "scope"], "description": "기록이 어떤 대상·지표를 가리킨다(이행 대상으로 명시, 실적값으로 대응 포함)" },
+    { "id": "attributed_to", "name": "귀속된다", "domain": ["record", "judgement"], "range": ["actor", "thing", "scope"], "description": "실적·비용이 누구/무엇에 귀속된다" },
+    { "id": "targets", "name": "대상으로 삼는다", "domain": ["event", "judgement", "action", "decision"], "range": ["thing", "record", "judgement", "decision", "scope"], "description": "검사·조치·검토가 향하는 대상" },
+    { "id": "governed_by", "name": "기준·규칙을 적용받는다", "domain": ["thing", "record", "judgement", "action", "metric", "event"], "range": ["rule"], "description": "판정·산출·대상이 어떤 기준 버전으로 다뤄졌는가" },
+    { "id": "uses_input", "name": "계산 입력으로 사용한다", "domain": ["judgement"], "range": ["record", "judgement", "claim", "metric"], "description": "산출의 입력" },
+    { "id": "contains", "name": "포함한다", "domain": ["thing", "scope", "record"], "range": ["thing", "record"], "description": "구성·포함(주문-항목, 생산묶음-납품단위)" },
+    { "id": "associated_with", "name": "연결된다", "domain": ["thing", "actor", "record"], "range": ["thing", "actor", "scope", "resource"], "label_required": true, "description": "특정 관계 유형으로 분류되지 않는 업무 연결. 원표기 관계명(label)이 필수이며, 자주 쓰이면 독립 관계 유형으로 승격을 검토한다" },
+    { "id": "holds_role", "name": "역할을 수행한다", "domain": ["actor"], "range": ["actor"], "description": "직원-직무" },
+    { "id": "defines", "name": "정한다", "domain": ["rule"], "range": ["metric", "rule"], "description": "계획이 지표를, 분담 조건이 행사 조건을 정한다" },
+    { "id": "in_scope", "name": "범위에 속한다", "domain": ["thing", "record", "judgement"], "range": ["scope"], "description": "집계·비교 범위 소속" },
+    { "id": "permits_within_scope", "name": "한정된 범위에서 허용한다", "domain": ["decision", "resource"], "range": ["action", "thing", "rule", "record", "decision"], "description": "승인·권한은 범위가 있어야 유효하다. 다른 대상으로 복사할 수 없다" },
+    { "id": "needs_resource", "name": "자원을 배정받는다", "domain": ["action"], "range": ["resource"], "description": "작업과 필요 인력·설비" },
+    { "id": "changes_or_creates", "name": "변경하거나 생성한다", "domain": ["action"], "range": ["thing"], "description": "수선·재생산 등이 실물을 바꾸거나 새로 만든다" },
+    { "id": "adjusts", "name": "정정·대체한다", "domain": ["record", "judgement", "decision", "rule"], "range": ["record", "judgement", "decision", "rule"], "description": "전부 또는 일부를 조정한다. 덮어쓰지 않고 이력을 남긴다" },
+    { "id": "reviews", "name": "검토한다", "domain": ["event"], "range": ["judgement", "decision", "record"], "description": "재검토 사건이 쟁점을 검토" },
+    { "id": "basis_of", "name": "결정의 근거로 참조한다", "domain": ["decision"], "range": ["event", "judgement", "record", "claim"], "description": "결정이 무엇을 근거로 했는가" },
+    { "id": "has_property", "name": "실제로 가진다", "domain": ["thing"], "range": ["thing"], "description": "제품 실물이 실제 사용한 원재료를 가진다(복사 금지, 대체 연결은 별도 확인)" }
+  ],
+  "constraints": [
+    { "id": "C-JUDGE-RULE", "type": "judgement", "require": { "rel": "governed_by", "dir": "out", "min": 1 }, "severity": "error", "message": "판정·산출에는 적용한 기준·규칙(버전)이 있어야 합니다. 기준 없이 만든 판정은 재현·검토할 수 없습니다." },
+    { "id": "C-DECISION-SCOPE", "type": "decision", "require": { "rel": "permits_within_scope", "dir": "out", "min": 1 }, "severity": "warning", "message": "결정·승인에는 허용 범위가 있어야 합니다(범위 없는 승인은 다른 대상으로 확대될 수 있음). 보류·기각 결정은 제외할 수 있습니다.", "unless": { "attr": "outcome", "in": ["보류", "기각"] } },
+    { "id": "C-ACTION-APPROVAL", "type": "action", "require": { "rel": "permits_within_scope", "dir": "in", "min": 1 }, "severity": "warning", "message": "수행 상태의 조치에는 범위가 한정된 승인이 연결되어야 합니다.", "when": { "attr": "state", "in": ["진행", "완료"] } },
+    { "id": "C-RECORD-REF", "type": "record", "require": { "rel": ["refers_to", "attributed_to", "adjusts"], "dir": "out", "min": 1 }, "severity": "warning", "message": "기록은 무엇에 대한 기록인지(대상·지표) 가리켜야 합니다." }
+  ]
+}

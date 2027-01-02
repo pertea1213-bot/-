@@ -5,8 +5,7 @@ const fs = require('fs');
 const path = require('path');
 const { validate } = require('./validate');
 const { chainCap, STATUS } = require('./evidence');
-const KD = path.join(__dirname, '..', '..', 'knowledge', 'onto');
-const loadJson = (f) => JSON.parse(fs.readFileSync(path.join(KD, f), 'utf8'));
+const loadJson = (f) => JSON.parse(fs.readFileSync(path.join(__dirname, '..', '..', 'knowledge', 'onto', f), 'utf8'));
 const loadPatterns = () => loadJson('patterns.draft.json').patterns;
 const loadStandard = (f) => loadJson(f);
 
@@ -88,7 +87,8 @@ function hyp(base, extra) {
   return { ...base, ...extra, strength: cap.cap, confirmed: cap.confirmed, capReasons: cap.reasons };
 }
 
-function diagnose(g, M, { standards = [], patterns = loadPatterns() } = {}) {
+function diagnose(g, M, { standards = [], patterns } = {}) {
+  patterns = patterns || loadPatterns();
   const ix = index(g);
   const v = validate(g, M);
   const findings = [];
