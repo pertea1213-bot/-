@@ -247,3 +247,12 @@ node bin/onto.js validate <그래프.json>     # nodes[{id,type,status,...}], ed
 ONTO_FDE_DIR=<폴더> npm test                # 실제 패키지 수용 시험 포함(없으면 건너뜀)
 ```
 한계: 수용 점검은 구조 대응만 봅니다. 모델의 현실 타당성, 사례 3개를 넘는 일반성은 검증되지 않았습니다.
+
+### P2 수집·정규화 (초안)
+`src/onto/ingest.js`: 재무제표를 후보 그래프로 바꿉니다. **모든 후보는 미확인**이며 `confirm`(확인자·확인일·근거 위치 필수)으로 확정한 항목과, 양 끝이 모두 확정된 관계만 `judgementInput`에 들어갑니다. 기각은 사유를 남기고, 원자료 위치로 역추적할 수 있습니다.
+```
+node bin/onto.js ingest 결산서.xlsx --out cand.json --company A사
+node bin/onto.js confirm cand.json REC-0001,REC-0002 --by 담당자 --at 2026-02-01
+node bin/onto.js input cand.json
+```
+현재 입력 형식은 재무제표뿐입니다(불량 CSV 등은 미구현).

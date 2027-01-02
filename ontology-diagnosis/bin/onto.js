@@ -4,8 +4,8 @@ const fs = require('fs');
 const { load } = require('../src/onto/model');
 const { validate } = require('../src/onto/validate');
 const { loadDomain, coverageMarkdown } = require('../src/onto/seed');
-const [cmd, arg] = process.argv.slice(2);
-const usage = () => { console.error('사용법:\n  onto.js model                  상위 모델 요약\n  onto.js coverage <FDE 폴더>    FDE v6 사례 수용 점검\n  onto.js validate <그래프.json> 사례 그래프 검증'); process.exit(2); };
+const [cmd, arg, ...rest] = process.argv.slice(2);
+const usage = () => { console.error('사용법:\n  onto.js model                  상위 모델 요약\n  onto.js coverage <FDE 폴더>    FDE v6 사례 수용 점검\n  onto.js validate <그래프.json> 사례 그래프 검증\n  onto.js ingest <재무제표...> --out <후보.json> [--company 이름]  결산서를 후보 그래프(전부 미확인)로\n  onto.js confirm <후보.json> <id,id,...> --by 이름 --at YYYY-MM-DD [--source 위치] [--out 파일]\n  onto.js input <그래프.json>   판단 입력(확정분)과 제외 사유 요약'); process.exit(2); };
 try {
   const M = load();
   if (cmd === 'model') {
@@ -21,5 +21,33 @@ try {
     for (const v of r.all) console.log(`[${v.severity === 'error' ? '오류' : '경고'}] ${v.code} ${v.message}`);
     console.log(r.ok ? `통과(경고 ${r.warnings.length}건)` : `실패(오류 ${r.errors.length}건, 경고 ${r.warnings.length}건)`);
     process.exit(r.ok ? 0 : 1);
+  } else if (cmd === 'ingest') {
+    const files = [arg, ...rest].filter((x) => x && !x.startsWith('--'));
+    const opt = (k) => { const i = process.argv.indexOf(k); return i > 0 ? process.argv[i + 1] : undefined; };
+    const out = opt('--out'); if (!files.length || !out) usage();
+    const drop = new Set([out, opt('--company')]);
+    const inputs = files.filter((f) => !drop.has(f));
+    (async () => {
+      const { readCorpus } = require('../src/loader');
+      const { readStatements } = require('../src/finance/statements');
+      const { fromStatements, traceAll } = require('../src/onto/ingest');
+      const { docs } = await readCorpus(inputs.map((file) => ({ file })));
+      const g = fromStatements(readStatements(docs), { company: opt('--company') || '대상 기업', file: inputs.map((f) => require('path').basename(f)).join(', ') });
+      fs.writeFileSync(out, JSON.stringify(g, null, 1));
+      const t = traceAll(g);
+      console.log(`후보 노드 ${g.nodes.length}, 관계 ${g.edges.length} (전부 미확인). 기록 ${t.traced}/${t.total} 원자료 위치 역추적 가능 → ${out}`);
+    })().catch((e) => { console.error(e.message); process.exit(2); });
+  } else if (cmd === 'confirm') {
+    const { confirm } = require('../src/onto/ingest');
+    const opt = (k) => { const i = process.argv.indexOf(k); return i > 0 ? process.argv[i + 1] : undefined; };
+    const g = JSON.parse(fs.readFileSync(arg, 'utf8'));
+    const ids = String(rest[0] || '').split(',').filter(Boolean);
+    const r = confirm(g, ids, { by: opt('--by'), at: opt('--at'), source: opt('--source') });
+    fs.writeFileSync(opt('--out') || arg, JSON.stringify(r, null, 1));
+    console.log(`${ids.length}건 확정`);
+  } else if (cmd === 'input') {
+    const { judgementInput } = require('../src/onto/ingest');
+    const j = judgementInput(JSON.parse(fs.readFileSync(arg, 'utf8')));
+    console.log(`판단 입력: 노드 ${j.nodes.length}, 관계 ${j.edges.length} / 제외 ${j.excluded.length}`);
   } else usage();
 } catch (e) { console.error(e.message); process.exit(2); }
