@@ -104,4 +104,4 @@ function readStatements(docs) {
   return { values, unmapped, ambiguous, approx, units: [...units], warnings, debt, lines };
 }
 
-module.exports = { readStatements, parseNum, ACCOUNTS };
+module.exports = { readStatements, parseNum, ACCOUNTS, normLabel };

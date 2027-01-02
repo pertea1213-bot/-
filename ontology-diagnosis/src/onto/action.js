@@ -1,7 +1,8 @@
 'use strict';
 /* P4 실행·성과 루프: 조치를 그래프 노드로 다루고, 승인 범위 밖 실행을 규칙으로 막는다.
    계획은 실적이 아니고(증거상태 계획), 완료는 근거와 확인자가 있어야 관측이 되며, 활동 지표는 성과로 세지 않는다. 모든 함수는 새 그래프를 돌려준다. */
-const need = (o, keys, what) => { const m = keys.filter((k) => !o || !String(o[k] ?? '').trim()); if (m.length) throw new Error(`${what}: ${m.join(', ')}이(가) 필요합니다`); };
+const KO = { by: '확인자(승인자)', at: '일자', evidence: '완료 근거', source: '근거 위치', reason: '사유', id: 'id', name: '이름', kind: '종류', period: '기간' };
+const need = (o, keys, what) => { const m = keys.filter((k) => !o || !String(o[k] ?? '').trim()); if (m.length) throw new Error(`${what}: ${m.map((k) => KO[k] || k).join(', ')}이(가) 필요합니다`); };
 const find = (g, id, type) => { const n = g.nodes.find((x) => x.id === id); if (!n) throw new Error(`없는 항목: ${id}`); if (type && n.type !== type) throw new Error(`${id}은(는) ${type}이(가) 아닙니다`); return n; };
 const put = (g, node) => ({ ...g, nodes: g.nodes.map((n) => (n.id === node.id ? node : n)) });
 const log = (g, ev) => ({ ...g, history: [...(g.history || []), ev] });

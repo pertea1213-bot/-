@@ -110,4 +110,4 @@ function toMarkdown(d) {
   }
   return L.join('\n') + '\n';
 }
-module.exports = { decompose, toMarkdown };
+module.exports = { decompose, toMarkdown, CASH, SGA: [/^판매비와관리비$/, /^판매비와일반관리비$/, /^판관비$/] };

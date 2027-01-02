@@ -25,7 +25,7 @@ test('승인 없이 착수하면 차단', () => {
 });
 
 test('승인은 승인자·일자·근거·범위 목록이 있어야 한다', () => {
-  assert.throws(() => A.approve(planned(), 'A1', { by: '책임자', at: '2026-02-01', scopeIds: ['U1'] }), /source/);
+  assert.throws(() => A.approve(planned(), 'A1', { by: '책임자', at: '2026-02-01', scopeIds: ['U1'] }), /근거 위치/);
   assert.throws(() => A.approve(planned(), 'A1', { by: '책임자', at: '2026-02-01', source: 's' }), /범위/);
   assert.throws(() => A.approve(planned(), 'A1', { by: '책임자', at: '2026-02-01', source: 's', scopeIds: ['ZZ'] }), /없는 항목/);
 });
@@ -49,13 +49,13 @@ test('철회·유효기간 경과 후에는 착수 차단', () => {
   assert.throws(() => A.start(g, 'A1', { at: '2026-04-01' }), /유효기간/);
   const r = A.revoke(g, 'DEC-A1-1', { by: '책임자', at: '2026-02-02', reason: '재검토' });
   assert.throws(() => A.start(r, 'A1', { at: '2026-02-03' }), /철회/);
-  assert.throws(() => A.revoke(g, 'DEC-A1-1', { by: 'x', at: 'y' }), /reason/);
+  assert.throws(() => A.revoke(g, 'DEC-A1-1', { by: 'x', at: 'y' }), /사유/);
 });
 
 test('완료는 진행 중이어야 하고 근거·확인자·일자가 있어야 관측이 된다', () => {
   assert.throws(() => A.complete(approved(), 'A1', { at: '2026-02-20', evidence: '작업기록', by: '김' }), /진행 중이 아니라/);
   const run = A.start(approved(), 'A1', { at: '2026-02-02' });
-  assert.throws(() => A.complete(run, 'A1', { at: '2026-02-20', by: '김' }), /evidence/);
+  assert.throws(() => A.complete(run, 'A1', { at: '2026-02-20', by: '김' }), /완료 근거/);
   const done = A.complete(run, 'A1', { at: '2026-02-20', evidence: '작업기록 3', by: '김' });
   const a = done.nodes.find((n) => n.id === 'A1');
   assert.strictEqual(a.status, 'OBSERVED'); assert.strictEqual(a.attrs.state, '완료');
@@ -82,7 +82,7 @@ test('성과: 완료여도 실측이 없으면 "실측 없음", 활동만 있으
 test('미완료 조치는 성과 판정 안 함, 측정에는 근거·확인자·숫자가 필요', () => {
   const g = approved();
   assert.match(A.outcome(g, 'A1').notes.join(' '), /완료되지 않은/);
-  assert.throws(() => A.measure(g, { id: 'R', metricId: 'M1', kind: 'result', value: 1, period: 'p', by: 'x', at: 'y' }), /source/);
+  assert.throws(() => A.measure(g, { id: 'R', metricId: 'M1', kind: 'result', value: 1, period: 'p', by: 'x', at: 'y' }), /근거 위치/);
   assert.throws(() => A.measure(g, { id: 'R', metricId: 'M1', kind: 'result', value: 'x', period: 'p', source: 's', by: 'x', at: 'y' }), /숫자/);
   assert.throws(() => A.measure(g, { id: 'R', metricId: 'U1', kind: 'result', value: 1, period: 'p', source: 's', by: 'x', at: 'y' }), /metric/);
 });

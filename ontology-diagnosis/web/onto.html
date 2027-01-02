@@ -89,6 +89,30 @@ details{margin:8px 0}summary{cursor:pointer;font-weight:700;color:var(--ink2)}
     <div id="dl"></div>
   </div>
 
+  <div class="card" id="s6">
+    <h2>6. 조치·승인·성과</h2>
+    <p class="hint">규칙: 계획은 실적이 아닙니다. <b>승인 범위가 조치 대상을 전부 덮어야 착수</b>할 수 있고, 완료는 근거·확인자가 있어야 하며 완료는 효과가 아닙니다. 성과는 <b>결과 실측</b>으로만 판정합니다(활동 지표는 성과가 아님). 승인자 이름은 입력값일 뿐 본인 인증은 없습니다.</p>
+    <div id="alist"></div><div id="aerr"></div>
+    <details><summary>조치 등록 (다루는 산출 선택)</summary>
+      <div class="row"><div><label for="a-name">조치 이름</label><input type="text" id="a-name" style="width:240px"></div><div><label for="a-own">담당</label><input type="text" id="a-own" style="width:120px"></div><div><label for="a-due">기한</label><input type="date" id="a-due"></div></div>
+      <div class="row"><div><label for="a-tg">다루는 산출(여러 개 선택)</label><select id="a-tg" multiple size="5" style="min-width:280px"></select></div><button class="btn ghost" id="a-add" type="button">등록(계획)</button></div>
+    </details>
+    <details><summary>승인</summary>
+      <div class="row"><div><label for="p-a">조치</label><select id="p-a" class="asel"></select></div><div><label for="p-by">승인자</label><input type="text" id="p-by" style="width:110px"></div><div><label for="p-at">승인일</label><input type="date" id="p-at"></div><div><label for="p-vu">유효기한(선택)</label><input type="date" id="p-vu"></div></div>
+      <div class="row"><div style="flex:1;min-width:220px"><label for="p-src">승인 근거 문서(필수)</label><input type="text" id="p-src" style="width:100%"></div><button class="btn ghost" id="p-go" type="button">승인 기록(범위=조치 대상 전체)</button></div>
+      <p class="hint">여기서는 범위를 조치 대상 전체로 승인합니다. 일부만 승인하려면 대상이 더 적은 조치로 나눠 등록하세요.</p>
+    </details>
+    <details><summary>착수·완료</summary>
+      <div class="row"><div><label for="r-a">조치</label><select id="r-a" class="asel"></select></div><div><label for="r-at">일자</label><input type="date" id="r-at"></div><button class="btn ghost" id="r-st" type="button">착수</button></div>
+      <div class="row"><div style="flex:1;min-width:200px"><label for="r-ev">완료 근거(필수)</label><input type="text" id="r-ev" style="width:100%"></div><div><label for="r-by">확인자</label><input type="text" id="r-by" style="width:110px"></div><button class="btn ghost" id="r-ed" type="button">완료 기록</button></div>
+    </details>
+    <details><summary>지표와 실측</summary>
+      <div class="row"><div><label for="m-n">지표 이름</label><input type="text" id="m-n" style="width:150px" placeholder="예: 판관비율(%)"></div><div><label for="m-b">기준선</label><input type="text" id="m-b" style="width:70px"></div><div><label for="m-t">목표</label><input type="text" id="m-t" style="width:70px"></div><div><label for="m-d">좋은 방향</label><select id="m-d"><option value="down">낮을수록</option><option value="up">높을수록</option></select></div><button class="btn ghost" id="m-add" type="button">지표 추가</button></div>
+      <div class="row"><div><label for="v-a">조치</label><select id="v-a" class="asel"></select></div><div><label for="v-m">지표</label><select id="v-m"></select></div><div><label for="v-k">종류</label><select id="v-k"><option value="result">결과(성과)</option><option value="activity">활동(성과 아님)</option></select></div><div><label for="v-v">값</label><input type="text" id="v-v" style="width:80px"></div><div><label for="v-p">기간</label><input type="text" id="v-p" style="width:90px" placeholder="2026-09"></div></div>
+      <div class="row"><div style="flex:1;min-width:180px"><label for="v-s">근거 위치(필수)</label><input type="text" id="v-s" style="width:100%"></div><div><label for="v-by">확인자</label><input type="text" id="v-by" style="width:110px"></div><div><label for="v-at">확인일</label><input type="date" id="v-at"></div><button class="btn ghost" id="v-go" type="button">실측 기록</button></div>
+    </details>
+  </div>
+
   <div class="card" id="s5"><h2>5. 관계 보기</h2><p class="hint">발견의 "관계 보기"를 누르면 해당 산출과 기준표·입력 기록의 연결이 표시됩니다. 색은 증거상태입니다.</p><div id="graph"></div></div>
 </div>
 </main>
@@ -146,7 +170,7 @@ details{margin:8px 0}summary{cursor:pointer;font-weight:700;color:var(--ink2)}
     $('counts').innerHTML=Object.keys(KO).map(function(k){return c[k]?'<span class="chip st-'+k+'">'+KO[k]+' '+c[k]+'</span>':''}).join('')||'<span class="hint">항목 없음</span>';
     var t=O.traceAll(g);$('trace').textContent='원자료 기록 '+t.total+'건 중 '+t.traced+'건이 원자료 위치로 역추적됩니다.';
     var v=O.validate(g,S.M);$('inval').innerHTML=v.errors.length?'<div class="note err"><b>그래프 형식 오류 '+v.errors.length+'건</b><ul>'+v.errors.slice(0,8).map(function(e){return '<li>'+esc(e.message)+'</li>'}).join('')+'</ul></div>':'';
-    drawJ();drawF();$('graph').innerHTML=$('graph').innerHTML||'';
+    drawJ();drawF();drawA();$('graph').innerHTML=$('graph').innerHTML||'';
   }
   function drawJ(){
     var js=S.g.nodes.filter(function(n){return n.type==='judgement'});
@@ -214,6 +238,34 @@ details{margin:8px 0}summary{cursor:pointer;font-weight:700;color:var(--ink2)}
     $('graph').innerHTML=ids.length?'<svg viewBox="0 0 780 '+hgt+'" role="img" aria-label="근거 노드 관계도">'+s+'</svg>'+(cut?'<p class="hint">입력 기록 '+cut+'건은 생략했습니다. 점선은 미확인 관계입니다.</p>':'<p class="hint">점선은 미확인 관계입니다.</p>'):'<div class="note">표시할 노드가 없습니다.</div>';
   }
 
+
+  // ── 6. 조치·승인·성과
+  var A=O.action,TODAY=$('at').value;['a-due','p-at','r-at','v-at'].forEach(function(i){$(i).value=TODAY});
+  function aerr(m){$('aerr').innerHTML=m?'<div class="note err">'+esc(m)+'</div>':''}
+  function doA(fn){try{S.g=fn(S.g);aerr('');save();show()}catch(e){aerr(e.message)}}
+  function nextId(pre){var n=1;while(nodeById(pre+n))n++;return pre+n}
+  function drawA(){
+    var g=S.g,acts=g.nodes.filter(function(n){return n.type==='action'}),js=g.nodes.filter(function(n){return n.type==='judgement'}),ms=g.nodes.filter(function(n){return n.type==='metric'&&n.attrs&&n.attrs.direction});
+    $('a-tg').innerHTML=js.map(function(j){return '<option value="'+esc(j.id)+'">'+esc(j.name)+'</option>'}).join('');
+    var ao=acts.map(function(a){return '<option value="'+esc(a.id)+'">'+esc(a.id+' '+a.name)+'</option>'}).join('');
+    document.querySelectorAll('.asel').forEach(function(s){var v=s.value;s.innerHTML=ao;if(v)s.value=v});
+    var mv=$('v-m').value;$('v-m').innerHTML=ms.map(function(m){return '<option value="'+esc(m.id)+'">'+esc(m.name)+'</option>'}).join('');if(mv)$('v-m').value=mv;
+    if(!acts.length){$('alist').innerHTML='<div class="note">등록된 조치가 없습니다. 발견을 본 뒤 "조치 등록"에서 다루는 산출을 골라 계획으로 등록하세요.</div>';return}
+    $('alist').innerHTML='<table><thead><tr><th>조치</th><th>상태</th><th>담당·기한</th><th>승인</th><th>성과</th></tr></thead><tbody>'+acts.map(function(a){
+      var gd=A.guard(g,a.id,$('r-at').value),o=A.outcome(g,a.id);
+      var decs=g.edges.filter(function(e){return e.rel==='permits_within_scope'&&e.to===a.id}).map(function(e){return nodeById(e.from)}).filter(Boolean);
+      var ap=decs.length?decs.map(function(d){return esc(d.approver)+(d.attrs&&d.attrs.revoked?' (철회)':'')+(d.attrs&&d.attrs.validUntil?' ~'+esc(d.attrs.validUntil):'')}).join('<br>'):'없음';
+      var pr=o.verdicts.length?o.verdicts.map(function(v){return esc((v.metric?v.metric+': ':'')+v.verdict)}).join('<br>'):(o.notes[0]?esc(o.notes[0]):'-');
+      return '<tr><td>'+esc(a.id+' '+a.name)+'<br><span class="chip st-'+a.status+'">'+KO[a.status]+'</span></td><td>'+esc(a.attrs.state)+'</td><td>'+esc(a.attrs.owner||'-')+'<br><span class="hint">'+esc(a.attrs.due||'')+'</span></td><td>'+ap+(a.attrs.state==='계획'&&!gd.ok?'<br><span class="hint">착수 차단: '+esc(gd.reason)+'</span>':'')+'</td><td>'+pr+(o.notes.length&&o.verdicts.length?'<br><span class="hint">'+esc(o.notes.join(' / '))+'</span>':'')+'</td></tr>'}).join('')+'</tbody></table>';
+  }
+  $('a-add').addEventListener('click',function(){var tg=Array.prototype.filter.call($('a-tg').options,function(o){return o.selected}).map(function(o){return o.value});
+    doA(function(g){return A.addAction(g,{id:nextId('ACT-'),name:$('a-name').value.trim(),targets:tg,owner:$('a-own').value.trim(),due:$('a-due').value})});$('a-name').value=''});
+  $('p-go').addEventListener('click',function(){var id=$('p-a').value;doA(function(g){var t=g.edges.filter(function(e){return e.rel==='targets'&&e.from===id}).map(function(e){return e.to});return A.approve(g,id,{by:$('p-by').value.trim(),at:$('p-at').value,scopeIds:t,validUntil:$('p-vu').value,source:$('p-src').value.trim()})})});
+  $('r-st').addEventListener('click',function(){var id=$('r-a').value;doA(function(g){return A.start(g,id,{at:$('r-at').value})})});
+  $('r-ed').addEventListener('click',function(){var id=$('r-a').value;doA(function(g){return A.complete(g,id,{at:$('r-at').value,evidence:$('r-ev').value.trim(),by:$('r-by').value.trim()})})});
+  $('m-add').addEventListener('click',function(){var n=$('m-n').value.trim();doA(function(g){if(!n)throw new Error('지표 이름이 필요합니다');var b=parseFloat($('m-b').value),t=parseFloat($('m-t').value);if(!isFinite(b)||!isFinite(t))throw new Error('기준선과 목표는 숫자여야 합니다');
+    var node={id:nextId('MET-U'),type:'metric',name:n,status:'ASSUMED',attrs:{baseline:b,target:t,direction:$('m-d').value}};return Object.assign({},g,{nodes:g.nodes.concat([node])})});$('m-n').value=''});
+  $('v-go').addEventListener('click',function(){var a=$('v-a').value;doA(function(g){return A.measure(g,{id:nextId('REC-M'),metricId:$('v-m').value,actionId:a,kind:$('v-k').value,value:parseFloat($('v-v').value),period:$('v-p').value.trim(),source:$('v-s').value.trim(),by:$('v-by').value.trim(),at:$('v-at').value})})});
   function offer(el,name,text,mime){
     var url=URL.createObjectURL(new Blob([text],{type:mime}));el.innerHTML='<a href="'+url+'" download="'+esc(name)+'">'+esc(name)+' 내려받기</a> <button type="button" class="btn ghost" id="cpj">복사</button>';
     $('cpj').addEventListener('click',function(){navigator.clipboard.writeText(text).then(function(){$('cst').textContent='복사했습니다'},function(){$('cst').textContent='복사하지 못했습니다. 링크로 내려받으세요.'})});

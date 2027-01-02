@@ -85,3 +85,14 @@ test('회귀: 모든 산출은 입력 기록을 하나 이상 가진다(입력 �
     assert.ok(g.edges.some((e) => e.rel === 'uses_input' && e.from === j.id), j.name);
   }
 });
+
+test('분해·현금 산출은 판관비 행과 현금성 계정 기록을 입력으로 가진다', () => {
+  const st = { units: '원', values: {}, lines: [
+    { label: 'Ⅳ. 판매비와관리비', cur: 50, prior: 30, sheet: '손익계산서', order: 0 },
+    { label: '보통예금', cur: 10, prior: 90, sheet: '재무상태표', order: 1 },
+    { label: '매출액', cur: 1000, prior: 1100, sheet: '손익계산서', order: 2 }] };
+  const g = attachFinance(fromStatements(st), rep());
+  const names = (id) => g.edges.filter((e) => e.rel === 'uses_input' && e.from === id).map((e) => g.nodes.find((n) => n.id === e.to).attrs.label);
+  assert.ok(names('JDG-op-bridge').includes('Ⅳ. 판매비와관리비'));
+  assert.ok(names('JDG-cash').includes('보통예금'));
+});

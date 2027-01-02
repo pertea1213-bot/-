@@ -254,6 +254,8 @@ defs["onto/finance"] = function (module, exports, require) {
 /* 재무 슬라이스: 기존 재무 계산(비율·기준표 비교·증감 분해)을 "판정·산출" 노드로 그래프에 붙인다.
    산출 노드는 기준표(규칙 노드)를 적용받고, 계산에 쓰인 원자료 기록을 입력으로 가진다. 전부 미확인으로 시작한다(계산 결과는 사람이 확인하기 전까지 확정이 아님). */
 const { DEFS } = require('../finance/ratios');
+const { normLabel } = require('../finance/statements');
+const { CASH, SGA } = require('../finance/decompose');
 
 const num = (x) => (Number.isFinite(x) ? x : null);
 
@@ -274,6 +276,8 @@ function attachFinance(g, rep) {
     edges.push({ id: `E-${j.id}-rule`, rel: 'governed_by', from: j.id, to: rule.id, scope: '비교 기준', status: 'UNVERIFIED', evidence: [rule.attrs.sources || '기준표'] });
     for (const r of ins) edges.push({ id: `E-${j.id}-in-${r}`, rel: 'uses_input', from: j.id, to: r, scope: '산출 입력', status: 'UNVERIFIED', evidence: [`${j.name} 계산 입력`] });
   };
+  /** 표준 계정 목록에 없는 행(현금성 자산, 판관비)은 분해 계산과 같은 이름 규칙으로 기록을 찾는다. */
+  const byLabel = (res) => g.nodes.filter((n) => n.type === 'record' && res.some((r) => r.test(normLabel(n.attrs.label || '')))).map((n) => n.id);
   const defBy = new Map(DEFS.map((d) => [d.name, d]));
   let k = 0;
   for (const r of rep.ratios) {
@@ -287,10 +291,10 @@ function attachFinance(g, rep) {
     const mismatch = (dc.warnings || []).some((w) => /분해 합계/.test(w));
     const b = Object.fromEntries(dc.operating.bridge.map((x) => [x.name.slice(0, 2), x.shareOfChangePct]));
     const op = { id: 'JDG-op-bridge', type: 'judgement', name: '영업이익 증감 분해', status: 'UNVERIFIED', attrs: { name: '영업이익 증감 분해', opDelta: dc.operating.delta, volumeSharePct: b['매출'] ?? null, marginSharePct: b['매출'] === undefined ? null : dc.operating.bridge.find((x) => /마진/.test(x.name)).shareOfChangePct, sgaSharePct: dc.operating.bridge.find((x) => /판관비/.test(x.name)).shareOfChangePct, bridgeMismatch: mismatch } };
-    if (!mismatch) add(op, inputs(['매출액', '영업이익'], true));
+    if (!mismatch) add(op, inputs(['매출액', '영업이익'], true).concat(byLabel(SGA)));
   }
   const bal = dc && dc.balance;
-  if (bal && bal.cash) add({ id: 'JDG-cash', type: 'judgement', name: '현금성 자산 변동', status: 'UNVERIFIED', attrs: { name: '현금성 자산 변동', cashChangePct: bal.cash.changePct, cashOfCurLiabPct: bal.cash.ofCurrentLiabilitiesPct } }, inputs(['유동부채'], true));
+  if (bal && bal.cash) add({ id: 'JDG-cash', type: 'judgement', name: '현금성 자산 변동', status: 'UNVERIFIED', attrs: { name: '현금성 자산 변동', cashChangePct: bal.cash.changePct, cashOfCurLiabPct: bal.cash.ofCurrentLiabilitiesPct } }, inputs(['유동부채'], true).concat(byLabel(CASH)));
   return { ...g, nodes, edges };
 }
 module.exports = { attachFinance };
@@ -300,7 +304,8 @@ defs["onto/action"] = function (module, exports, require) {
 'use strict';
 /* P4 실행·성과 루프: 조치를 그래프 노드로 다루고, 승인 범위 밖 실행을 규칙으로 막는다.
    계획은 실적이 아니고(증거상태 계획), 완료는 근거와 확인자가 있어야 관측이 되며, 활동 지표는 성과로 세지 않는다. 모든 함수는 새 그래프를 돌려준다. */
-const need = (o, keys, what) => { const m = keys.filter((k) => !o || !String(o[k] ?? '').trim()); if (m.length) throw new Error(`${what}: ${m.join(', ')}이(가) 필요합니다`); };
+const KO = { by: '확인자(승인자)', at: '일자', evidence: '완료 근거', source: '근거 위치', reason: '사유', id: 'id', name: '이름', kind: '종류', period: '기간' };
+const need = (o, keys, what) => { const m = keys.filter((k) => !o || !String(o[k] ?? '').trim()); if (m.length) throw new Error(`${what}: ${m.map((k) => KO[k] || k).join(', ')}이(가) 필요합니다`); };
 const find = (g, id, type) => { const n = g.nodes.find((x) => x.id === id); if (!n) throw new Error(`없는 항목: ${id}`); if (type && n.type !== type) throw new Error(`${id}은(는) ${type}이(가) 아닙니다`); return n; };
 const put = (g, node) => ({ ...g, nodes: g.nodes.map((n) => (n.id === node.id ? node : n)) });
 const log = (g, ev) => ({ ...g, history: [...(g.history || []), ev] });
@@ -707,7 +712,7 @@ function readStatements(docs) {
   return { values, unmapped, ambiguous, approx, units: [...units], warnings, debt, lines };
 }
 
-module.exports = { readStatements, parseNum, ACCOUNTS };
+module.exports = { readStatements, parseNum, ACCOUNTS, normLabel };
 
 };
 defs["finance/ratios"] = function (module, exports, require) {
@@ -983,7 +988,7 @@ function toMarkdown(d) {
   }
   return L.join('\n') + '\n';
 }
-module.exports = { decompose, toMarkdown };
+module.exports = { decompose, toMarkdown, CASH, SGA: [/^판매비와관리비$/, /^판매비와일반관리비$/, /^판관비$/] };
 
 };
 defs["finance/index"] = function (module, exports, require) {
