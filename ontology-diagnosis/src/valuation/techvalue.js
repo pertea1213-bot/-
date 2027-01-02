@@ -85,4 +85,21 @@ function royaltyReliefValue({ sales, royaltyRate, discountRate, adjustment, life
   return { errors: [], warnings, horizon, royaltySaved: saved, baseValue: base, adjustment, techValue: base * adjustment };
 }
 
-module.exports = { economicLife, techFactor, techValue, royaltyReliefValue, LIFE_FACTORS };
+/**
+ * 기술 할인율(WACC) = (CAPM+규모프리미엄+기술사업화 위험프리미엄) × 자기자본비율 + 타인자본비용 × 타인자본비율 × (1−법인세율).
+ * 비율은 소수. 위험프리미엄은 체크리스트 평점에서 산업별 표로 구하는데 그 표는 자료에 없으므로 값 자체를 사용자가 넣는다.
+ */
+function techWacc({ capm, riskPremium, equityRatio, debtCost, taxRate }) {
+  const errs = [];
+  need(capm, 'CAPM(+규모 프리미엄)', errs); need(riskPremium, '기술사업화 위험프리미엄', errs); need(equityRatio, '자기자본비율', errs); need(debtCost, '타인자본비용', errs); need(taxRate, '법인세율', errs);
+  if (errs.length) return { errors: errs };
+  const ke = capm + riskPremium;
+  return { errors: [], costOfEquity: ke, wacc: ke * equityRatio + debtCost * (1 - equityRatio) * (1 - taxRate) };
+}
+
+/** 연도별 순현금흐름 = 세후영업이익 + 감가상각비 − 자본적지출 − 운전자본증가 + 투자액 회수. */
+function netCashflows(rows) {
+  return rows.map((r) => r.noplat + (r.dep || 0) - (r.capex || 0) - (r.nwc || 0) + (r.recovery || 0));
+}
+
+module.exports = { economicLife, techFactor, techValue, royaltyReliefValue, techWacc, netCashflows, LIFE_FACTORS };

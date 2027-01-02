@@ -42,3 +42,23 @@ test('로열티공제법: 로열티 절감액의 현재가치 × 조정계수, �
   assert.ok(Math.abs(r.techValue - r.baseValue * 1.1) < 1e-9);
   assert.ok(royaltyReliefValue({ sales: [1] }).errors.length);
 });
+
+test('교재 화면 예시 재현: 할인율 9.27%, 기술기여도 28.77%, 8년 NPV 4,196,289천원', () => {
+  const { techWacc, netCashflows } = require('../src/valuation/techvalue');
+  const w = techWacc({ capm: 0.0924, riskPremium: 0.0246, equityRatio: 0.5839, debtCost: 0.0735, taxRate: 0.202 });
+  assert.ok(Math.abs(w.costOfEquity - 0.117) < 1e-9);
+  assert.ok(Math.abs(w.wacc - 0.0927) < 0.0001);
+  const f = techFactor({ intangibleRatio: 0.6672, techAssetRatio: 0.5907, techScore: 34, bizScore: 39, techWeight: 0.01, bizWeight: 0.01 });
+  assert.ok(Math.abs(f.industryFactor - 0.3941) < 0.0001 && Math.abs(f.strength - 0.73) < 1e-9);
+  assert.ok(Math.abs(f.factor - 0.287693) < 0.0001);
+  const life = economicLife({ tct: 8.8 / 1.1, factorScores: [0, 0, 0, 0, -1, 1, 0, 1, 1, 0], yearsSinceRegistration: 0.58, legalRemainingYears: 19.06 });
+  assert.ok(Math.abs(life.economicLife - 8.8) < 1e-9 && Math.abs(life.appliedPeriod - 8.22) < 1e-9);
+  const cf = netCashflows([
+    { noplat: 302426, dep: 42420, capex: 466620, nwc: 45974 }, { noplat: 504795, dep: 73033, capex: 379158, nwc: 75369 },
+    { noplat: 867749, dep: 127937, capex: 676978, nwc: 135176 }, { noplat: 1525537, dep: 227440, capex: 1222474, nwc: 244982 },
+    { noplat: 1218773, dep: 256993, capex: 552522, nwc: 72761 }, { noplat: 1374381, dep: 290408, capex: 624559, nwc: 82270 },
+    { noplat: 1016649, dep: 290408, capex: 0, nwc: -24154 }, { noplat: 984071, dep: 290408, capex: 0, nwc: -22628, recovery: 2933014 }]);
+  assert.strictEqual(cf[0], -167748); assert.strictEqual(cf[7], 4230121);
+  const r = techValue({ life: { effectiveLife: 8, errors: [] }, factor: f, cashflows: cf, discountRate: w.wacc });
+  assert.ok(Math.abs(r.businessValue / 4196289 - 1) < 0.0002, String(r.businessValue));
+});
