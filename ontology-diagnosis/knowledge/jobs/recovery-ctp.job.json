@@ -1,0 +1,129 @@
+{
+  "id": "JOB-REC-CTP",
+  "name": "재무분석(회생) — 진로제시 컨설팅",
+  "domain": "재무",
+  "status": "초안(계산 실행됨, 미검증)",
+  "question": "이 기업은 지금 청산하는 것과 계속 영업하는 것 중 채권자에게 무엇이 유리하며, 현재 차입금을 얼마나 버틸 수 있고, 회생절차 검토가 필요한가",
+  "inputs": [
+    {
+      "id": "IN-form",
+      "kind": "표준",
+      "desc": "결과보고서 양식(별지 제8호) — 재무분석(일반)/(회생) 구성과 6개월 미만 방어기간 규칙",
+      "supplier": "사용자",
+      "provided": true,
+      "source": "사용자 제공 양식(비공개, 저장소에 원문 없음)"
+    },
+    {
+      "id": "IN-statements",
+      "kind": "파일",
+      "desc": "결산서(재무상태표·손익계산서) — 기존 재무분석과 공유",
+      "supplier": "사용자",
+      "provided": true
+    },
+    {
+      "id": "IN-adjust",
+      "kind": "응답",
+      "desc": "실사조정률과 근거(계정별 감액·증액)",
+      "supplier": "사용자",
+      "provided": true,
+      "source": "컨설턴트 판단"
+    },
+    {
+      "id": "IN-projection",
+      "kind": "응답",
+      "desc": "5년 매출·원가율·판관비율·세율·투자·운전자본 추정과 근거",
+      "supplier": "사용자",
+      "provided": true,
+      "source": "컨설턴트 판단"
+    },
+    {
+      "id": "IN-discount",
+      "kind": "기준표",
+      "desc": "할인율(자기자본비용·타인자본비용·자본구조)과 영구성장률",
+      "supplier": "사용자",
+      "provided": false
+    },
+    {
+      "id": "IN-debt-service",
+      "kind": "응답",
+      "desc": "차입금 상환·이자 일정, 보유 현금, 즉시 상환 대상",
+      "supplier": "사용자",
+      "provided": true,
+      "source": "상환 약정서 등"
+    },
+    {
+      "id": "IN-court",
+      "kind": "응답",
+      "desc": "회생절차 이행 가능성 자료(채권자 구성, 담보물, 절차 비용, 가지급금·소송)",
+      "supplier": "사용자",
+      "provided": false
+    }
+  ],
+  "ontology": {
+    "types": [
+      "actor",
+      "claim",
+      "judgement",
+      "rule"
+    ],
+    "relations": [
+      "refers_to",
+      "governed_by",
+      "uses_input"
+    ],
+    "judgements": [
+      "청산가치 산정",
+      "계속기업가치(DCF)",
+      "계속기업가치 대 청산가치",
+      "적정차입금 대비 기존차입금",
+      "차입금 방어기간",
+      "가정 근거 점검",
+      "산출 검산(보고서 수치 대조)"
+    ],
+    "rule": "RULE-ctp"
+  },
+  "findings": {
+    "violations": [
+      "C-JUDGE-RULE"
+    ],
+    "standards": [],
+    "patterns": [
+      "R-GC-BELOW-LIQ",
+      "R-DEBT-EXCESS",
+      "R-DEFENSE-SHORT",
+      "R-DEFENSE-FRAGILE",
+      "R-TV-DOMINANT",
+      "R-ASSUMPTION-NO-BASIS",
+      "R-CALC-INCONSISTENT"
+    ]
+  },
+  "confirm": {
+    "unit": "가정 1건(근거 위치 포함), 산출 1건",
+    "required": [
+      "확인자",
+      "확인일",
+      "근거 위치",
+      "원자료 대조 선언"
+    ]
+  },
+  "outputs": [
+    "진단 결과(마크다운)",
+    "그래프(JSON)",
+    "검산 목록"
+  ],
+  "limits": [
+    "할인율·조정률·매출 추정은 컨설턴트의 가정이다. 이 코드는 값을 제안하지 않고 근거가 있는지만 본다",
+    "방어기간은 매출 시나리오를 영업현금흐름에 비례 적용한다. 고정비 효과를 무시한다",
+    "적정차입금의 영업주기는 재고일수+매출채권일수−매입채무일수로 정의했다. 기존 보고서의 산식과 같은지 확인하지 못했다",
+    "패턴 임계값 중 방어기간 6개월은 양식 규칙이고, 과다차입 2배와 영구가치 75%는 제 초안이다",
+    "법원 회생절차 이행·인가 가능성 분석은 구현하지 않았다(입력 없음)",
+    "산출은 계산이며 결론이 아니다. 확정 전에는 증거 강도가 확정으로 올라가지 않는다"
+  ],
+  "notImplemented": [
+    "사적구조조정 정상화 가능성 분석",
+    "회생절차 이행·인가 가능성 분석(채권자 구성·담보물·동의 가능성)",
+    "청산재무제표 추정(현재 시점 청산가치만 구현)",
+    "영업현금흐름의 고정비·변동비 구분",
+    "보고서·엑셀 파일에서 검산 대상 수치를 자동으로 읽는 것(현재는 모델 JSON의 reported 항목으로 직접 입력)"
+  ]
+}

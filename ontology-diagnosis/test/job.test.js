@@ -8,7 +8,7 @@ const { load, loadPatterns } = (() => { const m = require('../src/onto/model'); 
 const { DEFS } = require('../src/finance/ratios');
 const M = load();
 const J = (f) => JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'knowledge', 'jobs', f), 'utf8'));
-const ctx = { model: M, patterns: loadPatterns().patterns || loadPatterns(), judgementNames: new Set([...DEFS.map((d) => d.name), '영업이익 증감 분해', '현금성 자산 변동', '설문 영역 점검: 인사']) };
+const ctx = { model: M, patterns: loadPatterns().patterns || loadPatterns(), judgementNames: new Set([...DEFS.map((d) => d.name), '영업이익 증감 분해', '현금성 자산 변동', '설문 영역 점검: 인사', ...require('../src/onto/recovery').JUDGEMENT_NAMES]) };
 
 test('재무분석 명세서: 코드·패턴·모델과 일치하고 막힌 입력이 없다', () => {
   const r = checkJob(J('finance-analysis.job.json'), ctx);
@@ -38,4 +38,13 @@ test('모든 재무 패턴(F-)은 재무분석 명세서에, 모든 설문 패�
   for (const id of ps.filter((x) => x.startsWith('F-'))) assert.ok(fin.includes(id), id);
   const cross = ps.filter((x) => x.startsWith('S-') || x.startsWith('X-HR'));
   for (const id of cross) assert.ok(hr.includes(id), id);
+});
+
+test('회생 직무 명세서는 통과하고, 입력 2건이 막혀 있으며, R- 패턴이 모두 명세서에 들어 있다', () => {
+  const job = J('recovery-ctp.job.json');
+  const r = checkJob(job, ctx);
+  assert.ok(r.ok, JSON.stringify(r.errors));
+  assert.strictEqual(r.blocked.length, 2);
+  const all = (ctx.patterns.patterns || ctx.patterns).map((p) => p.id).filter((id) => id.startsWith('R-'));
+  assert.deepStrictEqual([...job.findings.patterns].sort(), all.sort());
 });

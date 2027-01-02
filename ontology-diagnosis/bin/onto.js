@@ -5,7 +5,7 @@ const { load } = require('../src/onto/model');
 const { validate } = require('../src/onto/validate');
 const { loadDomain, coverageMarkdown } = require('../src/onto/seed');
 const [cmd, arg, ...rest] = process.argv.slice(2);
-const usage = () => { console.error('사용법:\n  onto.js model                  상위 모델 요약\n  onto.js coverage <FDE 폴더>    FDE v6 사례 수용 점검\n  onto.js validate <그래프.json> 사례 그래프 검증\n  onto.js ingest <재무제표...> --out <후보.json> [--company 이름]  결산서를 후보 그래프(전부 미확인)로\n  onto.js finance <재무제표...> --benchmark <기준표> --out <그래프.json> [--industry --size --stat --company]  결산서+기준표 → 후보 그래프(산출 노드 포함)\n  onto.js survey --self <응답표> [--consultant <응답표>] --out <그래프.json> [--graph 기존그래프.json --company 이름]  자체·공동 진단 응답 → 주장·영역 점검(전부 미확인)\n  onto.js job <명세서.job.json>  직무 로직 명세서 검증(패턴·유형·입력 막힘)\n  onto.js confirm <후보.json> <id,id,...> --by 이름 --at YYYY-MM-DD [--source 위치] [--out 파일]\n  onto.js diagnose <그래프.json> [--standard 파일.json]  진단(위반·격차·패턴→가설)\n  onto.js standard-template [--out 파일.csv]   표준 요건 표 양식(예시 3행 포함)\n  onto.js standard <표.csv|xlsx> --out <표준.json> [--name 이름]  요건 표를 표준으로 변환·검증\n  onto.js input <그래프.json>   판단 입력(확정분)과 제외 사유 요약'); process.exit(2); };
+const usage = () => { console.error('사용법:\n  onto.js model                  상위 모델 요약\n  onto.js coverage <FDE 폴더>    FDE v6 사례 수용 점검\n  onto.js validate <그래프.json> 사례 그래프 검증\n  onto.js ingest <재무제표...> --out <후보.json> [--company 이름]  결산서를 후보 그래프(전부 미확인)로\n  onto.js finance <재무제표...> --benchmark <기준표> --out <그래프.json> [--industry --size --stat --company]  결산서+기준표 → 후보 그래프(산출 노드 포함)\n  onto.js survey --self <응답표> [--consultant <응답표>] --out <그래프.json> [--graph 기존그래프.json --company 이름]  자체·공동 진단 응답 → 주장·영역 점검(전부 미확인)\n  onto.js recovery <모델.json> --out <그래프.json> [--graph 기존그래프.json --company 이름]  기업회생 모델(청산·계속기업가치·차입금) → 산출·가정(전부 미확인)\n  onto.js job <명세서.job.json>  직무 로직 명세서 검증(패턴·유형·입력 막힘)\n  onto.js confirm <후보.json> <id,id,...> --by 이름 --at YYYY-MM-DD [--source 위치] [--out 파일]\n  onto.js diagnose <그래프.json> [--standard 파일.json]  진단(위반·격차·패턴→가설)\n  onto.js standard-template [--out 파일.csv]   표준 요건 표 양식(예시 3행 포함)\n  onto.js standard <표.csv|xlsx> --out <표준.json> [--name 이름]  요건 표를 표준으로 변환·검증\n  onto.js input <그래프.json>   판단 입력(확정분)과 제외 사유 요약'); process.exit(2); };
 try {
   const M = load();
   if (cmd === 'model') {
@@ -82,6 +82,23 @@ try {
       for (const w of resp.warnings) console.error('경고: ' + w);
       console.log(`노드 ${g.nodes.length}, 관계 ${g.edges.length}, 영역 점검 ${g.nodes.filter((n) => n.id.startsWith('JDG-A-')).length}건, 응답 주장 ${g.nodes.filter((n) => n.type === 'claim').length}건 (전부 미확인) → ${out}`);
     })().catch((e) => { console.error(e.message); process.exit(2); });
+  } else if (cmd === 'recovery') {
+    const C = require('../src/recovery/ctp'), { attachRecovery } = require('../src/onto/recovery');
+    const opt = (k) => { const i = process.argv.indexOf(k); return i > 0 ? process.argv[i + 1] : undefined; };
+    if (!arg || !opt('--out')) usage();
+    const model = JSON.parse(fs.readFileSync(arg, 'utf8'));
+    const res = C.analyze(model);
+    const base = opt('--graph') ? JSON.parse(fs.readFileSync(opt('--graph'), 'utf8')) : { nodes: [], edges: [] };
+    const g = attachRecovery(base, res, model, { company: opt('--company') || '대상 기업', file: require('path').basename(arg) });
+    fs.writeFileSync(opt('--out'), JSON.stringify(g, null, 1));
+    const L = res.liquidation, G = res.goingConcern, K = res.compare, n0 = (x) => Math.round(x).toLocaleString('ko-KR');
+    console.log(`청산가치 ${n0(L.liquidationValue)} / 부채 ${n0(L.debt)} (자산 조정 ${L.assets.adjRatePct}%)`);
+    console.log(`계속기업가치 ${n0(G.ev)} (영구가치 ${G.tvSharePct}%, 할인율 ${G.rate * 100}%) → ${K.gcAhead ? '계속기업가치 우위' : '청산가치 우위'}, 채권자 회수율 계속 ${Math.round(K.recoveryGoingConcern * 10000) / 100}% / 청산 ${Math.round(K.recoveryLiquidation * 10000) / 100}%`);
+    if (res.affordableDebt) console.log(`적정차입금 ${n0(res.affordableDebt.affordable)} 대비 기존 ${n0(res.affordableDebt.existing)} (${res.affordableDebt.excessRatio}배, 영업주기 ${res.affordableDebt.cycleDays}일)`);
+    for (const d of res.defense || []) console.log(`방어기간 매출 ${d.scenario * 100}%: ${d.survivesHorizon ? '36개월 이상' : d.defenseMonths + '개월'}`);
+    for (const a of res.audit) console.log(`검산 [${a.code}] ${a.message}`);
+    for (const w of L.warnings) console.log(`경고 ${w}`);
+    console.log(`산출 ${g.nodes.filter((x) => x.type === 'judgement').length}건, 가정 ${g.nodes.filter((x) => x.type === 'claim').length}건 (전부 미확인) → ${opt('--out')}`);
   } else if (cmd === 'job') {
     const { checkJob } = require('../src/onto/job');
     const { load } = require('../src/onto/model');
@@ -89,7 +106,7 @@ try {
     const { DEFS } = require('../src/finance/ratios');
     const lp = loadPatterns();
     const job = JSON.parse(fs.readFileSync(arg, 'utf8'));
-    const r = checkJob(job, { model: load(), patterns: lp.patterns || lp, judgementNames: new Set([...DEFS.map((d) => d.name), '영업이익 증감 분해', '현금성 자산 변동', ...['인사', '마케팅', '생산', '품질', '재무'].map((a) => '설문 영역 점검: ' + a)]) });
+    const r = checkJob(job, { model: load(), patterns: lp.patterns || lp, judgementNames: new Set([...DEFS.map((d) => d.name), '영업이익 증감 분해', '현금성 자산 변동', ...['인사', '마케팅', '생산', '품질', '재무'].map((a) => '설문 영역 점검: ' + a), ...require('../src/onto/recovery').JUDGEMENT_NAMES]) });
     console.log(`${job.name}(${job.status}): ${r.ok ? '통과' : '오류 ' + r.errors.length + '건'}`);
     for (const e of r.errors) console.log('  오류: ' + e);
     for (const w of r.warnings) console.log('  경고: ' + w);
