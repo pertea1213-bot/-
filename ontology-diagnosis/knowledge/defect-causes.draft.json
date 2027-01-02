@@ -1,0 +1,1041 @@
+{
+ "name": "불량률 원인·개선 지식베이스(초안)",
+ "version": "0.1-draft",
+ "problem": "불량률",
+ "note": "일반 분류(4M+측정·환경, ISO 9001:2015의 관련 조항 번호) 기반 초안이며 귀사·업종 방법론으로 교체해야 한다. 출처란은 분류의 근거일 뿐 원인 규칙의 타당성을 보증하지 않는다.",
+ "causes": [
+  {
+   "id": "EQ-01",
+   "category": "설비",
+   "name": "예방보전 미이행 또는 보전 주기 초과",
+   "description": "점검·소모품 교체가 계획대로 이뤄지지 않아 설비 상태가 흔들리고 불량이 특정 설비에 몰린다.",
+   "triggers": [
+    {
+     "signal": "hot",
+     "dim": "설비"
+    },
+    {
+     "signal": "hot",
+     "dim": "라인"
+    },
+    {
+     "signal": "assess",
+     "item": "PD04"
+    },
+    {
+     "signal": "assess",
+     "item": "PD12"
+    }
+   ],
+   "confirm": [
+    {
+     "id": "q1",
+     "q": "{target}의 최근 3개월 예방보전(PM)이 계획대로 실시됐는가?",
+     "supports": "no"
+    },
+    {
+     "id": "q2",
+     "q": "{target}에 고장·비계획 정지 이력이 다른 설비보다 많은가?",
+     "supports": "yes"
+    },
+    {
+     "id": "q3",
+     "q": "{target}의 소모품·공구 교체 기준이 정해져 있고 기록되는가?",
+     "supports": "no"
+    }
+   ],
+   "directions": [
+    {
+     "action": "{target}의 보전 이력과 계획을 대조해 누락·지연을 확인하고 즉시 점검",
+     "horizon": "즉시",
+     "metric": "점검 후 2주간 {target} 불량률이 다른 설비 수준으로 내려가는지"
+    },
+    {
+     "action": "보전 주기를 불량·고장 이력 기반으로 재설정하고 체크리스트화",
+     "horizon": "단기",
+     "metric": "PM 이행률, 설비 불량률"
+    },
+    {
+     "action": "핵심 설비의 상태 감시(진동·온도 등) 도입 검토",
+     "horizon": "중기",
+     "metric": "비계획 정지 시간"
+    }
+   ],
+   "cross": [
+    "생산: 설비 예방보전(PM) 계획의 유무와 이행 관리"
+   ],
+   "requirements": [
+    "PD04"
+   ],
+   "source": "4M(설비) 분류 + ISO 9001:2015 7.1.3(인프라) 참조. 세부 기준은 귀사 보전 표준으로 교체 필요",
+   "status": "초안"
+  },
+  {
+   "id": "EQ-02",
+   "category": "설비",
+   "name": "설비 정밀도 저하·금형/치공구 마모",
+   "description": "시간이 지나며 정밀도가 떨어지거나 금형·치공구가 마모되어 치수·외관 불량이 늘어난다.",
+   "triggers": [
+    {
+     "signal": "hot",
+     "dim": "설비"
+    },
+    {
+     "signal": "hot",
+     "dim": "공정"
+    },
+    {
+     "signal": "defect-type",
+     "match": [
+      "치수",
+      "규격",
+      "공차",
+      "편차",
+      "정밀",
+      "변형"
+     ]
+    },
+    {
+     "signal": "assess",
+     "item": "PD12"
+    },
+    {
+     "signal": "assess",
+     "item": "PD13"
+    }
+   ],
+   "confirm": [
+    {
+     "id": "q1",
+     "q": "{target}의 금형·치공구·공구 교체/수리 시점이 불량 증가 시점과 겹치는가?",
+     "supports": "yes"
+    },
+    {
+     "id": "q2",
+     "q": "{target}의 정밀도(치수·진동 등) 정기 측정 기록이 있는가?",
+     "supports": "no"
+    }
+   ],
+   "directions": [
+    {
+     "action": "{target}의 정밀도를 실측해 규격 대비 편차 확인",
+     "horizon": "즉시",
+     "metric": "측정 편차(Cpk 등)"
+    },
+    {
+     "action": "마모 한계 기준을 정하고 교체 주기를 표준화",
+     "horizon": "단기",
+     "metric": "교체 주기 준수율, 불량률"
+    },
+    {
+     "action": "노후 설비 교체·개조의 경제성 검토",
+     "horizon": "중기",
+     "metric": "교체 전후 불량률, 총 비용"
+    }
+   ],
+   "cross": [],
+   "requirements": [],
+   "source": "4M(설비) 분류 참조. ISO 9001:2015 7.1.3",
+   "status": "초안"
+  },
+  {
+   "id": "EQ-03",
+   "category": "방법",
+   "name": "설비 설정 조건(파라미터)의 변동·미고정",
+   "description": "셋업·조건 설정이 작업자나 교대마다 달라 같은 설비에서도 결과가 흔들린다.",
+   "triggers": [
+    {
+     "signal": "hot",
+     "dim": "설비"
+    },
+    {
+     "signal": "hot",
+     "dim": "작업자"
+    },
+    {
+     "signal": "hot",
+     "dim": "교대조"
+    },
+    {
+     "signal": "defect-type",
+     "match": [
+      "치수",
+      "규격",
+      "편차"
+     ]
+    }
+   ],
+   "confirm": [
+    {
+     "id": "q1",
+     "q": "{target}의 설정값(온도·압력·속도 등)이 표준서로 고정되어 있고 실제로 기록되는가?",
+     "supports": "no"
+    },
+    {
+     "id": "q2",
+     "q": "같은 설비에서 작업자·교대에 따라 설정값이 다른가?",
+     "supports": "yes"
+    },
+    {
+     "id": "q3",
+     "q": "조건 변경 시 승인·기록 절차가 있는가?",
+     "supports": "no"
+    }
+   ],
+   "directions": [
+    {
+     "action": "{target} 관련 설정값 실측 기록을 1~2주 수집해 변동폭 확인",
+     "horizon": "즉시",
+     "metric": "설정값 변동폭"
+    },
+    {
+     "action": "조건표를 표준화하고 설정 후 첫 제품 확인(초품 검사) 도입",
+     "horizon": "단기",
+     "metric": "초품 불합격률, 불량률"
+    },
+    {
+     "action": "핵심 조건의 자동 기록·한계 경보 도입",
+     "horizon": "중기",
+     "metric": "조건 이탈 건수"
+    }
+   ],
+   "cross": [],
+   "requirements": [
+    "QA02"
+   ],
+   "source": "4M(방법·설비) 분류 + ISO 9001:2015 8.5.1(생산 관리) 참조",
+   "status": "초안"
+  },
+  {
+   "id": "MN-01",
+   "category": "사람",
+   "name": "작업자 교육·숙련도 부족",
+   "description": "해당 작업자가 신규·저숙련이거나 해당 작업의 교육을 충분히 받지 못했다.",
+   "triggers": [
+    {
+     "signal": "hot",
+     "dim": "작업자"
+    },
+    {
+     "signal": "hot",
+     "dim": "교대조"
+    }
+   ],
+   "confirm": [
+    {
+     "id": "q1",
+     "q": "{target}의 현재 업무 경력(입사·배치 시점)이 다른 작업자보다 짧은가?",
+     "supports": "yes"
+    },
+    {
+     "id": "q2",
+     "q": "{target}이(가) 해당 작업의 교육·자격 인증을 받았고 기록이 있는가?",
+     "supports": "no"
+    },
+    {
+     "id": "q3",
+     "q": "{target}과(와) 숙련자의 작업 방법을 나란히 관찰하면 차이가 보이는가?",
+     "supports": "yes"
+    }
+   ],
+   "directions": [
+    {
+     "action": "{target}에게 숙련자 동행 작업(OJT)과 작업 관찰 실시",
+     "horizon": "즉시",
+     "metric": "{target} 불량률 추이"
+    },
+    {
+     "action": "작업별 교육 기준·자격 인증과 다기능 교육 매트릭스 정비",
+     "horizon": "단기",
+     "metric": "교육 이수율, 인증자 비율"
+    },
+    {
+     "action": "교육 효과를 불량률과 연결해 관리하는 체계 구축",
+     "horizon": "중기",
+     "metric": "교육 후 불량률 변화"
+    }
+   ],
+   "cross": [
+    "인사: 교육훈련 체계·역량 평가. 현재 표준 모델에는 이 항목이 없어 추가가 필요"
+   ],
+   "requirements": [],
+   "source": "4M(사람) 분류 + ISO 9001:2015 7.2(역량) 참조",
+   "status": "초안"
+  },
+  {
+   "id": "MN-02",
+   "category": "방법",
+   "name": "작업표준 불명확 또는 미준수",
+   "description": "작업표준서가 없거나 모호하거나, 있어도 현장에서 지켜지지 않아 작업자마다 결과가 다르다.",
+   "triggers": [
+    {
+     "signal": "hot",
+     "dim": "작업자"
+    },
+    {
+     "signal": "hot",
+     "dim": "교대조"
+    },
+    {
+     "signal": "hot",
+     "dim": "공정"
+    },
+    {
+     "signal": "defect-type",
+     "match": [
+      "누락",
+      "조립",
+      "오조립",
+      "미삽입",
+      "오삽입",
+      "체결",
+      "오기입"
+     ]
+    },
+    {
+     "signal": "assess",
+     "item": "PD09"
+    },
+    {
+     "signal": "assess",
+     "item": "PD10"
+    }
+   ],
+   "confirm": [
+    {
+     "id": "q1",
+     "q": "{target} 작업의 표준서가 현장에 비치되어 있고 최신인가?",
+     "supports": "no"
+    },
+    {
+     "id": "q2",
+     "q": "표준서대로 작업하지 않는 단계가 관찰되는가?",
+     "supports": "yes"
+    },
+    {
+     "id": "q3",
+     "q": "표준서에 합격·불합격 판단 기준(한도 견본 등)이 명시되어 있는가?",
+     "supports": "no"
+    }
+   ],
+   "directions": [
+    {
+     "action": "{target} 작업을 표준서와 대조 관찰해 이탈 단계 확인",
+     "horizon": "즉시",
+     "metric": "이탈 단계 수"
+    },
+    {
+     "action": "핵심 단계를 사진·한도 견본 중심의 시각 표준으로 개정",
+     "horizon": "단기",
+     "metric": "표준 준수 점검 점수, 불량률"
+    },
+    {
+     "action": "표준 개정을 불량 원인 분석 결과와 연동하는 절차화",
+     "horizon": "중기",
+     "metric": "표준 개정 건수, 재발 불량 건수"
+    }
+   ],
+   "cross": [
+    "품질: 공정·검사 기준의 문서화와 현장 적용"
+   ],
+   "requirements": [
+    "QA02"
+   ],
+   "source": "4M(방법) 분류 + ISO 9001:2015 7.5(문서화된 정보), 8.5.1 참조",
+   "status": "초안"
+  },
+  {
+   "id": "MN-03",
+   "category": "사람",
+   "name": "수량 중심 평가·보상이 품질을 희생시키는 구조",
+   "description": "성과 평가가 생산량·납기 위주라서, 급할 때 검사·확인 단계를 줄이는 행동이 유도된다.",
+   "triggers": [
+    {
+     "signal": "hot",
+     "dim": "작업자"
+    },
+    {
+     "signal": "hot",
+     "dim": "교대조"
+    }
+   ],
+   "confirm": [
+    {
+     "id": "q1",
+     "q": "개인·조 성과 평가에서 생산량 비중이 품질(불량률) 비중보다 큰가?",
+     "supports": "yes"
+    },
+    {
+     "id": "q2",
+     "q": "불량 발생이 평가·보상에 반영되는가(반영되지 않거나 과도한 처벌 모두 포함해 확인)?",
+     "supports": "no"
+    },
+    {
+     "id": "q3",
+     "q": "{target}이(가) 생산 목표가 높거나 납기 압박이 큰 작업을 맡는가?",
+     "supports": "yes"
+    }
+   ],
+   "directions": [
+    {
+     "action": "{target}의 평가 기준표에서 품질 항목의 비중과 기준을 확인",
+     "horizon": "즉시",
+     "metric": "평가표 내 품질 비중"
+    },
+    {
+     "action": "평가 지표에 품질(불량률·재작업률)을 균형 있게 반영하는 개정안 작성",
+     "horizon": "단기",
+     "metric": "개정 후 불량률·생산량 동시 추이"
+    },
+    {
+     "action": "불량 보고를 장려하는 체계(비처벌 보고)와 함께 운영",
+     "horizon": "중기",
+     "metric": "불량 자발 보고 건수"
+    }
+   ],
+   "cross": [
+    "인사: 평가 항목·배점·결과 활용처(보상·승진)의 설계"
+   ],
+   "requirements": [
+    "HR01",
+    "HR08"
+   ],
+   "source": "ISO 9001:2015 5.3(조직의 역할·책임·권한) 참조. 평가제도 연관은 가설 수준이며 귀사 평가 기준표 확인 필수",
+   "status": "초안"
+  },
+  {
+   "id": "MN-04",
+   "category": "사람",
+   "name": "교대 간 인수인계·감독 공백",
+   "description": "교대 전환 때 정보가 전달되지 않거나 야간·특정 교대에 관리·감독이 약해진다.",
+   "triggers": [
+    {
+     "signal": "hot",
+     "dim": "교대조"
+    }
+   ],
+   "confirm": [
+    {
+     "id": "q1",
+     "q": "{target}의 교대 인수인계(상태·이상·조건 변경)가 기록으로 남는가?",
+     "supports": "no"
+    },
+    {
+     "id": "q2",
+     "q": "{target}의 관리·감독자 상주나 순회 점검이 다른 교대보다 적은가?",
+     "supports": "yes"
+    },
+    {
+     "id": "q3",
+     "q": "{target}의 불량이 교대 초반(인수 직후)이나 후반에 몰리는가?",
+     "supports": "yes"
+    }
+   ],
+   "directions": [
+    {
+     "action": "{target}의 인수인계 방식을 관찰하고 누락 정보 확인",
+     "horizon": "즉시",
+     "metric": "인수인계 누락 건수"
+    },
+    {
+     "action": "인수인계 양식(상태·이상·변경 사항)을 도입하고 감독 순회 기준 설정",
+     "horizon": "단기",
+     "metric": "교대별 불량률 차이"
+    },
+    {
+     "action": "교대별 불량 현황을 공유하는 일일 회의 운영",
+     "horizon": "중기",
+     "metric": "교대 간 불량률 격차"
+    }
+   ],
+   "cross": [],
+   "requirements": [],
+   "source": "4M(사람·관리) 분류 참조",
+   "status": "초안"
+  },
+  {
+   "id": "MT-01",
+   "category": "자재",
+   "name": "입고검사 미흡 및 협력사 품질 변동",
+   "description": "특정 협력사 자재의 품질이 흔들리는데 입고 단계에서 걸러지지 않는다.",
+   "triggers": [
+    {
+     "signal": "hot",
+     "dim": "협력사"
+    },
+    {
+     "signal": "defect-type",
+     "match": [
+      "원자재",
+      "자재",
+      "재질",
+      "소재",
+      "이물"
+     ]
+    },
+    {
+     "signal": "assess",
+     "item": "QA10"
+    },
+    {
+     "signal": "assess",
+     "item": "QA18"
+    }
+   ],
+   "confirm": [
+    {
+     "id": "q1",
+     "q": "{target} 자재의 입고검사 기준과 합격 판정 기준이 있고 실제로 적용되는가?",
+     "supports": "no"
+    },
+    {
+     "id": "q2",
+     "q": "{target}의 자재 불량이 공정 중에 발견되는 비율이 높은가?",
+     "supports": "yes"
+    },
+    {
+     "id": "q3",
+     "q": "{target}과(와) 품질 협약·시정요구 이력이 있는가?",
+     "supports": "no"
+    }
+   ],
+   "directions": [
+    {
+     "action": "{target} 자재 최근 로트를 재검사해 규격 이탈 여부 확인",
+     "horizon": "즉시",
+     "metric": "재검사 불합격률"
+    },
+    {
+     "action": "입고검사 항목·빈도를 불량 이력 기반으로 재설정, 협력사에 시정조치 요구",
+     "horizon": "단기",
+     "metric": "입고 불합격률, 공정 중 자재 불량률"
+    },
+    {
+     "action": "협력사 평가·관리 체계(정기 평가, 공정 감사) 정비",
+     "horizon": "중기",
+     "metric": "협력사 품질 등급 추이"
+    }
+   ],
+   "cross": [
+    "구매: 협력사 선정·평가 기준. 현재 표준 모델에는 구매 영역이 없어 추가가 필요"
+   ],
+   "requirements": [
+    "QA02"
+   ],
+   "source": "4M(자재) 분류 + ISO 9001:2015 8.4(외부 제공 프로세스·제품·서비스의 관리)",
+   "status": "초안"
+  },
+  {
+   "id": "MT-02",
+   "category": "자재",
+   "name": "자재 로트·사양 변경",
+   "description": "자재 로트, 공급처, 사양이 바뀐 시점부터 불량이 늘었다.",
+   "triggers": [
+    {
+     "signal": "period-out"
+    },
+    {
+     "signal": "hot",
+     "dim": "협력사"
+    },
+    {
+     "signal": "assess",
+     "item": "PD22"
+    },
+    {
+     "signal": "assess",
+     "item": "PD15"
+    }
+   ],
+   "confirm": [
+    {
+     "id": "q1",
+     "q": "불량이 늘기 시작한 시점 전후에 자재 로트·공급처·사양이 바뀌었는가?",
+     "supports": "yes"
+    },
+    {
+     "id": "q2",
+     "q": "자재 변경 시 시험 생산·승인 절차가 있었는가?",
+     "supports": "no"
+    }
+   ],
+   "directions": [
+    {
+     "action": "불량 증가 시점 전후의 자재 입고 이력을 로트 단위로 대조",
+     "horizon": "즉시",
+     "metric": "증가 시점과 자재 변경 시점의 일치 여부"
+    },
+    {
+     "action": "자재 변경 시 시험 생산·승인 절차 의무화",
+     "horizon": "단기",
+     "metric": "변경 승인 이행률"
+    }
+   ],
+   "cross": [],
+   "requirements": [],
+   "source": "4M(자재) 분류 + ISO 9001:2015 8.5.6(변경 관리)",
+   "status": "초안"
+  },
+  {
+   "id": "MD-01",
+   "category": "방법",
+   "name": "공정 자체의 능력 부족(조건 여유 없음)",
+   "description": "공정 조건이 규격 한계 가까이에서 운영돼 작은 변동에도 불량이 발생한다.",
+   "triggers": [
+    {
+     "signal": "hot",
+     "dim": "공정"
+    },
+    {
+     "signal": "process-defect"
+    },
+    {
+     "signal": "defect-type",
+     "match": [
+      "기능",
+      "동작",
+      "성능",
+      "작동",
+      "접촉",
+      "누설"
+     ]
+    }
+   ],
+   "confirm": [
+    {
+     "id": "q1",
+     "q": "{target}의 공정능력(Cpk 등)을 측정해 본 적이 있는가?",
+     "supports": "no"
+    },
+    {
+     "id": "q2",
+     "q": "{target}에서 규격 한계에 근접한 측정값이 자주 나오는가?",
+     "supports": "yes"
+    },
+    {
+     "id": "q3",
+     "q": "{target}의 공정 조건을 바꾸면 불량이 민감하게 변하는가?",
+     "supports": "yes"
+    }
+   ],
+   "directions": [
+    {
+     "action": "{target}의 핵심 특성을 30개 이상 실측해 공정능력 산출",
+     "horizon": "즉시",
+     "metric": "Cpk"
+    },
+    {
+     "action": "실험계획(DOE) 등으로 조건 최적화, 관리도 도입",
+     "horizon": "단기",
+     "metric": "Cpk, 관리도 이탈 건수"
+    },
+    {
+     "action": "공정 설계(치공구·순서) 개선 검토",
+     "horizon": "중기",
+     "metric": "불량률, Cpk"
+    }
+   ],
+   "cross": [],
+   "requirements": [
+    "QA01"
+   ],
+   "source": "QC 7가지 도구(관리도·특성요인도) 및 6시그마 DMAIC 분석 단계 참조",
+   "status": "초안"
+  },
+  {
+   "id": "MD-02",
+   "category": "방법",
+   "name": "변경 관리 미흡(설계·공정·설비 변경 후 불량 증가)",
+   "description": "변경 후 영향 평가·초기 유동관리가 없어 변경 시점부터 불량이 늘었다.",
+   "triggers": [
+    {
+     "signal": "period-out"
+    },
+    {
+     "signal": "persistent"
+    }
+   ],
+   "confirm": [
+    {
+     "id": "q1",
+     "q": "불량 증가 시점 전후에 설계·공정·설비·작업자 배치 변경이 있었는가?",
+     "supports": "yes"
+    },
+    {
+     "id": "q2",
+     "q": "변경 전 영향 평가와 변경 후 초기 유동관리가 있었는가?",
+     "supports": "no"
+    }
+   ],
+   "directions": [
+    {
+     "action": "불량 증가 시점과 변경 이력을 대조해 후보 변경을 좁힘",
+     "horizon": "즉시",
+     "metric": "증가 시점과 변경 시점의 일치 여부"
+    },
+    {
+     "action": "변경 관리 절차(영향 평가, 초기 유동관리, 승인)를 정립",
+     "horizon": "단기",
+     "metric": "변경 후 1개월 불량률"
+    }
+   ],
+   "cross": [],
+   "requirements": [
+    "QA03"
+   ],
+   "source": "ISO 9001:2015 8.5.6(변경 관리)",
+   "status": "초안"
+  },
+  {
+   "id": "MD-03",
+   "category": "방법",
+   "name": "제품·모델 특성(설계 난이도, 공차)",
+   "description": "특정 제품·모델은 설계 공차나 구조상 불량이 나기 쉽다.",
+   "triggers": [
+    {
+     "signal": "hot",
+     "dim": "제품"
+    }
+   ],
+   "confirm": [
+    {
+     "id": "q1",
+     "q": "{target}의 규격 공차가 다른 제품보다 엄격하거나 구조가 복잡한가?",
+     "supports": "yes"
+    },
+    {
+     "id": "q2",
+     "q": "{target}이(가) 양산 전 시험 생산·공정 검증을 거쳤는가?",
+     "supports": "no"
+    }
+   ],
+   "directions": [
+    {
+     "action": "{target}의 불량 유형을 분류해 설계 기인인지 공정 기인인지 구분",
+     "horizon": "즉시",
+     "metric": "불량 유형별 비율"
+    },
+    {
+     "action": "설계 공차 재검토와 양산 이관 기준 정비",
+     "horizon": "중기",
+     "metric": "{target} 불량률"
+    }
+   ],
+   "cross": [
+    "개발: 설계-생산 이관 기준"
+   ],
+   "requirements": [],
+   "source": "ISO 9001:2015 8.3(설계·개발) 참조",
+   "status": "초안"
+  },
+  {
+   "id": "MS-01",
+   "category": "측정",
+   "name": "검사·계측 체계의 변동",
+   "description": "검사 기준 해석이 검사자마다 다르거나 계측기 교정이 미흡해 판정이 흔들린다.",
+   "triggers": [
+    {
+     "signal": "diffuse"
+    },
+    {
+     "signal": "period-out"
+    },
+    {
+     "signal": "hot",
+     "dim": "작업자"
+    },
+    {
+     "signal": "assess",
+     "item": "QA19"
+    },
+    {
+     "signal": "assess",
+     "item": "QA21"
+    }
+   ],
+   "confirm": [
+    {
+     "id": "q1",
+     "q": "계측기 교정이 주기대로 이행되고 기록되는가?",
+     "supports": "no"
+    },
+    {
+     "id": "q2",
+     "q": "같은 제품을 검사자가 달리 판정한 사례가 있는가?",
+     "supports": "yes"
+    },
+    {
+     "id": "q3",
+     "q": "{target}이(가) 검사 업무를 겸하는가(검사자 효과 가능성)?",
+     "supports": "yes"
+    }
+   ],
+   "directions": [
+    {
+     "action": "동일 시료를 여러 검사자가 독립 판정하는 반복성 점검 실시",
+     "horizon": "즉시",
+     "metric": "검사자 간 판정 일치율"
+    },
+    {
+     "action": "교정 누락 계측기 점검, 한도 견본·판정 기준 표준화",
+     "horizon": "단기",
+     "metric": "교정 이행률, 판정 일치율"
+    },
+    {
+     "action": "측정시스템 분석(MSA) 도입",
+     "horizon": "중기",
+     "metric": "측정 시스템 변동 비율"
+    }
+   ],
+   "cross": [
+    "품질: 계측기 교정 관리, 검사 기준"
+   ],
+   "requirements": [
+    "QA05",
+    "QA02"
+   ],
+   "source": "4M(측정) 분류 + ISO 9001:2015 7.1.5(모니터링·측정 자원)",
+   "status": "초안"
+  },
+  {
+   "id": "EN-01",
+   "category": "환경",
+   "name": "작업 환경 조건의 변동",
+   "description": "온도·습도·이물·조도 등 환경이 계절·시간대에 따라 변해 불량에 영향을 준다.",
+   "triggers": [
+    {
+     "signal": "period-out"
+    },
+    {
+     "signal": "hot",
+     "dim": "라인"
+    },
+    {
+     "signal": "hot",
+     "dim": "교대조"
+    },
+    {
+     "signal": "defect-type",
+     "match": [
+      "외관",
+      "스크래치",
+      "긁힘",
+      "오염",
+      "이물",
+      "얼룩",
+      "변색",
+      "찍힘"
+     ]
+    }
+   ],
+   "confirm": [
+    {
+     "id": "q1",
+     "q": "불량 증가 시기가 계절·기온 변화나 환경 변경(청소·공조·설비 배치)과 겹치는가?",
+     "supports": "yes"
+    },
+    {
+     "id": "q2",
+     "q": "환경 조건이 기록·관리되는가?",
+     "supports": "no"
+    }
+   ],
+   "directions": [
+    {
+     "action": "환경 조건(온습도·이물)을 1~2주 기록해 불량과 대조",
+     "horizon": "즉시",
+     "metric": "환경 변수와 불량률의 동행 여부"
+    },
+    {
+     "action": "환경 관리 기준과 경보 설정",
+     "horizon": "단기",
+     "metric": "기준 이탈 시간"
+    }
+   ],
+   "cross": [],
+   "requirements": [],
+   "source": "4M(환경) 분류 + ISO 9001:2015 7.1.4(프로세스 운영 환경)",
+   "status": "초안"
+  },
+  {
+   "id": "SY-01",
+   "category": "시스템",
+   "name": "시정조치(CAPA)가 근본 원인까지 가지 못해 재발",
+   "description": "불량이 나도 근본 원인을 파지 않고 현상만 처리해 같은 불량이 반복된다.",
+   "triggers": [
+    {
+     "signal": "persistent"
+    },
+    {
+     "signal": "diffuse"
+    },
+    {
+     "signal": "rework"
+    },
+    {
+     "signal": "assess",
+     "item": "QA03"
+    },
+    {
+     "signal": "assess",
+     "item": "QA14"
+    }
+   ],
+   "confirm": [
+    {
+     "id": "q1",
+     "q": "최근 불량 건에 대해 원인 분석(5Why 등)과 시정조치 기록이 남아 있는가?",
+     "supports": "no"
+    },
+    {
+     "id": "q2",
+     "q": "같은 유형의 불량이 반복해서 보고되는가?",
+     "supports": "yes"
+    },
+    {
+     "id": "q3",
+     "q": "시정조치 후 효과 확인을 했는가?",
+     "supports": "no"
+    }
+   ],
+   "directions": [
+    {
+     "action": "최근 상위 불량 3건의 시정조치 기록을 꺼내 근본 원인 분석 수준 확인",
+     "horizon": "즉시",
+     "metric": "원인 분석이 된 건의 비율"
+    },
+    {
+     "action": "상위 불량 유형에 5Why·특성요인도 기반 시정조치 의무화, 효과 확인 절차 추가",
+     "horizon": "단기",
+     "metric": "반복 불량 건수"
+    },
+    {
+     "action": "시정·예방조치를 불량률 목표와 연동해 월간 검토",
+     "horizon": "중기",
+     "metric": "재발률"
+    }
+   ],
+   "cross": [
+    "품질: 부적합 처리와 시정·예방조치(CAPA) 절차"
+   ],
+   "requirements": [
+    "QA03"
+   ],
+   "source": "ISO 9001:2015 10.2(부적합 및 시정조치)",
+   "status": "초안"
+  },
+  {
+   "id": "SY-02",
+   "category": "시스템",
+   "name": "품질 목표·관리 지표 부재",
+   "description": "불량률 목표와 감시 체계가 없어 불량이 높아져도 즉시 대응 신호가 없다.",
+   "triggers": [
+    {
+     "signal": "diffuse"
+    },
+    {
+     "signal": "persistent"
+    },
+    {
+     "signal": "assess",
+     "item": "QA01"
+    },
+    {
+     "signal": "assess",
+     "item": "QA09"
+    }
+   ],
+   "confirm": [
+    {
+     "id": "q1",
+     "q": "불량률 목표가 수치로 정해져 있고 주기적으로 확인되는가?",
+     "supports": "no"
+    },
+    {
+     "id": "q2",
+     "q": "관리 한계를 넘었을 때 대응하는 절차가 있는가?",
+     "supports": "no"
+    }
+   ],
+   "directions": [
+    {
+     "action": "불량률 목표와 관리 한계(관리도)를 설정",
+     "horizon": "즉시",
+     "metric": "목표 수립 여부"
+    },
+    {
+     "action": "월간 품질 회의에서 목표 대비 실적과 조치 확인",
+     "horizon": "단기",
+     "metric": "목표 달성률"
+    }
+   ],
+   "cross": [
+    "품질: 품질 목표의 수치화와 점검"
+   ],
+   "requirements": [
+    "QA01"
+   ],
+   "source": "ISO 9001:2015 6.2(품질 목표), 9.1.3(분석·평가)",
+   "status": "초안"
+  },
+  {
+   "id": "RW-01",
+   "category": "방법",
+   "name": "전공정 불량 유출 — 후공정 검출과 재작업 반복",
+   "description": "전공정에서 만들어진 불량이 후공정·검사에서 발견돼 재작업 루프가 생긴다.",
+   "triggers": [
+    {
+     "signal": "rework"
+    },
+    {
+     "signal": "assess",
+     "item": "QA11"
+    },
+    {
+     "signal": "assess",
+     "item": "QA12"
+    }
+   ],
+   "confirm": [
+    {
+     "id": "q1",
+     "q": "재작업된 로트의 사유가 기록·분류되는가?",
+     "supports": "no"
+    },
+    {
+     "id": "q2",
+     "q": "재작업 대상이 특정 전공정에서 주로 나오는가?",
+     "supports": "yes"
+    },
+    {
+     "id": "q3",
+     "q": "전공정에 자체 검사(자주 검사) 단계가 있는가?",
+     "supports": "no"
+    }
+   ],
+   "directions": [
+    {
+     "action": "재작업 로트의 사유 코드를 모아 상위 사유와 발생 공정 확인",
+     "horizon": "즉시",
+     "metric": "상위 사유 비중"
+    },
+    {
+     "action": "발생 공정에 자주 검사·초품 검사를 넣고 재작업 사유를 공정에 피드백",
+     "horizon": "단기",
+     "metric": "재작업률"
+    },
+    {
+     "action": "재작업 원가를 집계해 개선 우선순위에 반영",
+     "horizon": "중기",
+     "metric": "재작업 비용"
+    }
+   ],
+   "cross": [],
+   "requirements": [
+    "QA02"
+   ],
+   "source": "QC 7가지 도구(체크시트·파레토) 참조",
+   "status": "초안"
+  }
+ ]
+}

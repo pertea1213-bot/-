@@ -1,0 +1,22 @@
+{
+  "name": "ontology-diagnosis",
+  "version": "0.1.0",
+  "private": true,
+  "description": "온톨로지 진단 프로그램: 파일/자연어 입력을 내부 그래프로 정규화하고 결정론적 규칙으로 품질·구조·도입 준비도를 진단",
+  "bin": { "ontology-diagnose": "bin/diagnose.js" },
+  "scripts": {
+    "diagnose": "node bin/diagnose.js",
+    "gap": "node bin/gap.js",
+    "finance": "node bin/finance.js",
+    "quality": "node bin/quality.js",
+    "valuation": "node bin/valuation.js",
+    "demo": "node bin/diagnose.js samples/flawed.ttl samples/ncs.csv samples/notes.txt --survey samples/survey.json --out out/demo",
+    "web:build": "node web/build-engine.js",
+    "test": "node --test \"test/*.test.js\""
+  },
+  "dependencies": {
+    "exceljs": "^4.4.0",
+    "fast-xml-parser": "^4.5.0",
+    "jszip": "^3.10.1"
+  }
+}

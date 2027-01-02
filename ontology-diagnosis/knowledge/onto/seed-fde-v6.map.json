@@ -1,0 +1,24 @@
+{
+  "note": "FDE v6 객체(35)·관계(36)를 공통 상위 모델의 유형·관계에 대응시킨 표입니다. 대응은 제가 정한 초안이며 승인되지 않았습니다. FDE 원본 CSV는 저장소에 넣지 않고 경로로 읽습니다.",
+  "objects": {
+    "M01-OBJ-01": "thing", "M01-OBJ-02": "record", "M01-OBJ-03": "thing", "M01-OBJ-04": "thing", "M01-OBJ-05": "thing", "M01-OBJ-06": "thing",
+    "M01-OBJ-07": "judgement", "M01-OBJ-08": "rule", "M01-OBJ-09": "action", "M01-OBJ-10": "resource", "M01-OBJ-11": "decision", "M01-OBJ-12": "record",
+    "S05-OBJ-01": "thing", "S05-OBJ-02": "thing", "S05-OBJ-03": "thing", "S05-OBJ-04": "thing", "S05-OBJ-05": "rule", "S05-OBJ-06": "rule",
+    "S05-OBJ-07": "record", "S05-OBJ-08": "judgement", "S05-OBJ-09": "scope", "S05-OBJ-10": "judgement", "S05-OBJ-11": "decision",
+    "HR01-OBJ-01": "actor", "HR01-OBJ-02": "actor", "HR01-OBJ-03": "rule", "HR01-OBJ-04": "metric", "HR01-OBJ-05": "record", "HR01-OBJ-06": "record",
+    "HR01-OBJ-07": "record", "HR01-OBJ-08": "rule", "HR01-OBJ-09": "judgement", "HR01-OBJ-10": "event", "HR01-OBJ-11": "decision", "HR01-OBJ-12": "resource"
+  },
+  "relations": {
+    "M01-REL-01": { "rel": "refers_to" }, "M01-REL-02": { "rel": "refers_to" }, "M01-REL-03": { "rel": "contains" },
+    "M01-REL-04": { "rel": "associated_with", "label": "배정된다" }, "M01-REL-05": { "rel": "targets" }, "M01-REL-06": { "rel": "governed_by" },
+    "M01-REL-07": { "rel": "targets" }, "M01-REL-08": { "rel": "needs_resource" }, "M01-REL-09": { "rel": "permits_within_scope" },
+    "M01-REL-10": { "rel": "changes_or_creates" }, "M01-REL-11": { "rel": "has_property" }, "M01-REL-12": { "rel": "refers_to" }, "M01-REL-13": { "rel": "contains" },
+    "S05-REL-01": { "rel": "contains" }, "S05-REL-02": { "rel": "associated_with", "label": "메뉴를 지정한다" }, "S05-REL-03": { "rel": "associated_with", "label": "접수 채널로 기록된다" },
+    "S05-REL-04": { "rel": "governed_by" }, "S05-REL-05": { "rel": "defines" }, "S05-REL-06": { "rel": "attributed_to", "to": ["S05-OBJ-01", "S05-OBJ-02"] },
+    "S05-REL-07": { "rel": "targets" }, "S05-REL-08": { "rel": "in_scope" }, "S05-REL-09": { "rel": "uses_input" }, "S05-REL-10": { "rel": "targets" },
+    "S05-REL-11": { "rel": "permits_within_scope" },
+    "HR01-REL-01": { "rel": "holds_role" }, "HR01-REL-02": { "rel": "defines" }, "HR01-REL-03": { "rel": "attributed_to" }, "HR01-REL-04": { "rel": "refers_to" },
+    "HR01-REL-05": { "rel": "adjusts" }, "HR01-REL-06": { "rel": "governed_by" }, "HR01-REL-07": { "rel": "uses_input" }, "HR01-REL-08": { "rel": "uses_input" },
+    "HR01-REL-09": { "rel": "governed_by" }, "HR01-REL-10": { "rel": "reviews" }, "HR01-REL-11": { "rel": "basis_of" }, "HR01-REL-12": { "rel": "permits_within_scope" }
+  }
+}

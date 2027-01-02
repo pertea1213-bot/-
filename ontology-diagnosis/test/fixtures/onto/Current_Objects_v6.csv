@@ -1,0 +1,4 @@
+case,id,name,attributes,scope,model_version,model_status,approval_status
+T1,T1-OBJ-01,부품 묶음,번호·공급자,범위,v6,검토안,미승인
+T1,T1-OBJ-02,입고기록,기록번호·수량,범위,v6,검토안,미승인
+T1,T1-OBJ-03,검수판정,판정번호·결과,범위,v6,검토안,미승인

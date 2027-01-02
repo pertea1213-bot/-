@@ -1,0 +1,27 @@
+{
+  "id": "JOB-HR-APPRAISAL",
+  "name": "평가(인사)",
+  "domain": "인사",
+  "status": "설계(기준 대기)",
+  "question": "기업의 평가제도가 표준 모델과 어디서 다르고, 운영 실태가 제도·응답과 일치하는가",
+  "inputs": [
+    { "id": "IN-rules", "kind": "파일", "desc": "평가 규정·평가표·결과 자료", "supplier": "사용자", "provided": false },
+    { "id": "IN-standard", "kind": "표준", "desc": "평가제도 표준 모델(요건 표)", "supplier": "사용자", "provided": false },
+    { "id": "IN-responses", "kind": "응답", "desc": "자체·공동 진단 응답표(0~3)", "supplier": "사용자", "provided": false }
+  ],
+  "ontology": {
+    "types": ["actor", "record", "claim", "rule", "judgement", "scope"],
+    "relations": ["attributed_to", "refers_to", "governed_by", "uses_input"],
+    "judgements": ["설문 영역 점검: 인사"],
+    "rule": "RULE-assess-bank"
+  },
+  "findings": {
+    "violations": ["C-JUDGE-RULE"],
+    "standards": [],
+    "patterns": ["S-NO-EVIDENCE", "S-SELF-GENEROUS", "S-DOC-CONFLICT", "S-DATA-CONFLICT", "S-CHAIN-CONTRADICTION", "S-AREA-LOW", "X-HR-HIGH-PROFIT-WEAK"]
+  },
+  "confirm": { "unit": "영역 점검 1건(응답 주장 포함)", "required": ["확인자", "확인일", "근거 메모", "원자료 대조 선언"] },
+  "outputs": ["진단 결과(마크다운)", "그래프(JSON)"],
+  "notImplemented": ["표준 모델 기반 격차 진단(표준 없음)", "수치·표기·시점 규칙(표준 요건 형식이 두 가지뿐)"],
+  "limits": ["표준 모델이 오기 전에는 격차 진단을 하지 않는다", "응답 점수는 평가자의 판단이며 측정이 아니다", "문항은행의 평가 문항 9개는 제 초안이다", "S-* 패턴은 영역을 가리지 않는 공통 설문 패턴이라 마케팅·생산·품질 명세서도 같은 패턴을 공유한다(소유권 규칙 필요)"]
+}

@@ -1,0 +1,44 @@
+<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>문제 진단</title><style>
+body{font:14px/1.6 -apple-system,"Malgun Gothic",sans-serif;margin:0;background:#f6f7f9;color:#1d2330}main{max-width:1000px;margin:0 auto;padding:24px}
+.note{background:#fff8e1;border-left:4px solid #9a6700;padding:8px 12px;margin:6px 0}.warn{color:#9a4b00;font-size:12.5px}
+.more{margin:8px 0;font-size:13px}.more summary{cursor:pointer;color:#5a6475}.card{background:#fff;border:1px solid #e3e6eb;border-radius:8px;padding:10px 16px;margin:10px 0}summary{cursor:pointer;font-size:15px}
+.badge{display:inline-block;padding:1px 9px;border-radius:10px;color:#fff;font-size:12px}.b-강{background:#c0392b}.b-중{background:#e08a00}.b-약{background:#7b8699}.b-배제\ 후보{background:#aab}
+table{width:100%;border-collapse:collapse}th,td{padding:5px 8px;border-bottom:1px solid #e3e6eb;text-align:left;vertical-align:top}th{background:#eef0f4;font-size:12px}
+h4{margin:12px 0 4px}.q{list-style:none;padding-left:4px}.q .supports{color:#1b7f3b}.q .contradicts{color:#b3261e}.src{color:#5a6475;font-size:12px;margin-top:8px}</style></head><body><div style="background:#b3261e;color:#fff;padding:10px 16px;font:14px -apple-system,'Malgun Gothic',sans-serif;position:sticky;top:0;z-index:9">샘플 보고서 — <b>재무제표는 가상 회사</b>이고 기준표는 한국은행 2025 실제 통계(전산업·중소기업 평균)입니다. <a href="index.html" style="color:#ffd;margin-left:12px">← 목차</a></div><main>
+<h1>문제 진단: 원인 가설과 개선 방향</h1><div class="note">이 결과는 기준표 대비 &quot;주의·미흡&quot; 비율에서 끌어낸 원인 후보이며 원인이 확정된 것이 아닙니다. &quot;증거 강도&quot;는 상대 표시이며 확률이 아닙니다.</div><div class="note">지식베이스가 초안입니다.</div><details class="more"><summary>읽기 전 참고 사항 1건 (지식베이스 초안 여부, 분모 집계 방식 등)</summary><div class="note">원인 후보와 개선 방향은 재무비율 일반 해석에 기반한 초안 지식베이스에서 나옵니다. 귀사·업종 사정으로 교체하기 전에는 일반론일 수 있습니다. 공식 평가·회계 자문이 아닙니다.</div></details>
+<h2>1. 문제 정의</h2><p>재무비율 기준 대비 이탈의 원인 가설</p>
+<h2>2. 데이터가 확인한 사실</h2><ul><li>매출채권회전율: 5.33회 vs 기준 7.39회 → 주의 (유리한 방향 기준 -27.9%)</li><li>유동비율: 120% vs 기준 138.59% → 주의 (유리한 방향 기준 -13.4%)</li><li>당좌비율: 84% vs 기준 97.64% → 주의 (유리한 방향 기준 -14%)</li><li>매출액순이익률: -0.83% vs 기준 1.72% → 미흡 (유리한 방향 기준 -148.3%)</li><li>총자산순이익률: -1.03% vs 기준 1.29% → 미흡 (유리한 방향 기준 -179.8%)</li><li>자기자본순이익률: -2.44% vs 기준 3.32% → 미흡 (유리한 방향 기준 -173.5%)</li><li>영업이익률 5%인데 순이익률 -0.83% — 영업이익은 흑자이나 순이익은 적자</li><li>매출액증가율 9.09%이나 이익률은 기준에 못 미치거나 적자 — 성장이 이익으로 이어지지 않음</li></ul>
+<h2>3. 원인 가설 상위 5건</h2><details class="card" open><summary><span class="badge b-중">중</span> <b>[활동성] 총자산순이익률 — 자산 활용 비효율(유휴·비업무용 자산, 과잉 투자)</b></summary>
+<p>매출에 비해 자산이 커서 자산이 수익을 충분히 만들지 못한다.</p>
+<h4>근거 신호</h4><ul><li>총자산순이익률: -1.03% vs 기준 1.29% → 미흡 (유리한 방향 기준 -179.8%)</li></ul>
+<h4>확인 질문 <small>(답을 주면 순위가 조정됩니다)</small></h4><ul class="q"><li class="open">□ 미확인 — 가동률이 낮은 설비나 유휴 자산이 있는가?</li><li class="open">□ 미확인 — 최근 투자(설비·부동산)가 매출 증가로 이어지지 않았는가?</li><li class="open">□ 미확인 — 비업무용 자산(투자부동산·장기 대여금 등)의 비중이 큰가?</li></ul>
+<h4>개선 방향</h4><table><tr><th>시기</th><th>조치</th><th>검증 지표</th></tr><tr><td>즉시</td><td>자산 목록을 가동·사용 여부로 분류해 유휴 자산 식별</td><td>유휴 자산 금액</td></tr><tr><td>단기</td><td>유휴 자산의 처분·임대·전용 검토</td><td>총자산회전율</td></tr><tr><td>중기</td><td>투자 승인 시 회수 기준(투자수익률) 의무화</td><td>투자 후 매출 기여</td></tr></table>
+
+<div class="src">출처/상태: 재무비율 분석의 일반 해석(활동성·안정성·수익성·성장성 비율)에 근거한 초안. 비율 산식은 사용한 기준표의 정의를 따름. 귀사·업종 사정으로 교체 필요 (초안)</div></details><details class="card" open><summary><span class="badge b-중">중</span> <b>[수익성] 자기자본순이익률 — 원가·가격 구조 문제로 영업이익률 낮음</b></summary>
+<p>매출총이익 또는 판매관리비 구조가 기준보다 나빠 영업이익률이 낮다.</p>
+<h4>근거 신호</h4><ul><li>자기자본순이익률: -2.44% vs 기준 3.32% → 미흡 (유리한 방향 기준 -173.5%)</li></ul>
+<h4>확인 질문 <small>(답을 주면 순위가 조정됩니다)</small></h4><ul class="q"><li class="open">□ 미확인 — 제품·고객별 원가와 이익이 집계되어 있는가?</li><li class="open">□ 미확인 — 최근 원자재·인건비 상승분을 판매가에 반영했는가?</li><li class="open">□ 미확인 — 불량·재작업·폐기 비용(품질 비용)이 매출 대비 얼마인지 파악하고 있는가?</li><li class="open">□ 미확인 — 판매관리비가 매출보다 빠르게 증가했는가?</li></ul>
+<h4>개선 방향</h4><table><tr><th>시기</th><th>조치</th><th>검증 지표</th></tr><tr><td>즉시</td><td>제품·고객별 손익 분석으로 적자·저마진 항목 식별</td><td>제품별 영업이익률 분포</td></tr><tr><td>단기</td><td>원가 요소별 분해와 가격·믹스 개선안 수립</td><td>매출총이익률, 영업이익률</td></tr><tr><td>중기</td><td>품질 비용(불량·재작업) 집계와 감축 목표 설정</td><td>매출 대비 품질 비용</td></tr></table>
+<h4>경영 영역 연계</h4><ul><li>생산: 불량률·재작업이 높으면 원가 상승으로 영업이익률이 낮아질 수 있음(문제 진단의 불량 원인 가설과 함께 볼 것)</li></ul>
+<div class="src">출처/상태: 재무비율 분석의 일반 해석(활동성·안정성·수익성·성장성 비율)에 근거한 초안. 비율 산식은 사용한 기준표의 정의를 따름. 귀사·업종 사정으로 교체 필요 (초안)</div></details><details class="card" open><summary><span class="badge b-중">중</span> <b>[수익성] 영업외 손실·일회성 항목으로 순이익 악화</b></summary>
+<p>영업이익은 흑자인데 순이익은 적자이면 영업외비용·특별손실(이자, 외환, 처분손실, 평가손실 등) 영향이 크다.</p>
+<h4>근거 신호</h4><ul><li>영업이익률 5%인데 순이익률 -0.83% — 영업이익은 흑자이나 순이익은 적자</li></ul>
+<h4>확인 질문 <small>(답을 주면 순위가 조정됩니다)</small></h4><ul class="q"><li class="open">□ 미확인 — 당기 영업외비용·특별손실의 주요 항목을 확인했는가(이자, 외환차손, 자산처분·평가손실 등)?</li><li class="open">□ 미확인 — 해당 손실이 일회성인가, 반복되는가?</li><li class="open">□ 미확인 — 법인세비용이 이례적으로 큰가(이연법인세 등)?</li></ul>
+<h4>개선 방향</h4><table><tr><th>시기</th><th>조치</th><th>검증 지표</th></tr><tr><td>즉시</td><td>손익계산서의 영업외 항목과 법인세비용 내역을 분해</td><td>영업이익 − 순이익 차이 중 항목별 기여</td></tr><tr><td>단기</td><td>반복 항목(이자, 환 노출)에 대한 관리 정책 수립</td><td>영업외손익/매출</td></tr></table>
+
+<div class="src">출처/상태: 재무비율 분석의 일반 해석(활동성·안정성·수익성·성장성 비율)에 근거한 초안. 비율 산식은 사용한 기준표의 정의를 따름. 귀사·업종 사정으로 교체 필요 (초안)</div></details><details class="card" ><summary><span class="badge b-중">중</span> <b>[성장성] 성장이 이익으로 이어지지 않음(저가 수주·비용 증가·회수 지연)</b></summary>
+<p>매출은 늘지만 이익률·현금 창출이 따라오지 않는다.</p>
+<h4>근거 신호</h4><ul><li>매출액증가율 9.09%이나 이익률은 기준에 못 미치거나 적자 — 성장이 이익으로 이어지지 않음</li></ul>
+<h4>확인 질문 <small>(답을 주면 순위가 조정됩니다)</small></h4><ul class="q"><li class="open">□ 미확인 — 신규 매출이 기존보다 낮은 마진의 고객·제품에서 나왔는가?</li><li class="open">□ 미확인 — 매출 증가만큼 판매관리비·인건비가 늘었는가?</li><li class="open">□ 미확인 — 매출 증가분의 대금이 실제로 회수되었는가?</li></ul>
+<h4>개선 방향</h4><table><tr><th>시기</th><th>조치</th><th>검증 지표</th></tr><tr><td>즉시</td><td>증가한 매출을 고객·제품별로 나누어 마진 비교</td><td>증가분의 영업이익률</td></tr><tr><td>단기</td><td>가격·할인 정책과 수주 승인 기준(최소 마진) 정립</td><td>신규 수주 평균 마진</td></tr><tr><td>중기</td><td>성장 목표를 매출이 아니라 이익·현금 기준으로 병행 관리</td><td>영업이익 증가율 vs 매출 증가율</td></tr></table>
+
+<div class="src">출처/상태: 재무비율 분석의 일반 해석(활동성·안정성·수익성·성장성 비율)에 근거한 초안. 비율 산식은 사용한 기준표의 정의를 따름. 귀사·업종 사정으로 교체 필요 (초안)</div></details><details class="card" ><summary><span class="badge b-중">중</span> <b>[활동성] 매출채권회전율 — 매출채권 회수 지연·여신 관리 미흡</b></summary>
+<p>매출채권이 오래 쌓이거나 특정 거래처에 몰려 회수 주기가 길어지고 운전자금 부담이 커진다.</p>
+<h4>근거 신호</h4><ul><li>매출채권회전율: 5.33회 vs 기준 7.39회 → 주의 (유리한 방향 기준 -27.9%)</li></ul>
+<h4>확인 질문 <small>(답을 주면 순위가 조정됩니다)</small></h4><ul class="q"><li class="open">□ 미확인 — 매출채권 연령(30/60/90일 초과) 분석에서 장기 미수 비중이 큰가?</li><li class="open">□ 미확인 — 거래처별 여신한도와 결제조건이 문서화되어 지켜지는가?</li><li class="open">□ 미확인 — 미수금이 소수 대형 거래처에 집중되어 있는가?</li><li class="open">□ 미확인 — 매출 인식 시점(세금계산서 발행)이 실제 출고·검수보다 앞서는 관행이 있는가?</li></ul>
+<h4>개선 방향</h4><table><tr><th>시기</th><th>조치</th><th>검증 지표</th></tr><tr><td>즉시</td><td>매출채권 연령 분석(aging)과 상위 거래처별 미수 현황 작성</td><td>90일 초과 미수 비중</td></tr><tr><td>단기</td><td>거래처별 여신한도·결제조건 표준화와 초과 시 출고 통제</td><td>매출채권회전율, 평균 회수기간</td></tr><tr><td>중기</td><td>수금 실적을 영업 성과 평가에 반영</td><td>연체 발생 건수</td></tr></table>
+<h4>경영 영역 연계</h4><ul><li>인사: 영업 성과 평가가 매출액 위주이고 수금은 반영되지 않으면 회수 지연이 누적될 수 있음(제도 진단의 평가제도 항목과 연결)</li></ul>
+<div class="src">출처/상태: 재무비율 분석의 일반 해석(활동성·안정성·수익성·성장성 비율)에 근거한 초안. 비율 산식은 사용한 기준표의 정의를 따름. 귀사·업종 사정으로 교체 필요 (초안)</div></details>
+<h2>4. 그 밖의 후보 2건</h2><details><summary>펼치기</summary><ul><li>[안정성] 당좌비율 — 단기 유동성 압박(현금 주기 불일치) (중)</li><li>[안정성] 유동비율 — 단기 유동성 압박(현금 주기 불일치) (중)</li></ul></details>
+
+<p class="src">지식베이스: 재무비율 원인·개선 지식베이스(초안) v0.1-draft</p></main></body></html>

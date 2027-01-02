@@ -1,0 +1,6 @@
+{"questions":[
+ {"id":"G1","dimension":"거버넌스","text":"책임자와 변경 승인 절차가 있다","score":2},
+ {"id":"U1","dimension":"활용","text":"업무 활용 사례가 2개 이상 있다","score":1},
+ {"id":"D1","dimension":"데이터","text":"핵심 용어 정의가 합의되었다","score":3},
+ {"id":"P1","dimension":"인력","text":"담당 인력이 있다","score":null}
+]}

@@ -1,0 +1,304 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>온톨로지 워크벤치 — 확정 전에는 근거가 되지 않는 진단</title>
+<meta name="claude:search" content="재무제표를 업무 대상·관계 그래프로 바꾸고, 사람이 확정한 근거만으로 위반·격차·패턴 가설을 만드는 브라우저 워크벤치. 자료는 서버로 보내지 않습니다.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#0a6a78">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans+KR:wght@400;500;600;700&family=Noto+Serif+KR:wght@600;800&display=swap">
+<link rel="stylesheet" href="theme.css">
+<style>
+/* 워크벤치: 번호 붙은 작업 카드가 위에서 아래로 이어지는 원장형 화면 */
+h1,h2{font-family:var(--f-display);letter-spacing:-.03em}
+h1{font-size:clamp(26px,4.4vw,40px);line-height:1.2;margin:28px 0 10px;font-weight:800}
+h2{font-size:20px;margin:0 0 10px;font-weight:800;display:flex;align-items:baseline;gap:10px}
+h2 .n{font:600 12px var(--f-mono);color:var(--accent);border:1px solid var(--accent);border-radius:5px;padding:1px 7px}
+.privacy{background:var(--accent-soft);border-left:4px solid var(--accent);padding:10px 14px;border-radius:8px;font-size:14px;margin:14px 0}
+.drop{border:2px dashed var(--line);border-radius:12px;padding:24px 16px;text-align:center;background:var(--paper);cursor:pointer;color:var(--ink-2)}
+.drop:hover,.drop.over{border-color:var(--accent);background:var(--accent-soft)}
+.files{list-style:none;padding:0;margin:10px 0 0}.files li{display:flex;gap:10px;padding:7px 11px;border:1px solid var(--line);border-radius:8px;margin:5px 0;font-size:14px;background:var(--surface)}
+.files .nm{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.files .st{font-size:12.5px;color:var(--mute);font-weight:400;border:0;padding:0;background:none}.files .st::before{display:none}.files .st.err{color:var(--bad)}
+.files button{border:0;background:none;color:var(--mute);cursor:pointer;font-size:18px}
+.row{display:flex;gap:14px;flex-wrap:wrap;align-items:flex-end;margin-top:14px}
+.chips{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0}
+.b-강{background:var(--accent);color:var(--accent-ink)}.b-중{background:var(--st-unv-bg);color:var(--st-unv)}.b-약{background:var(--st-plan-bg);color:var(--st-plan)}
+.f{border:1px solid var(--line);border-left:4px solid var(--accent);border-radius:12px;padding:16px 18px;margin:14px 0;background:var(--surface)}
+.f h3{margin:0 0 6px;font-size:16.5px;line-height:1.4}
+.k{font:700 11.5px var(--f-mono);color:var(--accent);margin-right:8px;letter-spacing:.03em}
+.loc{font:12.5px var(--f-mono)}
+ul{margin:4px 0 8px;padding-left:20px}
+details{margin:8px 0}summary{cursor:pointer;font-weight:600;color:var(--ink-2)}
+svg{max-width:100%;height:auto;background:var(--paper);border:1px solid var(--line);border-radius:10px}
+.g-lbl{font-size:11px;fill:var(--ink)}.g-sub{font-size:10px;fill:var(--mute)}
+</style>
+</head>
+<body>
+<header class="top"><div class="wrap"><a class="brand" href="index.html" aria-label="소개 페이지"><svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="#0a6a78"/><circle cx="9" cy="22" r="3.2" fill="none" stroke="#fff" stroke-width="2" stroke-dasharray="2.4 1.6"/><circle cx="16" cy="10" r="3.2" fill="#fff"/><circle cx="23" cy="22" r="3.2" fill="none" stroke="#fff" stroke-width="2"/><path d="M11 20l3.6-7M17.5 13l3.7 7M12.4 22h7.2" stroke="#fff" stroke-width="1.6" fill="none" stroke-linecap="round"/></svg>온톨로지 워크벤치</a><nav aria-label="주 메뉴"><a href="index.html">소개</a><a href="app.html">진단 앱</a><a href="tools.html">계산 도구</a></nav></div></header>
+<main class="wrap">
+<h1>확정 전에는 근거가 되지 않는 진단</h1>
+<p>결산서를 업무 대상·관계 그래프로 바꾸면 <b>모든 항목이 "미확인"</b>으로 시작합니다. 사람이 원자료와 대조해 <b>확정한 항목만</b> 근거가 되고, 가설의 강도 상한도 그 증거상태가 정합니다.</p>
+<div class="privacy"><b>자료는 이 브라우저 안에서만 처리됩니다.</b> 서버로 보내지 않습니다(같은 출처의 기준 파일만 읽음). 그래프는 이 브라우저(localStorage)와 내려받은 파일에만 저장됩니다.</div>
+
+<div class="card" id="s1">
+  <h2><span class="n">01</span>그래프 만들기</h2>
+  <div class="drop" id="drop" tabindex="0" role="button" aria-label="결산서 파일 선택"><b>결산서(.xls·.xlsx·.csv)를 끌어다 놓거나 눌러서 선택</b><br><span class="hint">대차대조표·손익계산서 등 여러 파일 가능</span></div>
+  <input type="file" id="file" multiple accept=".xls,.xlsx,.csv" hidden>
+  <ul class="files" id="files"></ul>
+  <div class="row">
+    <div><label for="co">기업 이름(선택)</label><input type="text" id="co" placeholder="대상 기업"></div>
+    <div><label for="ind">업종</label><select id="ind"></select></div>
+    <div><label for="siz">규모</label><select id="siz"></select></div>
+    <div><label for="stat">기준값</label><select id="stat"><option value="mean">평균</option><option value="median">중앙값</option></select></div>
+    <button class="btn" id="build" type="button" disabled>그래프 만들기</button>
+    <button class="btn ghost" id="loadj" type="button">저장한 그래프(.json) 불러오기</button>
+    <input type="file" id="jfile" accept=".json" hidden>
+  </div>
+  <p class="hint" id="benchinfo"></p>
+  <div class="survey">
+    <h3 style="margin:18px 0 4px;font-size:15px">설문 응답 붙이기 <span class="hint">(선택) 자체·공동 진단 양식의 응답을 같은 그래프에 올립니다</span></h3>
+    <div class="row">
+      <button class="btn ghost" id="addself" type="button">자체 응답표 선택</button>
+      <button class="btn ghost" id="addcons" type="button">컨설턴트 응답표 선택</button>
+      <button class="btn" id="attach" type="button" disabled>설문 붙이기</button>
+      <input type="file" id="fself" multiple accept=".xls,.xlsx,.csv" hidden>
+      <input type="file" id="fcons" multiple accept=".xls,.xlsx,.csv" hidden>
+    </div>
+    <ul class="files" id="sfiles"></ul>
+    <p class="hint">응답은 "주장"으로 들어오며 전부 미확인입니다. 재무 그래프가 이미 있으면 같은 그래프에 더해지고, 없으면 설문만으로 새 그래프를 만듭니다.</p>
+  </div>
+  <div id="err"></div>
+</div>
+
+<div id="work" hidden>
+  <div class="card" id="s2"><h2><span class="n">02</span>증거상태 현황</h2><div class="chips" id="counts"></div><p class="hint" id="trace"></p><div id="inval"></div></div>
+
+  <div class="card" id="s3">
+    <h2><span class="n">03</span>확정하기 — 산출 단위로</h2>
+    <p class="hint">산출 1건을 확정하면 그 산출, 계산에 쓰인 원자료 기록, 적용한 기준표, 연결 관계가 함께 확정됩니다. <b>원자료와 실제로 대조한 뒤에만</b> 확정하세요. 확정은 되돌리지 않고 이력에 남습니다.</p>
+    <div id="jlist"></div>
+    <div class="row">
+      <div><label for="by">확인자</label><input type="text" id="by" placeholder="이름"></div>
+      <div><label for="at">확인일</label><input type="date" id="at"></div>
+      <div style="flex:1;min-width:220px"><label for="src">산출·기준표 근거 메모(필수)</label><input type="text" id="src" style="width:100%" placeholder="예: 결산서 원본과 계산식 대조, 기준표 출처 확인"></div>
+    </div>
+    <div class="row"><label style="display:flex;gap:6px;align-items:center;font-size:14px;color:var(--ink)"><input type="checkbox" id="chk"> 선택한 산출의 입력 기록을 원자료와 대조했습니다</label><button class="btn" id="conf" type="button">선택한 산출 확정</button></div>
+    <div id="cerr"></div>
+  </div>
+
+  <div class="card" id="s4">
+    <h2><span class="n">04</span>진단 — 위반·격차·패턴</h2>
+    <p class="hint">강도는 확률이 아니라 근거 사슬에서 <b>가장 약한 증거상태가 정하는 상한</b>입니다. 패턴은 초안(미승인)이며 임계값은 실사례로 검증되지 않았습니다.</p>
+    <div id="findings"></div>
+    <div class="row"><button class="btn ghost" id="cp" type="button">진단 결과 복사(마크다운)</button><button class="btn ghost" id="sv" type="button">그래프 저장(.json)</button><span class="hint" id="cst"></span></div>
+    <div id="dl"></div>
+  </div>
+
+  <div class="card" id="s6">
+    <h2><span class="n">06</span>조치·승인·성과</h2>
+    <p class="hint">규칙: 계획은 실적이 아닙니다. <b>승인 범위가 조치 대상을 전부 덮어야 착수</b>할 수 있고, 완료는 근거·확인자가 있어야 하며 완료는 효과가 아닙니다. 성과는 <b>결과 실측</b>으로만 판정합니다(활동 지표는 성과가 아님). 승인자 이름은 입력값일 뿐 본인 인증은 없습니다.</p>
+    <div id="alist"></div><div id="aerr"></div>
+    <details><summary>조치 등록 (다루는 산출 선택)</summary>
+      <div class="row"><div><label for="a-name">조치 이름</label><input type="text" id="a-name" style="width:240px"></div><div><label for="a-own">담당</label><input type="text" id="a-own" style="width:120px"></div><div><label for="a-due">기한</label><input type="date" id="a-due"></div></div>
+      <div class="row"><div><label for="a-tg">다루는 산출(여러 개 선택)</label><select id="a-tg" multiple size="5" style="min-width:280px"></select></div><button class="btn ghost" id="a-add" type="button">등록(계획)</button></div>
+    </details>
+    <details><summary>승인</summary>
+      <div class="row"><div><label for="p-a">조치</label><select id="p-a" class="asel"></select></div><div><label for="p-by">승인자</label><input type="text" id="p-by" style="width:110px"></div><div><label for="p-at">승인일</label><input type="date" id="p-at"></div><div><label for="p-vu">유효기한(선택)</label><input type="date" id="p-vu"></div></div>
+      <div class="row"><div style="flex:1;min-width:220px"><label for="p-src">승인 근거 문서(필수)</label><input type="text" id="p-src" style="width:100%"></div><button class="btn ghost" id="p-go" type="button">승인 기록(범위=조치 대상 전체)</button></div>
+      <p class="hint">여기서는 범위를 조치 대상 전체로 승인합니다. 일부만 승인하려면 대상이 더 적은 조치로 나눠 등록하세요.</p>
+    </details>
+    <details><summary>착수·완료</summary>
+      <div class="row"><div><label for="r-a">조치</label><select id="r-a" class="asel"></select></div><div><label for="r-at">일자</label><input type="date" id="r-at"></div><button class="btn ghost" id="r-st" type="button">착수</button></div>
+      <div class="row"><div style="flex:1;min-width:200px"><label for="r-ev">완료 근거(필수)</label><input type="text" id="r-ev" style="width:100%"></div><div><label for="r-by">확인자</label><input type="text" id="r-by" style="width:110px"></div><button class="btn ghost" id="r-ed" type="button">완료 기록</button></div>
+    </details>
+    <details><summary>지표와 실측</summary>
+      <div class="row"><div><label for="m-n">지표 이름</label><input type="text" id="m-n" style="width:150px" placeholder="예: 판관비율(%)"></div><div><label for="m-b">기준선</label><input type="text" id="m-b" style="width:70px"></div><div><label for="m-t">목표</label><input type="text" id="m-t" style="width:70px"></div><div><label for="m-d">좋은 방향</label><select id="m-d"><option value="down">낮을수록</option><option value="up">높을수록</option></select></div><button class="btn ghost" id="m-add" type="button">지표 추가</button></div>
+      <div class="row"><div><label for="v-a">조치</label><select id="v-a" class="asel"></select></div><div><label for="v-m">지표</label><select id="v-m"></select></div><div><label for="v-k">종류</label><select id="v-k"><option value="result">결과(성과)</option><option value="activity">활동(성과 아님)</option></select></div><div><label for="v-v">값</label><input type="text" id="v-v" style="width:80px"></div><div><label for="v-p">기간</label><input type="text" id="v-p" style="width:90px" placeholder="2026-09"></div></div>
+      <div class="row"><div style="flex:1;min-width:180px"><label for="v-s">근거 위치(필수)</label><input type="text" id="v-s" style="width:100%"></div><div><label for="v-by">확인자</label><input type="text" id="v-by" style="width:110px"></div><div><label for="v-at">확인일</label><input type="date" id="v-at"></div><button class="btn ghost" id="v-go" type="button">실측 기록</button></div>
+    </details>
+  </div>
+
+  <div class="card" id="s5"><h2><span class="n">05</span>관계 보기</h2><p class="hint">발견의 "관계 보기"를 누르면 해당 산출과 기준표·입력 기록의 연결이 표시됩니다. 색은 증거상태입니다.</p><div id="graph"></div></div>
+</div>
+</main>
+<footer class="wrap"><p class="hint" style="padding:10px 0 40px">이 결과는 제공된 자료와 기준표만으로 계산한 검토용 참고 자료이며 공식 평가·감정·회계감사가 아닙니다. 가설은 확정이 아닙니다. 외부 제출 전 전문가 검토가 필요합니다. 조치·승인·성과 기록은 아직 이 화면에 없고 <code>bin/onto.js</code>·라이브러리에서만 동작합니다.</p></footer>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script src="engine.js"></script>
+<script>
+(function(){
+  var $=function(i){return document.getElementById(i)},O=Diag.Onto;
+  var esc=function(s){return String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;')};
+  var LS='onto-graph-v1',S={files:[],bench:null,M:null,patterns:null,g:null,dx:null,sel:{}};
+  var KO={OBSERVED:'관측',PLANNED:'계획',ASSUMED:'가정',SIMULATED:'가상시험',UNVERIFIED:'미확인',APPROVED:'승인',SUPERSEDED:'대체됨'};
+  $('at').value=new Date().toISOString().slice(0,10);
+  Promise.all([fetch('data/bok-2025.csv').then(function(r){return r.text()}),fetch('data/onto-model.json').then(function(r){return r.json()}),fetch('data/onto-patterns.json').then(function(r){return r.json()})]).then(function(a){
+    S.bench=Diag.parseBenchmark(Diag.parseCsv(a[0]));S.M=O.model(a[1]);S.patterns=a[2].patterns;
+    var pairs={};S.bench.forEach(function(b){(pairs[b.industry]=pairs[b.industry]||{})[b.size]=1});S.pairs=pairs;
+    $('ind').innerHTML=Object.keys(pairs).map(function(k){return '<option>'+esc(k)+'</option>'}).join('');var d=Object.keys(pairs).indexOf('제조업');if(d>=0)$('ind').selectedIndex=d;fillSize();
+    $('benchinfo').textContent='기준표: 한국은행 기업경영분석 ('+S.bench.length+'개 값). 패턴 '+S.patterns.length+'개(초안).';
+    var d2=null;try{d2=JSON.parse(localStorage.getItem(LS)||'null')}catch(e){}
+    if(d2&&d2.nodes){S.g=d2;show()}refresh();
+  }).catch(function(e){$('err').innerHTML='<div class="note err">기준 파일을 불러오지 못했습니다. 웹 서버(http)로 열어야 합니다: '+esc(e.message)+'</div>'});
+  function fillSize(){var s=Object.keys(S.pairs[$('ind').value]||{});$('siz').innerHTML=s.map(function(k){return '<option>'+esc(k)+'</option>'}).join('');var i=s.indexOf('중소기업');if(i>=0)$('siz').selectedIndex=i}
+  $('ind').addEventListener('change',fillSize);
+  function decode(buf){var t=new TextDecoder('utf-8',{fatal:false}).decode(buf);if(t.indexOf('\uFFFD')>=0){try{t=new TextDecoder('euc-kr').decode(buf)}catch(e){}}return t}
+  function readFile(f){return f.arrayBuffer().then(function(buf){
+    if(/\.csv$/i.test(f.name))return {name:f.name,tables:[{sheet:f.name,rows:Diag.parseCsv(decode(buf))}]};
+    if(typeof XLSX==='undefined')throw new Error('엑셀 읽기 도구를 불러오지 못했습니다(인터넷 연결 필요). CSV로 저장해 올리세요.');
+    var wb=XLSX.read(buf,{type:'array'});return {name:f.name,tables:wb.SheetNames.map(function(n){return {sheet:f.name+'#'+n,rows:XLSX.utils.sheet_to_json(wb.Sheets[n],{header:1,raw:true,defval:''})}})}})}
+  function addFiles(l){Array.prototype.forEach.call(l,function(f){var r={name:f.name,status:'읽는 중…',err:false};S.files.push(r);readFile(f).then(function(d){r.doc=d;r.status=d.tables.reduce(function(a,t){return a+t.rows.length},0)+'행 읽음';refresh()}).catch(function(e){r.err=true;r.status='읽지 못함: '+e.message;refresh()})});refresh()}
+  function refresh(){$('files').innerHTML=S.files.map(function(f,i){return '<li><span class="nm">'+esc(f.name)+'</span><span class="st'+(f.err?' err':'')+'">'+esc(f.status)+'</span><button type="button" data-i="'+i+'" aria-label="제거">×</button></li>'}).join('');$('build').disabled=!(S.bench&&S.files.some(function(f){return f.doc}))}
+  $('files').addEventListener('click',function(e){var b=e.target.closest('button');if(b){S.files.splice(+b.dataset.i,1);refresh()}});
+  var drop=$('drop');drop.addEventListener('click',function(){$('file').click()});drop.addEventListener('keydown',function(e){if(e.key==='Enter'||e.key===' '){e.preventDefault();$('file').click()}});
+  $('file').addEventListener('change',function(){addFiles(this.files);this.value=''});
+  ['dragover','dragenter'].forEach(function(ev){drop.addEventListener(ev,function(e){e.preventDefault();drop.classList.add('over')})});
+  ['dragleave','drop'].forEach(function(ev){drop.addEventListener(ev,function(e){e.preventDefault();drop.classList.remove('over')})});
+  drop.addEventListener('drop',function(e){if(e.dataTransfer&&e.dataTransfer.files)addFiles(e.dataTransfer.files)});
+
+  /* 설문 응답 */
+  S.sfiles=[];S.bank=null;
+  function srefresh(){$('sfiles').innerHTML=S.sfiles.map(function(f,i){return '<li><span class="nm">'+esc(f.who==='self'?'자체':'컨설턴트')+' · '+esc(f.name)+'</span><span class="st'+(f.err?' err':'')+'">'+esc(f.status)+'</span><button type="button" data-i="'+i+'" aria-label="제거">×</button></li>'}).join('');$('attach').disabled=!S.sfiles.some(function(f){return f.doc})}
+  function addS(list,who){Array.prototype.forEach.call(list,function(f){var r={name:f.name,who:who,status:'읽는 중…',err:false};S.sfiles.push(r);readFile(f).then(function(d){r.doc=d;r.status=d.tables.reduce(function(a,t){return a+t.rows.length},0)+'행 읽음';srefresh()}).catch(function(e){r.err=true;r.status=e.message;srefresh()});srefresh()})}
+  $('addself').addEventListener('click',function(){$('fself').click()});$('addcons').addEventListener('click',function(){$('fcons').click()});
+  $('fself').addEventListener('change',function(){addS(this.files,'self');this.value=''});$('fcons').addEventListener('change',function(){addS(this.files,'consultant');this.value=''});
+  $('sfiles').addEventListener('click',function(e){var b=e.target.closest('button');if(b){S.sfiles.splice(+b.dataset.i,1);srefresh()}});
+  $('attach').addEventListener('click',function(){
+    var pick=function(w){return S.sfiles.filter(function(f){return f.doc&&f.who===w}).map(function(f){var d=f.doc;return {name:f.name,tables:d.tables}})};
+    function go(){try{
+      var r=O.attachSurvey(S.g,S.bank,pick('self'),pick('consultant'),{company:$('co').value.trim()||'대상 기업',file:S.sfiles.filter(function(f){return f.doc}).map(function(f){return f.name}).join(', ')});
+      if(!r.graph){$('err').innerHTML='<div class="note err">응답을 읽지 못했습니다: '+esc(r.warnings.join(' '))+'</div>';return}
+      S.g=r.graph;S.sel={};save();show();
+      $('err').innerHTML=r.warnings.length?'<div class="note">'+esc(r.warnings.slice(0,5).join(' '))+'</div>':''
+    }catch(e){$('err').innerHTML='<div class="note err">설문을 붙이지 못했습니다: '+esc(e.message)+'</div>'}}
+    if(S.bank)return go();
+    fetch('data/assessment.json').then(function(x){return x.json()}).then(function(b){S.bank=b;go()}).catch(function(e){$('err').innerHTML='<div class="note err">문항은행을 불러오지 못했습니다: '+esc(e.message)+'</div>'})
+  });
+
+  $('build').addEventListener('click',function(){
+    var docs=S.files.filter(function(f){return f.doc}).map(function(f){return f.doc});
+    try{
+      var r=O.build(docs,S.bench,{industry:$('ind').value,size:$('siz').value,stat:$('stat').value},{company:$('co').value.trim()||'대상 기업',file:S.files.filter(function(f){return f.doc}).map(function(f){return f.name}).join(', ')});
+      if(r.blocked){$('err').innerHTML='<div class="note err">입력 검증 오류로 그래프를 만들지 않았습니다: '+esc(r.report.integrity.filter(function(c){return c.severity==='error'}).map(function(c){return c.message}).join(' / ')||'재무 계정을 찾지 못했습니다')+'</div>';return}
+      $('err').innerHTML='';S.g=r.graph;S.sel={};save();show()
+    }catch(e){$('err').innerHTML='<div class="note err">그래프를 만들지 못했습니다: '+esc(e.message)+'</div>'}
+  });
+  $('loadj').addEventListener('click',function(){$('jfile').click()});
+  $('jfile').addEventListener('change',function(){var f=this.files[0];this.value='';if(!f)return;f.text().then(function(t){var g=JSON.parse(t);if(!g.nodes||!g.edges)throw new Error('그래프 형식이 아닙니다');S.g=g;S.sel={};save();show()}).catch(function(e){$('err').innerHTML='<div class="note err">'+esc(e.message)+'</div>'})});
+  function save(){try{localStorage.setItem(LS,JSON.stringify(S.g))}catch(e){$('cst').textContent='브라우저 저장 공간이 부족합니다. 그래프(.json)를 내려받아 보관하세요.'}}
+
+  function nodeById(id){return S.g.nodes.find(function(n){return n.id===id})}
+  function show(){
+    $('work').hidden=false;var g=S.g,c={};
+    g.nodes.concat(g.edges).forEach(function(x){c[x.status]=(c[x.status]||0)+1});
+    $('counts').innerHTML=Object.keys(KO).map(function(k){return c[k]?'<span class="st st-'+k+'">'+KO[k]+' '+c[k]+'</span>':''}).join('')||'<span class="hint">항목 없음</span>';
+    var t=O.traceAll(g);$('trace').textContent='원자료 기록 '+t.total+'건 중 '+t.traced+'건이 원자료 위치로 역추적됩니다.';
+    var v=O.validate(g,S.M);$('inval').innerHTML=v.errors.length?'<div class="note err"><b>그래프 형식 오류 '+v.errors.length+'건</b><ul>'+v.errors.slice(0,8).map(function(e){return '<li>'+esc(e.message)+'</li>'}).join('')+'</ul></div>':'';
+    drawJ();drawF();drawA();$('graph').innerHTML=$('graph').innerHTML||'';
+  }
+  function drawJ(){
+    var js=S.g.nodes.filter(function(n){return n.type==='judgement'});
+    if(!js.length){$('jlist').innerHTML='<div class="note">확정할 산출이 없습니다.</div>';return}
+    $('jlist').innerHTML='<table><thead><tr><th></th><th>산출</th><th>값</th><th>입력 기록</th><th>상태</th></tr></thead><tbody>'+js.map(function(j){
+      var ins=S.g.edges.filter(function(e){return e.rel==='uses_input'&&e.from===j.id}).length,a=j.attrs||{};
+      var val=a.value!==undefined?a.value+(a.unit||'')+(a.status?' ['+a.status+']':''):(a.opDelta!==undefined?'영업이익 변화 '+a.opDelta:(a.cashChangePct!==undefined?'현금 '+a.cashChangePct+'%':(a.areaScore!==undefined||a.answeredPct!==undefined?(a.areaScore==null?'평균 산출 안 됨(응답 60% 미만)':'평균 '+a.areaScore+'점')+' · 응답 '+a.answeredPct+'%':'')));
+      return '<tr><td><input type="checkbox" data-j="'+esc(j.id)+'" aria-label="'+esc(j.name)+' 선택"'+(S.sel[j.id]?' checked':'')+(j.status!=='UNVERIFIED'?' disabled':'')+'></td><td>'+esc(j.name)+'</td><td>'+esc(val)+'</td><td>'+ins+'건</td><td><span class="st st-'+j.status+'">'+KO[j.status]+'</span></td></tr>'}).join('')+'</tbody></table>';
+  }
+  $('jlist').addEventListener('change',function(e){var j=e.target.dataset&&e.target.dataset.j;if(j)S.sel[j]=e.target.checked});
+  $('conf').addEventListener('click',function(){
+    var ids=Object.keys(S.sel).filter(function(k){return S.sel[k]}),err=$('cerr');err.innerHTML='';
+    function bad(m){err.innerHTML='<div class="note err">'+esc(m)+'</div>'}
+    if(!ids.length)return bad('확정할 산출을 선택하세요.');
+    if(!$('by').value.trim()||!$('at').value)return bad('확인자와 확인일이 필요합니다.');
+    if(!$('src').value.trim())return bad('산출·기준표 근거 메모가 필요합니다.');
+    if(!$('chk').checked)return bad('입력 기록을 원자료와 대조했다는 확인이 필요합니다.');
+    try{
+      var g=S.g,recs={},rules={},edges={};
+      ids.forEach(function(j){g.edges.forEach(function(e){if(e.from!==j)return;edges[e.id]=1;if(e.rel==='uses_input')recs[e.to]=1;if(e.rel==='governed_by')rules[e.to]=1})});
+      var by=$('by').value.trim(),at=$('at').value,src=$('src').value.trim();
+      var pend=function(m){return Object.keys(m).filter(function(id){var n=nodeById(id);return n&&n.status==='UNVERIFIED'})};
+      var pe=Object.keys(edges).filter(function(id){var e=g.edges.find(function(x){return x.id===id});return e&&e.status==='UNVERIFIED'});
+      g=O.confirm(g,pend(recs),{by:by,at:at});
+      g=O.confirm(g,ids.concat(pend(rules)),{by:by,at:at,source:src});
+      g=O.confirm(g,pe,{by:by,at:at,source:src});
+      S.g=g;S.sel={};$('chk').checked=false;save();show()
+    }catch(e){bad(e.message)}
+  });
+
+  function strongest(f){return '<span class="chip b-'+f.strength+'">강도 상한 '+f.strength+'</span>'+(f.confirmed?'<span class="st st-OBSERVED">확정 근거</span>':'<span class="st st-UNVERIFIED">확정 아님</span>')}
+  function drawF(){
+    S.dx=O.diagnose(S.g,S.M,{patterns:S.patterns});var h='';
+    if(S.dx.inputErrors.length)h+='<div class="note err"><b>입력 오류(진단 전에 고쳐야 함)</b><ul>'+S.dx.inputErrors.slice(0,6).map(function(e){return '<li>'+esc(e.message)+'</li>'}).join('')+'</ul></div>';
+    if(!S.dx.findings.length)h+='<div class="note">발견 없음(현재 그래프·패턴 기준). 자료나 패턴이 부족한 것일 수 있어 "문제 없음"으로 읽지 마세요.</div>';
+    S.dx.findings.forEach(function(f,i){
+      var ids=f.chain.map(function(c){return c.id}).filter(function(x){return x&&x!=='absence'&&nodeById(x)});
+      h+='<div class="f"><h3><span class="k">'+esc(f.kind)+'</span>'+esc(f.title)+'</h3><div class="chips">'+strongest(f)+'</div>'
+        +'<div class="hint loc">위치: '+esc(f.location)+'</div>'
+        +(f.capReasons.length?'<div class="hint">상한 사유: '+esc(f.capReasons.join('; '))+'</div>':'')
+        +(f.absent?'<div class="hint">부재의 성격: '+esc(f.absent)+'</div>':'')
+        +'<p><b>원인 가설</b> '+esc(f.cause)+'<br><b>반례 후보</b> '+esc(f.counter)+'</p>'
+        +'<details><summary>근거 사슬 '+f.chain.length+'건</summary><ul>'+f.chain.slice(0,30).map(function(c){return '<li><span class="st st-'+c.status+'">'+(KO[c.status]||c.status)+'</span> '+esc(c.label)+'</li>'}).join('')+(f.chain.length>30?'<li class="hint">… 외 '+(f.chain.length-30)+'건</li>':'')+'</ul></details>'
+        +'<b>확인 질문</b><ul>'+f.confirm.map(function(q){return '<li>'+esc(q)+'</li>'}).join('')+'</ul><b>개선 방향</b><ul>'+f.directions.map(function(q){return '<li>'+esc(q)+'</li>'}).join('')+'</ul>'
+        +(ids.length?'<button class="btn ghost" type="button" data-g="'+i+'">관계 보기</button>':'')+'</div>';
+    });
+    $('findings').innerHTML=h;
+  }
+  $('findings').addEventListener('click',function(e){var b=e.target.closest('button[data-g]');if(!b)return;var f=S.dx.findings[+b.dataset.g];graph(f.chain.map(function(c){return c.id}));$('s5').scrollIntoView({behavior:'smooth'})});
+
+  // ── 관계 보기(SVG): 발견의 근거 노드 + 이웃(기준표·입력 기록, 기록은 최대 8건)
+  var COL={OBSERVED:'var(--st-obs)',APPROVED:'var(--st-app)',UNVERIFIED:'var(--st-unv)',ASSUMED:'var(--st-asm)',SIMULATED:'var(--st-sim)',PLANNED:'var(--st-plan)',SUPERSEDED:'var(--st-sup)'};
+  function graph(seed){
+    var g=S.g,set={},ids=[];
+    function add(id){if(!set[id]&&nodeById(id)){set[id]=1;ids.push(id)}}
+    seed.forEach(function(id){if(id&&id!=='absence')add(id)});
+    seed.slice().forEach(function(id){var n=nodeById(id);if(!n||n.type!=='judgement')return;var k=0;g.edges.forEach(function(e){if(e.from!==id)return;if(e.rel==='governed_by')add(e.to);else if(e.rel==='uses_input'&&k<8){add(e.to);k++}})});
+    var cols={rule:[],judgement:[],other:[]};ids.forEach(function(id){var n=nodeById(id);(cols[n.type==='rule'?'rule':n.type==='judgement'?'judgement':'other']).push(n)});
+    var X={rule:110,judgement:390,other:670},pos={},H=Math.max(cols.rule.length,cols.judgement.length,cols.other.length,1),hgt=Math.max(140,H*62+30),s='';
+    Object.keys(cols).forEach(function(k){var n=cols[k].length;cols[k].forEach(function(nd,i){pos[nd.id]={x:X[k],y:(hgt/(n+1))*(i+1)}})});
+    g.edges.forEach(function(e){var a=pos[e.from],b=pos[e.to];if(a&&b)s+='<line x1="'+a.x+'" y1="'+a.y+'" x2="'+b.x+'" y2="'+b.y+'" style="stroke:var(--mute)" stroke-width="1.4"'+(e.status==='UNVERIFIED'?' stroke-dasharray="4 3"':'')+'/>'});
+    ids.forEach(function(id){var n=nodeById(id),p=pos[id],c=COL[n.status]||'#888',t=String(n.name||n.id);if(t.length>16)t=t.slice(0,15)+'…';
+      s+='<g><rect x="'+(p.x-92)+'" y="'+(p.y-21)+'" width="184" height="42" rx="8" style="fill:var(--surface);stroke:'+c+'" stroke-width="2.4"'+(n.status==='SUPERSEDED'?' stroke-dasharray="5 3"':'')+'/><text class="g-lbl" x="'+p.x+'" y="'+(p.y-3)+'" text-anchor="middle">'+esc(t)+'</text><text class="g-sub" x="'+p.x+'" y="'+(p.y+12)+'" text-anchor="middle">'+esc(KO[n.status])+' · '+esc(n.type==='judgement'?'산출':n.type==='rule'?'기준':n.type==='record'?'기록':n.type)+'</text></g>'});
+    var cut=0;seed.forEach(function(id){var n=nodeById(id);if(n&&n.type==='judgement')cut+=Math.max(0,g.edges.filter(function(e){return e.from===id&&e.rel==='uses_input'}).length-8)});
+    $('graph').innerHTML=ids.length?'<svg viewBox="0 0 780 '+hgt+'" role="img" aria-label="근거 노드 관계도">'+s+'</svg>'+(cut?'<p class="hint">입력 기록 '+cut+'건은 생략했습니다. 점선은 미확인 관계입니다.</p>':'<p class="hint">점선은 미확인 관계입니다.</p>'):'<div class="note">표시할 노드가 없습니다.</div>';
+  }
+
+
+  // ── 6. 조치·승인·성과
+  var A=O.action,TODAY=$('at').value;['a-due','p-at','r-at','v-at'].forEach(function(i){$(i).value=TODAY});
+  function aerr(m){$('aerr').innerHTML=m?'<div class="note err">'+esc(m)+'</div>':''}
+  function doA(fn){try{S.g=fn(S.g);aerr('');save();show()}catch(e){aerr(e.message)}}
+  function nextId(pre){var n=1;while(nodeById(pre+n))n++;return pre+n}
+  function drawA(){
+    var g=S.g,acts=g.nodes.filter(function(n){return n.type==='action'}),js=g.nodes.filter(function(n){return n.type==='judgement'}),ms=g.nodes.filter(function(n){return n.type==='metric'&&n.attrs&&n.attrs.direction});
+    $('a-tg').innerHTML=js.map(function(j){return '<option value="'+esc(j.id)+'">'+esc(j.name)+'</option>'}).join('');
+    var ao=acts.map(function(a){return '<option value="'+esc(a.id)+'">'+esc(a.id+' '+a.name)+'</option>'}).join('');
+    document.querySelectorAll('.asel').forEach(function(s){var v=s.value;s.innerHTML=ao;if(v)s.value=v});
+    var mv=$('v-m').value;$('v-m').innerHTML=ms.map(function(m){return '<option value="'+esc(m.id)+'">'+esc(m.name)+'</option>'}).join('');if(mv)$('v-m').value=mv;
+    if(!acts.length){$('alist').innerHTML='<div class="note">등록된 조치가 없습니다. 발견을 본 뒤 "조치 등록"에서 다루는 산출을 골라 계획으로 등록하세요.</div>';return}
+    $('alist').innerHTML='<table><thead><tr><th>조치</th><th>상태</th><th>담당·기한</th><th>승인</th><th>성과</th></tr></thead><tbody>'+acts.map(function(a){
+      var gd=A.guard(g,a.id,$('r-at').value),o=A.outcome(g,a.id);
+      var decs=g.edges.filter(function(e){return e.rel==='permits_within_scope'&&e.to===a.id}).map(function(e){return nodeById(e.from)}).filter(Boolean);
+      var ap=decs.length?decs.map(function(d){return esc(d.approver)+(d.attrs&&d.attrs.revoked?' (철회)':'')+(d.attrs&&d.attrs.validUntil?' ~'+esc(d.attrs.validUntil):'')}).join('<br>'):'없음';
+      var pr=o.verdicts.length?o.verdicts.map(function(v){return esc((v.metric?v.metric+': ':'')+v.verdict)}).join('<br>'):(o.notes[0]?esc(o.notes[0]):'-');
+      return '<tr><td>'+esc(a.id+' '+a.name)+'<br><span class="st st-'+a.status+'">'+KO[a.status]+'</span></td><td>'+esc(a.attrs.state)+'</td><td>'+esc(a.attrs.owner||'-')+'<br><span class="hint">'+esc(a.attrs.due||'')+'</span></td><td>'+ap+(a.attrs.state==='계획'&&!gd.ok?'<br><span class="hint">착수 차단: '+esc(gd.reason)+'</span>':'')+'</td><td>'+pr+(o.notes.length&&o.verdicts.length?'<br><span class="hint">'+esc(o.notes.join(' / '))+'</span>':'')+'</td></tr>'}).join('')+'</tbody></table>';
+  }
+  $('a-add').addEventListener('click',function(){var tg=Array.prototype.filter.call($('a-tg').options,function(o){return o.selected}).map(function(o){return o.value});
+    doA(function(g){return A.addAction(g,{id:nextId('ACT-'),name:$('a-name').value.trim(),targets:tg,owner:$('a-own').value.trim(),due:$('a-due').value})});$('a-name').value=''});
+  $('p-go').addEventListener('click',function(){var id=$('p-a').value;doA(function(g){var t=g.edges.filter(function(e){return e.rel==='targets'&&e.from===id}).map(function(e){return e.to});return A.approve(g,id,{by:$('p-by').value.trim(),at:$('p-at').value,scopeIds:t,validUntil:$('p-vu').value,source:$('p-src').value.trim()})})});
+  $('r-st').addEventListener('click',function(){var id=$('r-a').value;doA(function(g){return A.start(g,id,{at:$('r-at').value})})});
+  $('r-ed').addEventListener('click',function(){var id=$('r-a').value;doA(function(g){return A.complete(g,id,{at:$('r-at').value,evidence:$('r-ev').value.trim(),by:$('r-by').value.trim()})})});
+  $('m-add').addEventListener('click',function(){var n=$('m-n').value.trim();doA(function(g){if(!n)throw new Error('지표 이름이 필요합니다');var b=parseFloat($('m-b').value),t=parseFloat($('m-t').value);if(!isFinite(b)||!isFinite(t))throw new Error('기준선과 목표는 숫자여야 합니다');
+    var node={id:nextId('MET-U'),type:'metric',name:n,status:'ASSUMED',attrs:{baseline:b,target:t,direction:$('m-d').value}};return Object.assign({},g,{nodes:g.nodes.concat([node])})});$('m-n').value=''});
+  $('v-go').addEventListener('click',function(){var a=$('v-a').value;doA(function(g){return A.measure(g,{id:nextId('REC-M'),metricId:$('v-m').value,actionId:a,kind:$('v-k').value,value:parseFloat($('v-v').value),period:$('v-p').value.trim(),source:$('v-s').value.trim(),by:$('v-by').value.trim(),at:$('v-at').value})})});
+  function offer(el,name,text,mime){
+    var url=URL.createObjectURL(new Blob([text],{type:mime}));el.innerHTML='<a href="'+url+'" download="'+esc(name)+'">'+esc(name)+' 내려받기</a> <button type="button" class="btn ghost" id="cpj">복사</button>';
+    $('cpj').addEventListener('click',function(){navigator.clipboard.writeText(text).then(function(){$('cst').textContent='복사했습니다'},function(){$('cst').textContent='복사하지 못했습니다. 링크로 내려받으세요.'})});
+  }
+  $('sv').addEventListener('click',function(){offer($('dl'),'온톨로지그래프.json',JSON.stringify(S.g,null,1),'application/json')});
+  $('cp').addEventListener('click',function(){var t=O.diagnosisMarkdown(S.dx);navigator.clipboard.writeText(t).then(function(){$('cst').textContent='복사했습니다'},function(){offer($('dl'),'온톨로지진단.md',t,'text/markdown')})});
+})();
+</script>
+</body>
+</html>
