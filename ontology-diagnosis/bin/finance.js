@@ -59,6 +59,7 @@ const HELP = `재무제표 비율 진단 (기준표 비교)
     fs.writeFileSync(o.out + '-causes.html', R.toHtml(drep));
     fs.writeFileSync(o.out + '-causes.json', JSON.stringify(drep, null, 2));
     fs.writeFileSync(o.out + '-causes.md', R.toMarkdown(drep));
+    fs.writeFileSync(o.out + '-case.md', require('../src/finance/casereport').toMarkdown(require('../src/finance/casereport').build({ rep, ranked })));
     rep.diagnosis = { file: base + '-causes.md', htmlFile: base + '-causes.html', kbNote: kb.note || '', top: ranked.top };
   }
   fs.mkdirSync(path.dirname(path.resolve(o.out)), { recursive: true });
