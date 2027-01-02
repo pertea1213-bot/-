@@ -11,12 +11,14 @@ function attachAssessment(g, an, { company = '대상 기업', file = '응답표'
   if (!act) { act = { id: 'ACT-company', type: 'actor', name: company, status: 'UNVERIFIED', attrs: { role: '평가 대상 기업' }, origin: { file } }; nodes.push(act); }
   const rule = { id: 'RULE-assess-bank', type: 'rule', name: '자체·공동 진단 문항은행(초안)', status: 'UNVERIFIED', attrs: { sources: '제가 작성한 초안 문항은행. 승인되지 않음' } };
   nodes.push(rule);
+  const origin = { ...(g.origin || {}) };
   const claimsBy = new Map(); // item id → [claim id]
   for (const r of an.rows) {
     for (const [who, label] of [['self', '자체'], ['consultant', '컨설턴트']]) {
       if (r[who] === null || r[who] === undefined) continue;
       const id = `CLM-${r.id}-${who}`;
       nodes.push({ id, type: 'claim', name: `${r.id} ${label} ${r[who]}점`, status: 'UNVERIFIED', attrs: { item: r.id, area: r.area, sub: r.sub || '', who: label, score: r[who], evidence: r.evidence || '', question: r.question }, origin: { file, item: r.id } });
+      origin[id] = `${file} ${r.id} ${label}`;
       edges.push({ id: `E-${id}-co`, rel: 'refers_to', from: id, to: act.id, scope: '응답 대상', status: 'UNVERIFIED', evidence: [`${file} ${r.id}`] });
       (claimsBy.get(r.id) || claimsBy.set(r.id, []).get(r.id)).push(id);
     }
@@ -35,6 +37,6 @@ function attachAssessment(g, an, { company = '대상 기업', file = '응답표'
     const attrs = { name: AREA_NAME(a.area), area: a.area, areaScore: a.score, answeredPct: a.total ? Math.round((a.answered / a.total) * 100) : 0, selfVsConsultant: a.selfVsConsultant, ...cnt };
     add({ id: `JDG-A-${a.area}`, type: 'judgement', name: AREA_NAME(a.area), status: 'UNVERIFIED', attrs }, rows.filter((r) => r.answered).flatMap((r) => claimsBy.get(r.id) || []));
   }
-  return { nodes, edges };
+  return { ...g, nodes, edges, origin };
 }
 module.exports = { attachAssessment, AREA_NAME };

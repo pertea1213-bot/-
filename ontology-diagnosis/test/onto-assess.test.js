@@ -52,3 +52,10 @@ test('설문 진단: 영역 점검과 입력 응답을 모두 확정하면 강�
   assert.ok(before.strength !== '강' && !before.confirmed);
   assert.ok(after && after.strength === '강' && after.confirmed, JSON.stringify(after && after.capReasons));
 });
+
+test('설문 주장은 응답표 위치(파일·문항)로 역추적되어 별도 출처 없이 확정할 수 있다', () => {
+  const claims = g.nodes.filter((n) => n.type === 'claim').map((n) => n.id);
+  assert.ok(claims.every((id) => g.origin[id] && g.origin[id].includes('가상응답')));
+  const c = confirm(g, claims, { by: '검토자', at: '2027-01-02' });
+  assert.ok(c.nodes.filter((n) => n.type === 'claim').every((n) => n.status === 'OBSERVED'));
+});

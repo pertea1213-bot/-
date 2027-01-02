@@ -57,6 +57,18 @@ svg{max-width:100%;height:auto;background:var(--paper);border:1px solid var(--li
     <input type="file" id="jfile" accept=".json" hidden>
   </div>
   <p class="hint" id="benchinfo"></p>
+  <div class="survey">
+    <h3 style="margin:18px 0 4px;font-size:15px">설문 응답 붙이기 <span class="hint">(선택) 자체·공동 진단 양식의 응답을 같은 그래프에 올립니다</span></h3>
+    <div class="row">
+      <button class="btn ghost" id="addself" type="button">자체 응답표 선택</button>
+      <button class="btn ghost" id="addcons" type="button">컨설턴트 응답표 선택</button>
+      <button class="btn" id="attach" type="button" disabled>설문 붙이기</button>
+      <input type="file" id="fself" multiple accept=".xls,.xlsx,.csv" hidden>
+      <input type="file" id="fcons" multiple accept=".xls,.xlsx,.csv" hidden>
+    </div>
+    <ul class="files" id="sfiles"></ul>
+    <p class="hint">응답은 "주장"으로 들어오며 전부 미확인입니다. 재무 그래프가 이미 있으면 같은 그래프에 더해지고, 없으면 설문만으로 새 그래프를 만듭니다.</p>
+  </div>
   <div id="err"></div>
 </div>
 
@@ -146,6 +158,25 @@ svg{max-width:100%;height:auto;background:var(--paper);border:1px solid var(--li
   ['dragleave','drop'].forEach(function(ev){drop.addEventListener(ev,function(e){e.preventDefault();drop.classList.remove('over')})});
   drop.addEventListener('drop',function(e){if(e.dataTransfer&&e.dataTransfer.files)addFiles(e.dataTransfer.files)});
 
+  /* 설문 응답 */
+  S.sfiles=[];S.bank=null;
+  function srefresh(){$('sfiles').innerHTML=S.sfiles.map(function(f,i){return '<li><span class="nm">'+esc(f.who==='self'?'자체':'컨설턴트')+' · '+esc(f.name)+'</span><span class="st'+(f.err?' err':'')+'">'+esc(f.status)+'</span><button type="button" data-i="'+i+'" aria-label="제거">×</button></li>'}).join('');$('attach').disabled=!S.sfiles.some(function(f){return f.doc})}
+  function addS(list,who){Array.prototype.forEach.call(list,function(f){var r={name:f.name,who:who,status:'읽는 중…',err:false};S.sfiles.push(r);readFile(f).then(function(d){r.doc=d;r.status=d.tables.reduce(function(a,t){return a+t.rows.length},0)+'행 읽음';srefresh()}).catch(function(e){r.err=true;r.status=e.message;srefresh()});srefresh()})}
+  $('addself').addEventListener('click',function(){$('fself').click()});$('addcons').addEventListener('click',function(){$('fcons').click()});
+  $('fself').addEventListener('change',function(){addS(this.files,'self');this.value=''});$('fcons').addEventListener('change',function(){addS(this.files,'consultant');this.value=''});
+  $('sfiles').addEventListener('click',function(e){var b=e.target.closest('button');if(b){S.sfiles.splice(+b.dataset.i,1);srefresh()}});
+  $('attach').addEventListener('click',function(){
+    var pick=function(w){return S.sfiles.filter(function(f){return f.doc&&f.who===w}).map(function(f){var d=f.doc;return {name:f.name,tables:d.tables}})};
+    function go(){try{
+      var r=O.attachSurvey(S.g,S.bank,pick('self'),pick('consultant'),{company:$('co').value.trim()||'대상 기업',file:S.sfiles.filter(function(f){return f.doc}).map(function(f){return f.name}).join(', ')});
+      if(!r.graph){$('err').innerHTML='<div class="note err">응답을 읽지 못했습니다: '+esc(r.warnings.join(' '))+'</div>';return}
+      S.g=r.graph;S.sel={};save();show();
+      $('err').innerHTML=r.warnings.length?'<div class="note">'+esc(r.warnings.slice(0,5).join(' '))+'</div>':''
+    }catch(e){$('err').innerHTML='<div class="note err">설문을 붙이지 못했습니다: '+esc(e.message)+'</div>'}}
+    if(S.bank)return go();
+    fetch('data/assessment.json').then(function(x){return x.json()}).then(function(b){S.bank=b;go()}).catch(function(e){$('err').innerHTML='<div class="note err">문항은행을 불러오지 못했습니다: '+esc(e.message)+'</div>'})
+  });
+
   $('build').addEventListener('click',function(){
     var docs=S.files.filter(function(f){return f.doc}).map(function(f){return f.doc});
     try{
@@ -172,7 +203,7 @@ svg{max-width:100%;height:auto;background:var(--paper);border:1px solid var(--li
     if(!js.length){$('jlist').innerHTML='<div class="note">확정할 산출이 없습니다.</div>';return}
     $('jlist').innerHTML='<table><thead><tr><th></th><th>산출</th><th>값</th><th>입력 기록</th><th>상태</th></tr></thead><tbody>'+js.map(function(j){
       var ins=S.g.edges.filter(function(e){return e.rel==='uses_input'&&e.from===j.id}).length,a=j.attrs||{};
-      var val=a.value!==undefined?a.value+(a.unit||'')+(a.status?' ['+a.status+']':''):(a.opDelta!==undefined?'영업이익 변화 '+a.opDelta:(a.cashChangePct!==undefined?'현금 '+a.cashChangePct+'%':''));
+      var val=a.value!==undefined?a.value+(a.unit||'')+(a.status?' ['+a.status+']':''):(a.opDelta!==undefined?'영업이익 변화 '+a.opDelta:(a.cashChangePct!==undefined?'현금 '+a.cashChangePct+'%':(a.areaScore!==undefined||a.answeredPct!==undefined?(a.areaScore==null?'평균 산출 안 됨(응답 60% 미만)':'평균 '+a.areaScore+'점')+' · 응답 '+a.answeredPct+'%':'')));
       return '<tr><td><input type="checkbox" data-j="'+esc(j.id)+'" aria-label="'+esc(j.name)+' 선택"'+(S.sel[j.id]?' checked':'')+(j.status!=='UNVERIFIED'?' disabled':'')+'></td><td>'+esc(j.name)+'</td><td>'+esc(val)+'</td><td>'+ins+'건</td><td><span class="st st-'+j.status+'">'+KO[j.status]+'</span></td></tr>'}).join('')+'</tbody></table>';
   }
   $('jlist').addEventListener('change',function(e){var j=e.target.dataset&&e.target.dataset.j;if(j)S.sel[j]=e.target.checked});
