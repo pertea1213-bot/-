@@ -1,0 +1,26 @@
+{
+  "id": "JOB-FIN-ANALYSIS",
+  "name": "재무분석",
+  "domain": "재무",
+  "status": "초안(실행됨, 미검증)",
+  "question": "결산서의 어느 지표가 업종·규모 기준에서 벗어났고, 그 원인 가설과 먼저 확인할 것은 무엇인가",
+  "inputs": [
+    { "id": "IN-statements", "kind": "파일", "desc": "재무상태표·손익계산서(당기·전기)", "supplier": "사용자", "provided": true },
+    { "id": "IN-benchmark", "kind": "기준표", "desc": "한국은행 기업경영분석 업종·규모별 지표", "supplier": "내장", "provided": true, "source": "한국은행 기업경영분석(benchmarks/bok-2025.csv)" }
+  ],
+  "ontology": {
+    "types": ["actor", "record", "metric", "judgement", "rule"],
+    "relations": ["attributed_to", "refers_to", "governed_by", "uses_input"],
+    "judgements": ["매출채권회전율", "재고자산회전율", "총자산회전율", "부채비율", "유동비율", "당좌비율", "자기자본비율", "매출액영업이익률", "매출액순이익률", "총자산순이익률", "자기자본순이익률", "이자보상배율", "매출액증가율", "영업이익 증감 분해", "현금성 자산 변동"],
+    "rule": "RULE-benchmark"
+  },
+  "findings": {
+    "violations": ["C-JUDGE-RULE"],
+    "standards": [],
+    "patterns": ["F-LEVERAGE-COVERAGE", "F-SGA-DRIVEN", "F-MARGIN-DECLINE", "F-CASH-SQUEEZE", "F-PROFIT-WEAK", "F-RECEIVABLE-SLOW", "F-INVENTORY-HEAVY", "F-ASSET-IDLE", "F-EQUITY-WEAK"]
+  },
+  "confirm": { "unit": "산출 1건(입력 기록·기준표·연결 관계 포함)", "required": ["확인자", "확인일", "근거 메모", "원자료 대조 선언"] },
+  "outputs": ["진단 결과(마크다운)", "그래프(JSON)", "관계 보기(웹)"],
+  "notImplemented": ["특수관계자 차입 비중(FR-11)", "이자 부담 잠식(FR-07)", "영업외 손실(FR-08)", "성장-이익 불일치(FR-09)"],
+  "limits": ["패턴 임계값은 초안이며 실제 사례로 검증되지 않았다", "기준표는 업종·규모를 사람이 골라야 한다", "확정은 원자료 대조이지 계산식·기준의 적정성 보증이 아니다"]
+}

@@ -5,7 +5,7 @@ const { load } = require('../src/onto/model');
 const { validate } = require('../src/onto/validate');
 const { loadDomain, coverageMarkdown } = require('../src/onto/seed');
 const [cmd, arg, ...rest] = process.argv.slice(2);
-const usage = () => { console.error('사용법:\n  onto.js model                  상위 모델 요약\n  onto.js coverage <FDE 폴더>    FDE v6 사례 수용 점검\n  onto.js validate <그래프.json> 사례 그래프 검증\n  onto.js ingest <재무제표...> --out <후보.json> [--company 이름]  결산서를 후보 그래프(전부 미확인)로\n  onto.js finance <재무제표...> --benchmark <기준표> --out <그래프.json> [--industry --size --stat --company]  결산서+기준표 → 후보 그래프(산출 노드 포함)\n  onto.js survey --self <응답표> [--consultant <응답표>] --out <그래프.json> [--graph 기존그래프.json --company 이름]  자체·공동 진단 응답 → 주장·영역 점검(전부 미확인)\n  onto.js confirm <후보.json> <id,id,...> --by 이름 --at YYYY-MM-DD [--source 위치] [--out 파일]\n  onto.js diagnose <그래프.json> [--standard 파일.json]  진단(위반·격차·패턴→가설)\n  onto.js standard-template [--out 파일.csv]   표준 요건 표 양식(예시 3행 포함)\n  onto.js standard <표.csv|xlsx> --out <표준.json> [--name 이름]  요건 표를 표준으로 변환·검증\n  onto.js input <그래프.json>   판단 입력(확정분)과 제외 사유 요약'); process.exit(2); };
+const usage = () => { console.error('사용법:\n  onto.js model                  상위 모델 요약\n  onto.js coverage <FDE 폴더>    FDE v6 사례 수용 점검\n  onto.js validate <그래프.json> 사례 그래프 검증\n  onto.js ingest <재무제표...> --out <후보.json> [--company 이름]  결산서를 후보 그래프(전부 미확인)로\n  onto.js finance <재무제표...> --benchmark <기준표> --out <그래프.json> [--industry --size --stat --company]  결산서+기준표 → 후보 그래프(산출 노드 포함)\n  onto.js survey --self <응답표> [--consultant <응답표>] --out <그래프.json> [--graph 기존그래프.json --company 이름]  자체·공동 진단 응답 → 주장·영역 점검(전부 미확인)\n  onto.js job <명세서.job.json>  직무 로직 명세서 검증(패턴·유형·입력 막힘)\n  onto.js confirm <후보.json> <id,id,...> --by 이름 --at YYYY-MM-DD [--source 위치] [--out 파일]\n  onto.js diagnose <그래프.json> [--standard 파일.json]  진단(위반·격차·패턴→가설)\n  onto.js standard-template [--out 파일.csv]   표준 요건 표 양식(예시 3행 포함)\n  onto.js standard <표.csv|xlsx> --out <표준.json> [--name 이름]  요건 표를 표준으로 변환·검증\n  onto.js input <그래프.json>   판단 입력(확정분)과 제외 사유 요약'); process.exit(2); };
 try {
   const M = load();
   if (cmd === 'model') {
@@ -82,6 +82,19 @@ try {
       for (const w of resp.warnings) console.error('경고: ' + w);
       console.log(`노드 ${g.nodes.length}, 관계 ${g.edges.length}, 영역 점검 ${g.nodes.filter((n) => n.id.startsWith('JDG-A-')).length}건, 응답 주장 ${g.nodes.filter((n) => n.type === 'claim').length}건 (전부 미확인) → ${out}`);
     })().catch((e) => { console.error(e.message); process.exit(2); });
+  } else if (cmd === 'job') {
+    const { checkJob } = require('../src/onto/job');
+    const { load } = require('../src/onto/model');
+    const { loadPatterns } = require('../src/onto/diagnose');
+    const { DEFS } = require('../src/finance/ratios');
+    const lp = loadPatterns();
+    const job = JSON.parse(fs.readFileSync(arg, 'utf8'));
+    const r = checkJob(job, { model: load(), patterns: lp.patterns || lp, judgementNames: new Set([...DEFS.map((d) => d.name), '영업이익 증감 분해', '현금성 자산 변동', ...['인사', '마케팅', '생산', '품질', '재무'].map((a) => '설문 영역 점검: ' + a)]) });
+    console.log(`${job.name}(${job.status}): ${r.ok ? '통과' : '오류 ' + r.errors.length + '건'}`);
+    for (const e of r.errors) console.log('  오류: ' + e);
+    for (const w of r.warnings) console.log('  경고: ' + w);
+    for (const b of r.blocked) console.log('  막힘: ' + b);
+    if (!r.ok) process.exit(1);
   } else if (cmd === 'confirm') {
     const { confirm } = require('../src/onto/ingest');
     const opt = (k) => { const i = process.argv.indexOf(k); return i > 0 ? process.argv[i + 1] : undefined; };
