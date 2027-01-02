@@ -96,3 +96,11 @@ test('분해·현금 산출은 판관비 행과 현금성 계정 기록을 입�
   assert.ok(names('JDG-op-bridge').includes('Ⅳ. 판매비와관리비'));
   assert.ok(names('JDG-cash').includes('보통예금'));
 });
+
+test('옛 엔진에서 이식한 단일 비율 패턴: 기준표 판정이 주의·미흡일 때만 가설이 서고, 유리·유사면 서지 않는다', () => {
+  const ids = (r) => diagnose(build(rep({ ratios: r })), M).findings.map((h) => h.code);
+  const bad = ids([R('매출채권회전율', 3, '미흡', -40, 5), R('재고자산회전율', 3, '주의', -20, 4), R('총자산회전율', 0.5, '미흡', -30, 1), R('자기자본비율', 5, '미흡', -60, 30)]);
+  for (const p of ['F-RECEIVABLE-SLOW', 'F-INVENTORY-HEAVY', 'F-ASSET-IDLE', 'F-EQUITY-WEAK']) assert.ok(bad.includes(p), p);
+  const ok = ids([R('매출채권회전율', 9, '유리', 40, 5), R('재고자산회전율', 4, '유사', 0, 4)]);
+  assert.ok(!ok.includes('F-RECEIVABLE-SLOW') && !ok.includes('F-INVENTORY-HEAVY'));
+});
