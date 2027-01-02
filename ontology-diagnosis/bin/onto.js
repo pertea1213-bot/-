@@ -5,7 +5,7 @@ const { load } = require('../src/onto/model');
 const { validate } = require('../src/onto/validate');
 const { loadDomain, coverageMarkdown } = require('../src/onto/seed');
 const [cmd, arg, ...rest] = process.argv.slice(2);
-const usage = () => { console.error('사용법:\n  onto.js model                  상위 모델 요약\n  onto.js coverage <FDE 폴더>    FDE v6 사례 수용 점검\n  onto.js validate <그래프.json> 사례 그래프 검증\n  onto.js ingest <재무제표...> --out <후보.json> [--company 이름]  결산서를 후보 그래프(전부 미확인)로\n  onto.js confirm <후보.json> <id,id,...> --by 이름 --at YYYY-MM-DD [--source 위치] [--out 파일]\n  onto.js diagnose <그래프.json> [--standard 파일.json]  진단(위반·격차·패턴→가설)\n  onto.js input <그래프.json>   판단 입력(확정분)과 제외 사유 요약'); process.exit(2); };
+const usage = () => { console.error('사용법:\n  onto.js model                  상위 모델 요약\n  onto.js coverage <FDE 폴더>    FDE v6 사례 수용 점검\n  onto.js validate <그래프.json> 사례 그래프 검증\n  onto.js ingest <재무제표...> --out <후보.json> [--company 이름]  결산서를 후보 그래프(전부 미확인)로\n  onto.js finance <재무제표...> --benchmark <기준표> --out <그래프.json> [--industry --size --stat --company]  결산서+기준표 → 후보 그래프(산출 노드 포함)\n  onto.js confirm <후보.json> <id,id,...> --by 이름 --at YYYY-MM-DD [--source 위치] [--out 파일]\n  onto.js diagnose <그래프.json> [--standard 파일.json]  진단(위반·격차·패턴→가설)\n  onto.js input <그래프.json>   판단 입력(확정분)과 제외 사유 요약'); process.exit(2); };
 try {
   const M = load();
   if (cmd === 'model') {
@@ -36,6 +36,26 @@ try {
       fs.writeFileSync(out, JSON.stringify(g, null, 1));
       const t = traceAll(g);
       console.log(`후보 노드 ${g.nodes.length}, 관계 ${g.edges.length} (전부 미확인). 기록 ${t.traced}/${t.total} 원자료 위치 역추적 가능 → ${out}`);
+    })().catch((e) => { console.error(e.message); process.exit(2); });
+  } else if (cmd === 'finance') {
+    const opt = (k) => { const i = process.argv.indexOf(k); return i > 0 ? process.argv[i + 1] : undefined; };
+    const out = opt('--out'), bm = opt('--benchmark');
+    const opts = new Set(['--out', '--benchmark', '--industry', '--size', '--stat', '--company']);
+    const args = process.argv.slice(3), files = args.filter((a, i) => !a.startsWith('--') && !opts.has(args[i - 1]));
+    if (!files.length || !out || !bm) usage();
+    (async () => {
+      const { readCorpus } = require('../src/loader');
+      const { readStatements } = require('../src/finance/statements');
+      const { loadBenchmark } = require('../src/finance/benchmark');
+      const F = require('../src/finance');
+      const { fromStatements } = require('../src/onto/ingest');
+      const { attachFinance } = require('../src/onto/finance');
+      const { docs } = await readCorpus(files.map((file) => ({ file })));
+      const rep = F.run(docs, await loadBenchmark(bm), { industry: opt('--industry'), size: opt('--size'), stat: opt('--stat') || 'mean' });
+      if (rep.blocked) throw new Error('입력 검증 오류로 산출을 만들지 않았습니다. 기존 finance 명령으로 오류 내용을 확인하세요.');
+      const g = attachFinance(fromStatements(readStatements(docs), { company: opt('--company') || '대상 기업', file: files.map((f) => require('path').basename(f)).join(', ') }), rep);
+      fs.writeFileSync(out, JSON.stringify(g, null, 1));
+      console.log(`노드 ${g.nodes.length}, 관계 ${g.edges.length}, 산출 ${g.nodes.filter((n) => n.type === 'judgement').length}건 (전부 미확인) → ${out}`);
     })().catch((e) => { console.error(e.message); process.exit(2); });
   } else if (cmd === 'confirm') {
     const { confirm } = require('../src/onto/ingest');

@@ -44,12 +44,38 @@ function detectors(ix) {
       }
       return res;
     },
+    'judgement-attrs'(g, p) {
+      const js = g.nodes.filter((n) => n.type === 'judgement' && live(n));
+      const ok = (c, n) => {
+        if (c.anyOf) return c.anyOf.some((x) => ok(x, n));
+        if (n.attrs?.name !== c.name) return false;
+        if (c.status) return c.status.includes(n.attrs.status);
+        const v = n.attrs[c.attr]; if (!Number.isFinite(v)) return false;
+        return { '<': v < c.value, '<=': v <= c.value, '>': v > c.value, '>=': v >= c.value }[c.op];
+      };
+      const names = (c) => (c.anyOf ? c.anyOf.flatMap(names) : [c.name]);
+      const hits = [];
+      for (const c of p.when) {
+        const m = js.filter((n) => ok(c, n));
+        if (!m.length) return [];
+        hits.push(...m);
+      }
+      const uniq = [...new Map(hits.map((n) => [n.id, n])).values()];
+      const chain = [];
+      for (const n of uniq) {
+        chain.push(fact(n, `${n.name}${n.attrs.value !== undefined ? ' ' + n.attrs.value + (n.attrs.unit || '') : ''}${n.attrs.status ? ' [' + n.attrs.status + ']' : ''}`));
+        for (const e of (ix.out.get(n.id) || []).filter((x) => x.rel === 'uses_input')) { const r = ix.nodes.get(e.to); if (r) chain.push(fact(r, `입력 ${r.name}`)); }
+      }
+      const seen = new Set();
+      const dedup = chain.filter((c) => !seen.has(c.id) && seen.add(c.id));
+      return [{ chain: dedup, location: uniq.map((n) => n.id).join(' + ') }];
+    },
     'judgement-unconfirmed-input'(g) {
       const res = [];
       for (const e of g.edges) {
         if (e.rel !== 'uses_input' || e.status === 'SUPERSEDED') continue;
         const j = ix.nodes.get(e.from), i = ix.nodes.get(e.to);
-        if (j && i && live(j) && ['UNVERIFIED', 'ASSUMED', 'PLANNED', 'SIMULATED'].includes(i.status)) res.push({ at: j, chain: [fact(j), fact(e, '입력 관계'), fact(i, `입력 ${i.id}`)], location: `${j.id} ←(입력) ${i.id}[${STATUS[i.status].ko}]` });
+        if (j && i && live(j) && j.status !== 'UNVERIFIED' && ['UNVERIFIED', 'ASSUMED', 'PLANNED', 'SIMULATED'].includes(i.status)) res.push({ at: j, chain: [fact(j), fact(e, '입력 관계'), fact(i, `입력 ${i.id}`)], location: `${j.id} ←(입력) ${i.id}[${STATUS[i.status].ko}]` });
       }
       return res;
     },
@@ -93,7 +119,7 @@ function diagnose(g, M, { standards = [], patterns = loadPatterns() } = {}) {
   const D = detectors(ix);
   for (const p of patterns) {
     const d = D[p.detector]; if (!d) continue;
-    for (const m of d(g)) findings.push(hyp({ kind: '패턴 일치', code: p.id, title: p.title, cause: p.cause, counter: p.counter, confirm: p.confirm, directions: p.directions }, { location: m.location, chain: m.chain }));
+    for (const m of d(g, p)) findings.push(hyp({ kind: '패턴 일치', code: p.id, title: p.title, cause: p.cause, counter: p.counter, confirm: p.confirm, directions: p.directions }, { location: m.location, chain: m.chain }));
   }
   const order = { 강: 0, 중: 1, 약: 2 };
   findings.sort((a, b) => order[a.strength] - order[b.strength]);

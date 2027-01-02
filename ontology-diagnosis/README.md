@@ -274,3 +274,11 @@ node bin/onto.js diagnose 그래프.json --standard knowledge/onto/standard-qual
 - 성과는 결과 실측으로만 판정하고, 활동 지표는 성과로 세지 않으며, 실측 1회는 경고합니다.
 - 규칙을 우회해 그래프를 직접 고쳐도 진단 엔진(P3)이 승인 범위 밖 조치를 다시 잡습니다.
 한계: 기존 `src/project` 모듈과는 아직 별개입니다(데이터 이전·통합은 미구현). 기준선·목표는 지표 노드에 수동 입력해야 합니다.
+
+### 재무 슬라이스 (초안)
+`src/onto/finance.js`: 기존 재무 계산(비율·기준표 비교·증감 분해)을 **판정·산출 노드**로 그래프에 붙입니다. 산출은 기준표(규칙 노드)를 적용받고 계산에 쓰인 원자료 기록을 입력으로 가지며, 전부 미확인으로 시작합니다. 재무 패턴 5개(`F-*`)는 `patterns.draft.json`에 있고 제가 쓴 초안입니다.
+```
+node bin/onto.js finance 결산서.xlsx --benchmark web/data/bok-2025.csv --industry 제조업 --size 중소기업 --out g.json
+node bin/onto.js diagnose g.json
+```
+한계: 기존 평면 엔진의 재무 원인 12개 중 5개 수준만 이식했습니다. 나머지(매출채권·재고 회전, 유동성 등)는 패턴이 없습니다.
