@@ -230,3 +230,20 @@ node bin/case.js --name "OO 진단" --company OO --out-dir 결과폴더 \
 - **자체·공동 진단(121문항)**도 앱에서 합니다: 영역별로 0~3점(자체, 선택적으로 컨설턴트)과 근거를 입력하거나 기존 양식(.xlsx·.csv)을 불러오면 영역·하위 영역 점수, 미진단 경고, 확인이 필요한 응답, 전 영역 원인 가설이 나오고, 결산서 진단을 먼저 했으면 재무 데이터와 교차 확인합니다. 답은 이 브라우저(localStorage)에만 저장됩니다.
 - 범위 밖: 과제·성과 기록과 보고서 생성은 아직 CLI(`bin/case.js`, `bin/project.js`)에서만 됩니다.
 - 앱의 **4. 과제·성과 기록**: 원인 가설에서 과제 초안을 만들고(담당·기한 없이는 계획 불가, 근거 있는 진행 기록 없이는 완료 불가), 진행·성과(결과 지표만 개선으로 셈, 실측엔 출처 필수)를 기록하고, 기록 보고서(마크다운)를 복사하거나 프로젝트(.json)를 저장·불러옵니다. **응답 내보내기(.csv)**는 다시 불러올 수 있는 형식이라 담당자와 컨설턴트가 따로 답한 파일을 합칠 수 있습니다. docx 보고서는 CLI(`bin/project.js report`)에서만 만들어집니다.
+
+## 온톨로지 진단 플랫폼 (P1 코어, 초안)
+
+기획은 `docs/ontology-platform-plan.md`. 기존 규칙 엔진과 별개로, 온톨로지 코어를 새로 만드는 중입니다(병행 유지).
+
+- `knowledge/onto/upper-model.v0.json` — 공통 상위 모델 초안(유형 12·관계 17·제약 4). **승인된 표준이 아님**.
+- `src/onto/evidence.js` — 증거상태 7종(FDE v6 채택)과 "근거로 쓸 수 있는가", 근거 사슬의 강도 상한.
+- `src/onto/validate.js` — 사례 그래프 검증(끝점 종류, 범위·근거 필수, 대체 이력, 필수 관계).
+- `src/onto/seed.js` + `knowledge/onto/seed-fde-v6.map.json` — FDE v6 객체·관계를 상위 모델에 대응해 수용 여부 점검.
+
+```
+node bin/onto.js model
+node bin/onto.js coverage <FDE v6 폴더>     # 35개 객체·36행 관계 수용 + 상위 모델 대비 공백
+node bin/onto.js validate <그래프.json>     # nodes[{id,type,status,...}], edges[{id,rel,from,to,scope,status,evidence}]
+ONTO_FDE_DIR=<폴더> npm test                # 실제 패키지 수용 시험 포함(없으면 건너뜀)
+```
+한계: 수용 점검은 구조 대응만 봅니다. 모델의 현실 타당성, 사례 3개를 넘는 일반성은 검증되지 않았습니다.

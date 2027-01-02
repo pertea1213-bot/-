@@ -1,0 +1,2 @@
+{ "objects": { "T1-OBJ-01": "thing", "T1-OBJ-02": "record", "T1-OBJ-03": "judgement" },
+  "relations": { "T1-REL-01": { "rel": "refers_to" }, "T1-REL-02": { "rel": "targets" } } }
