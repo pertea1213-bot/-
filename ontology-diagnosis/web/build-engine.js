@@ -38,7 +38,7 @@ const OM = load('onto/model'), OV = load('onto/validate'), OI = load('onto/inges
 const ST = load('finance/statements');
 global.Diag = {
   Onto: {
-    model: OM.check, validate: OV.validate, basisClass: OE.basisClass, STATUS: OE.STATUS,
+    model: OM.check, validate: OV.validate, basisClass: OE.basisClass, chainCap: OE.chainCap, STATUS: OE.STATUS,
     /** docs+기준표 → 후보 그래프(전부 미확인). 산출 노드 포함 */
     build: (docs, bench, opts, meta) => { const rep = F.run(docs, bench, opts || {}); if (rep.blocked) return { blocked: true, report: rep }; return { blocked: false, report: rep, graph: OF.attachFinance(OI.fromStatements(ST.readStatements(docs), meta || {}), rep) }; },
     confirm: OI.confirm, reject: OI.reject, judgementInput: OI.judgementInput, traceAll: OI.traceAll,

@@ -5,50 +5,45 @@
 <title>온톨로지 워크벤치 — 확정 전에는 근거가 되지 않는 진단</title>
 <meta name="claude:search" content="재무제표를 업무 대상·관계 그래프로 바꾸고, 사람이 확정한 근거만으로 위반·격차·패턴 가설을 만드는 브라우저 워크벤치. 자료는 서버로 보내지 않습니다.">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="theme-color" content="#12203a">
+<meta name="theme-color" content="#0a6a78">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans+KR:wght@400;500;600;700&family=Noto+Serif+KR:wght@600;800&display=swap">
+<link rel="stylesheet" href="theme.css">
 <style>
-:root{--ink:#12203a;--ink2:#3b4a66;--mute:#66728a;--line:#dde3ec;--bg:#f6f8fb;--acc:#1f5fd6;--acc-d:#174aa8;--warn:#a15c00;--warn-bg:#fff6e6;--bad:#b3261e;--good:#1b7f3b}
-*{box-sizing:border-box}
-body{margin:0;font:15px/1.6 Pretendard,"Malgun Gothic","Apple SD Gothic Neo",system-ui,sans-serif;color:var(--ink);background:var(--bg);word-break:keep-all;overflow-wrap:break-word}
-.wrap{max-width:1040px;margin:0 auto;padding:0 20px}
-header{border-bottom:1px solid var(--line);background:#fff}header .wrap{display:flex;align-items:center;gap:14px;height:56px}header a{margin-left:auto;font-size:14px;font-weight:600;text-decoration:none;color:var(--acc)}
-h1{font-size:clamp(22px,4vw,30px);letter-spacing:-.03em;margin:26px 0 8px}h2{font-size:19px;margin:0 0 10px}
-.card{background:#fff;border:1px solid var(--line);border-radius:12px;padding:20px;margin:16px 0}
-.privacy{background:#eef3fc;border-left:4px solid var(--acc);padding:10px 14px;border-radius:8px;font-size:14px;margin:12px 0}
-.drop{border:2px dashed #b4c1d6;border-radius:12px;padding:22px 16px;text-align:center;background:#fafcff;cursor:pointer;color:var(--ink2)}
-.drop.over{border-color:var(--acc);background:#eef3fc}
-.files{list-style:none;padding:0;margin:10px 0 0}.files li{display:flex;gap:10px;padding:6px 10px;border:1px solid var(--line);border-radius:8px;margin:5px 0;font-size:14px}.files .nm{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.files .st{font-size:12.5px;color:var(--mute)}.files .st.err{color:var(--bad)}.files button{border:0;background:none;color:var(--mute);cursor:pointer;font-size:18px}
-.row{display:flex;gap:14px;flex-wrap:wrap;align-items:flex-end;margin-top:12px}
-label{display:block;font-size:12.5px;font-weight:700;color:var(--mute);margin-bottom:3px}
-select,input[type=text],input[type=date]{padding:8px 10px;border:1px solid #c6cfdd;border-radius:7px;font:inherit;background:#fff;color:var(--ink)}
-.btn{padding:9px 18px;border-radius:9px;font-weight:700;border:1px solid var(--acc);background:var(--acc);color:#fff;font:700 14.5px inherit;font-family:inherit;cursor:pointer}.btn:disabled{opacity:.45;cursor:not-allowed}.btn.ghost{background:#fff;color:var(--acc)}
-button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
-.note{background:var(--warn-bg);border-left:4px solid var(--warn);padding:8px 12px;border-radius:6px;margin:8px 0;font-size:14px}.note.err{background:#fdecea;border-color:var(--bad)}
-.hint{font-size:12.5px;color:var(--mute)}[hidden]{display:none!important}
+/* 워크벤치: 번호 붙은 작업 카드가 위에서 아래로 이어지는 원장형 화면 */
+h1,h2{font-family:var(--f-display);letter-spacing:-.03em}
+h1{font-size:clamp(26px,4.4vw,40px);line-height:1.2;margin:28px 0 10px;font-weight:800}
+h2{font-size:20px;margin:0 0 10px;font-weight:800;display:flex;align-items:baseline;gap:10px}
+h2 .n{font:600 12px var(--f-mono);color:var(--accent);border:1px solid var(--accent);border-radius:5px;padding:1px 7px}
+.privacy{background:var(--accent-soft);border-left:4px solid var(--accent);padding:10px 14px;border-radius:8px;font-size:14px;margin:14px 0}
+.drop{border:2px dashed var(--line);border-radius:12px;padding:24px 16px;text-align:center;background:var(--paper);cursor:pointer;color:var(--ink-2)}
+.drop:hover,.drop.over{border-color:var(--accent);background:var(--accent-soft)}
+.files{list-style:none;padding:0;margin:10px 0 0}.files li{display:flex;gap:10px;padding:7px 11px;border:1px solid var(--line);border-radius:8px;margin:5px 0;font-size:14px;background:var(--surface)}
+.files .nm{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.files .st{font-size:12.5px;color:var(--mute);font-weight:400;border:0;padding:0;background:none}.files .st::before{display:none}.files .st.err{color:var(--bad)}
+.files button{border:0;background:none;color:var(--mute);cursor:pointer;font-size:18px}
+.row{display:flex;gap:14px;flex-wrap:wrap;align-items:flex-end;margin-top:14px}
 .chips{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0}
-.chip{display:inline-block;font-size:12px;font-weight:800;padding:2px 9px;border-radius:999px;background:#e8edf5;color:var(--ink2)}
-.st-OBSERVED,.st-APPROVED{background:#e6f3ea;color:var(--good)}.st-UNVERIFIED{background:#fff0d6;color:var(--warn)}.st-ASSUMED{background:#e3eefc;color:var(--acc-d)}.st-SIMULATED{background:#efe6fa;color:#6a3fb0}.st-PLANNED,.st-SUPERSEDED{background:#e8edf5;color:var(--mute)}
-.f{border:1px solid var(--line);border-radius:10px;padding:14px 16px;margin:12px 0;background:#fff}.f h3{margin:0 0 4px;font-size:16px}
-.k{font-size:12px;font-weight:800;color:var(--acc-d);margin-right:6px}
-.b-강{background:#fde4e1;color:var(--bad)}.b-중{background:#fff0d6;color:var(--warn)}.b-약{background:#e8edf5;color:var(--ink2)}
+.b-강{background:var(--accent);color:var(--accent-ink)}.b-중{background:var(--st-unv-bg);color:var(--st-unv)}.b-약{background:var(--st-plan-bg);color:var(--st-plan)}
+.f{border:1px solid var(--line);border-left:4px solid var(--accent);border-radius:12px;padding:16px 18px;margin:14px 0;background:var(--surface)}
+.f h3{margin:0 0 6px;font-size:16.5px;line-height:1.4}
+.k{font:700 11.5px var(--f-mono);color:var(--accent);margin-right:8px;letter-spacing:.03em}
+.loc{font:12.5px var(--f-mono)}
 ul{margin:4px 0 8px;padding-left:20px}
-.loc{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:12.5px}
-table{width:100%;border-collapse:collapse;font-size:14px}th,td{padding:6px 8px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}th{background:#eef0f4;font-size:12px;color:var(--ink2)}
-svg{max-width:100%;height:auto;background:#fafcff;border:1px solid var(--line);border-radius:8px}
-.g-lbl{font-size:11px;fill:#12203a}.g-sub{font-size:10px;fill:#66728a}
-details{margin:8px 0}summary{cursor:pointer;font-weight:700;color:var(--ink2)}
+details{margin:8px 0}summary{cursor:pointer;font-weight:600;color:var(--ink-2)}
+svg{max-width:100%;height:auto;background:var(--paper);border:1px solid var(--line);border-radius:10px}
+.g-lbl{font-size:11px;fill:var(--ink)}.g-sub{font-size:10px;fill:var(--mute)}
 </style>
 </head>
 <body>
-<header><div class="wrap"><b>온톨로지 워크벤치</b><a href="index.html">← 소개 페이지</a></div></header>
+<header class="top"><div class="wrap"><a class="brand" href="index.html" aria-label="소개 페이지"><svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="#0a6a78"/><circle cx="9" cy="22" r="3.2" fill="none" stroke="#fff" stroke-width="2" stroke-dasharray="2.4 1.6"/><circle cx="16" cy="10" r="3.2" fill="#fff"/><circle cx="23" cy="22" r="3.2" fill="none" stroke="#fff" stroke-width="2"/><path d="M11 20l3.6-7M17.5 13l3.7 7M12.4 22h7.2" stroke="#fff" stroke-width="1.6" fill="none" stroke-linecap="round"/></svg>온톨로지 워크벤치</a><nav aria-label="주 메뉴"><a href="index.html">소개</a><a href="app.html">진단 앱</a></nav></div></header>
 <main class="wrap">
 <h1>확정 전에는 근거가 되지 않는 진단</h1>
 <p>결산서를 업무 대상·관계 그래프로 바꾸면 <b>모든 항목이 "미확인"</b>으로 시작합니다. 사람이 원자료와 대조해 <b>확정한 항목만</b> 근거가 되고, 가설의 강도 상한도 그 증거상태가 정합니다.</p>
 <div class="privacy"><b>자료는 이 브라우저 안에서만 처리됩니다.</b> 서버로 보내지 않습니다(같은 출처의 기준 파일만 읽음). 그래프는 이 브라우저(localStorage)와 내려받은 파일에만 저장됩니다.</div>
 
 <div class="card" id="s1">
-  <h2>1. 그래프 만들기</h2>
+  <h2><span class="n">01</span>그래프 만들기</h2>
   <div class="drop" id="drop" tabindex="0" role="button" aria-label="결산서 파일 선택"><b>결산서(.xls·.xlsx·.csv)를 끌어다 놓거나 눌러서 선택</b><br><span class="hint">대차대조표·손익계산서 등 여러 파일 가능</span></div>
   <input type="file" id="file" multiple accept=".xls,.xlsx,.csv" hidden>
   <ul class="files" id="files"></ul>
@@ -66,10 +61,10 @@ details{margin:8px 0}summary{cursor:pointer;font-weight:700;color:var(--ink2)}
 </div>
 
 <div id="work" hidden>
-  <div class="card" id="s2"><h2>2. 증거상태 현황</h2><div class="chips" id="counts"></div><p class="hint" id="trace"></p><div id="inval"></div></div>
+  <div class="card" id="s2"><h2><span class="n">02</span>증거상태 현황</h2><div class="chips" id="counts"></div><p class="hint" id="trace"></p><div id="inval"></div></div>
 
   <div class="card" id="s3">
-    <h2>3. 확정하기 — 산출 단위로</h2>
+    <h2><span class="n">03</span>확정하기 — 산출 단위로</h2>
     <p class="hint">산출 1건을 확정하면 그 산출, 계산에 쓰인 원자료 기록, 적용한 기준표, 연결 관계가 함께 확정됩니다. <b>원자료와 실제로 대조한 뒤에만</b> 확정하세요. 확정은 되돌리지 않고 이력에 남습니다.</p>
     <div id="jlist"></div>
     <div class="row">
@@ -82,7 +77,7 @@ details{margin:8px 0}summary{cursor:pointer;font-weight:700;color:var(--ink2)}
   </div>
 
   <div class="card" id="s4">
-    <h2>4. 진단 — 위반·격차·패턴</h2>
+    <h2><span class="n">04</span>진단 — 위반·격차·패턴</h2>
     <p class="hint">강도는 확률이 아니라 근거 사슬에서 <b>가장 약한 증거상태가 정하는 상한</b>입니다. 패턴은 초안(미승인)이며 임계값은 실사례로 검증되지 않았습니다.</p>
     <div id="findings"></div>
     <div class="row"><button class="btn ghost" id="cp" type="button">진단 결과 복사(마크다운)</button><button class="btn ghost" id="sv" type="button">그래프 저장(.json)</button><span class="hint" id="cst"></span></div>
@@ -90,7 +85,7 @@ details{margin:8px 0}summary{cursor:pointer;font-weight:700;color:var(--ink2)}
   </div>
 
   <div class="card" id="s6">
-    <h2>6. 조치·승인·성과</h2>
+    <h2><span class="n">06</span>조치·승인·성과</h2>
     <p class="hint">규칙: 계획은 실적이 아닙니다. <b>승인 범위가 조치 대상을 전부 덮어야 착수</b>할 수 있고, 완료는 근거·확인자가 있어야 하며 완료는 효과가 아닙니다. 성과는 <b>결과 실측</b>으로만 판정합니다(활동 지표는 성과가 아님). 승인자 이름은 입력값일 뿐 본인 인증은 없습니다.</p>
     <div id="alist"></div><div id="aerr"></div>
     <details><summary>조치 등록 (다루는 산출 선택)</summary>
@@ -113,7 +108,7 @@ details{margin:8px 0}summary{cursor:pointer;font-weight:700;color:var(--ink2)}
     </details>
   </div>
 
-  <div class="card" id="s5"><h2>5. 관계 보기</h2><p class="hint">발견의 "관계 보기"를 누르면 해당 산출과 기준표·입력 기록의 연결이 표시됩니다. 색은 증거상태입니다.</p><div id="graph"></div></div>
+  <div class="card" id="s5"><h2><span class="n">05</span>관계 보기</h2><p class="hint">발견의 "관계 보기"를 누르면 해당 산출과 기준표·입력 기록의 연결이 표시됩니다. 색은 증거상태입니다.</p><div id="graph"></div></div>
 </div>
 </main>
 <footer class="wrap"><p class="hint" style="padding:10px 0 40px">이 결과는 제공된 자료와 기준표만으로 계산한 검토용 참고 자료이며 공식 평가·감정·회계감사가 아닙니다. 가설은 확정이 아닙니다. 외부 제출 전 전문가 검토가 필요합니다. 조치·승인·성과 기록은 아직 이 화면에 없고 <code>bin/onto.js</code>·라이브러리에서만 동작합니다.</p></footer>
@@ -167,7 +162,7 @@ details{margin:8px 0}summary{cursor:pointer;font-weight:700;color:var(--ink2)}
   function show(){
     $('work').hidden=false;var g=S.g,c={};
     g.nodes.concat(g.edges).forEach(function(x){c[x.status]=(c[x.status]||0)+1});
-    $('counts').innerHTML=Object.keys(KO).map(function(k){return c[k]?'<span class="chip st-'+k+'">'+KO[k]+' '+c[k]+'</span>':''}).join('')||'<span class="hint">항목 없음</span>';
+    $('counts').innerHTML=Object.keys(KO).map(function(k){return c[k]?'<span class="st st-'+k+'">'+KO[k]+' '+c[k]+'</span>':''}).join('')||'<span class="hint">항목 없음</span>';
     var t=O.traceAll(g);$('trace').textContent='원자료 기록 '+t.total+'건 중 '+t.traced+'건이 원자료 위치로 역추적됩니다.';
     var v=O.validate(g,S.M);$('inval').innerHTML=v.errors.length?'<div class="note err"><b>그래프 형식 오류 '+v.errors.length+'건</b><ul>'+v.errors.slice(0,8).map(function(e){return '<li>'+esc(e.message)+'</li>'}).join('')+'</ul></div>':'';
     drawJ();drawF();drawA();$('graph').innerHTML=$('graph').innerHTML||'';
@@ -178,7 +173,7 @@ details{margin:8px 0}summary{cursor:pointer;font-weight:700;color:var(--ink2)}
     $('jlist').innerHTML='<table><thead><tr><th></th><th>산출</th><th>값</th><th>입력 기록</th><th>상태</th></tr></thead><tbody>'+js.map(function(j){
       var ins=S.g.edges.filter(function(e){return e.rel==='uses_input'&&e.from===j.id}).length,a=j.attrs||{};
       var val=a.value!==undefined?a.value+(a.unit||'')+(a.status?' ['+a.status+']':''):(a.opDelta!==undefined?'영업이익 변화 '+a.opDelta:(a.cashChangePct!==undefined?'현금 '+a.cashChangePct+'%':''));
-      return '<tr><td><input type="checkbox" data-j="'+esc(j.id)+'" aria-label="'+esc(j.name)+' 선택"'+(S.sel[j.id]?' checked':'')+(j.status!=='UNVERIFIED'?' disabled':'')+'></td><td>'+esc(j.name)+'</td><td>'+esc(val)+'</td><td>'+ins+'건</td><td><span class="chip st-'+j.status+'">'+KO[j.status]+'</span></td></tr>'}).join('')+'</tbody></table>';
+      return '<tr><td><input type="checkbox" data-j="'+esc(j.id)+'" aria-label="'+esc(j.name)+' 선택"'+(S.sel[j.id]?' checked':'')+(j.status!=='UNVERIFIED'?' disabled':'')+'></td><td>'+esc(j.name)+'</td><td>'+esc(val)+'</td><td>'+ins+'건</td><td><span class="st st-'+j.status+'">'+KO[j.status]+'</span></td></tr>'}).join('')+'</tbody></table>';
   }
   $('jlist').addEventListener('change',function(e){var j=e.target.dataset&&e.target.dataset.j;if(j)S.sel[j]=e.target.checked});
   $('conf').addEventListener('click',function(){
@@ -201,7 +196,7 @@ details{margin:8px 0}summary{cursor:pointer;font-weight:700;color:var(--ink2)}
     }catch(e){bad(e.message)}
   });
 
-  function strongest(f){return '<span class="chip b-'+f.strength+'">강도 상한 '+f.strength+'</span>'+(f.confirmed?'<span class="chip st-OBSERVED">확정 근거</span>':'<span class="chip st-UNVERIFIED">확정 아님</span>')}
+  function strongest(f){return '<span class="chip b-'+f.strength+'">강도 상한 '+f.strength+'</span>'+(f.confirmed?'<span class="st st-OBSERVED">확정 근거</span>':'<span class="st st-UNVERIFIED">확정 아님</span>')}
   function drawF(){
     S.dx=O.diagnose(S.g,S.M,{patterns:S.patterns});var h='';
     if(S.dx.inputErrors.length)h+='<div class="note err"><b>입력 오류(진단 전에 고쳐야 함)</b><ul>'+S.dx.inputErrors.slice(0,6).map(function(e){return '<li>'+esc(e.message)+'</li>'}).join('')+'</ul></div>';
@@ -213,7 +208,7 @@ details{margin:8px 0}summary{cursor:pointer;font-weight:700;color:var(--ink2)}
         +(f.capReasons.length?'<div class="hint">상한 사유: '+esc(f.capReasons.join('; '))+'</div>':'')
         +(f.absent?'<div class="hint">부재의 성격: '+esc(f.absent)+'</div>':'')
         +'<p><b>원인 가설</b> '+esc(f.cause)+'<br><b>반례 후보</b> '+esc(f.counter)+'</p>'
-        +'<details><summary>근거 사슬 '+f.chain.length+'건</summary><ul>'+f.chain.slice(0,30).map(function(c){return '<li><span class="chip st-'+c.status+'">'+(KO[c.status]||c.status)+'</span> '+esc(c.label)+'</li>'}).join('')+(f.chain.length>30?'<li class="hint">… 외 '+(f.chain.length-30)+'건</li>':'')+'</ul></details>'
+        +'<details><summary>근거 사슬 '+f.chain.length+'건</summary><ul>'+f.chain.slice(0,30).map(function(c){return '<li><span class="st st-'+c.status+'">'+(KO[c.status]||c.status)+'</span> '+esc(c.label)+'</li>'}).join('')+(f.chain.length>30?'<li class="hint">… 외 '+(f.chain.length-30)+'건</li>':'')+'</ul></details>'
         +'<b>확인 질문</b><ul>'+f.confirm.map(function(q){return '<li>'+esc(q)+'</li>'}).join('')+'</ul><b>개선 방향</b><ul>'+f.directions.map(function(q){return '<li>'+esc(q)+'</li>'}).join('')+'</ul>'
         +(ids.length?'<button class="btn ghost" type="button" data-g="'+i+'">관계 보기</button>':'')+'</div>';
     });
@@ -222,7 +217,7 @@ details{margin:8px 0}summary{cursor:pointer;font-weight:700;color:var(--ink2)}
   $('findings').addEventListener('click',function(e){var b=e.target.closest('button[data-g]');if(!b)return;var f=S.dx.findings[+b.dataset.g];graph(f.chain.map(function(c){return c.id}));$('s5').scrollIntoView({behavior:'smooth'})});
 
   // ── 관계 보기(SVG): 발견의 근거 노드 + 이웃(기준표·입력 기록, 기록은 최대 8건)
-  var COL={OBSERVED:'#1b7f3b',APPROVED:'#0f5f2a',UNVERIFIED:'#d98a00',ASSUMED:'#1f5fd6',SIMULATED:'#6a3fb0',PLANNED:'#8a94a8',SUPERSEDED:'#8a94a8'};
+  var COL={OBSERVED:'var(--st-obs)',APPROVED:'var(--st-app)',UNVERIFIED:'var(--st-unv)',ASSUMED:'var(--st-asm)',SIMULATED:'var(--st-sim)',PLANNED:'var(--st-plan)',SUPERSEDED:'var(--st-sup)'};
   function graph(seed){
     var g=S.g,set={},ids=[];
     function add(id){if(!set[id]&&nodeById(id)){set[id]=1;ids.push(id)}}
@@ -231,9 +226,9 @@ details{margin:8px 0}summary{cursor:pointer;font-weight:700;color:var(--ink2)}
     var cols={rule:[],judgement:[],other:[]};ids.forEach(function(id){var n=nodeById(id);(cols[n.type==='rule'?'rule':n.type==='judgement'?'judgement':'other']).push(n)});
     var X={rule:110,judgement:390,other:670},pos={},H=Math.max(cols.rule.length,cols.judgement.length,cols.other.length,1),hgt=Math.max(140,H*62+30),s='';
     Object.keys(cols).forEach(function(k){var n=cols[k].length;cols[k].forEach(function(nd,i){pos[nd.id]={x:X[k],y:(hgt/(n+1))*(i+1)}})});
-    g.edges.forEach(function(e){var a=pos[e.from],b=pos[e.to];if(a&&b)s+='<line x1="'+a.x+'" y1="'+a.y+'" x2="'+b.x+'" y2="'+b.y+'" stroke="#9aa6bb" stroke-width="1.2"'+(e.status==='UNVERIFIED'?' stroke-dasharray="4 3"':'')+'/>'});
+    g.edges.forEach(function(e){var a=pos[e.from],b=pos[e.to];if(a&&b)s+='<line x1="'+a.x+'" y1="'+a.y+'" x2="'+b.x+'" y2="'+b.y+'" style="stroke:var(--mute)" stroke-width="1.4"'+(e.status==='UNVERIFIED'?' stroke-dasharray="4 3"':'')+'/>'});
     ids.forEach(function(id){var n=nodeById(id),p=pos[id],c=COL[n.status]||'#888',t=String(n.name||n.id);if(t.length>16)t=t.slice(0,15)+'…';
-      s+='<g><rect x="'+(p.x-92)+'" y="'+(p.y-21)+'" width="184" height="42" rx="8" fill="#fff" stroke="'+c+'" stroke-width="2.4"'+(n.status==='SUPERSEDED'?' stroke-dasharray="5 3"':'')+'/><text class="g-lbl" x="'+p.x+'" y="'+(p.y-3)+'" text-anchor="middle">'+esc(t)+'</text><text class="g-sub" x="'+p.x+'" y="'+(p.y+12)+'" text-anchor="middle">'+esc(KO[n.status])+' · '+esc(n.type==='judgement'?'산출':n.type==='rule'?'기준':n.type==='record'?'기록':n.type)+'</text></g>'});
+      s+='<g><rect x="'+(p.x-92)+'" y="'+(p.y-21)+'" width="184" height="42" rx="8" style="fill:var(--surface);stroke:'+c+'" stroke-width="2.4"'+(n.status==='SUPERSEDED'?' stroke-dasharray="5 3"':'')+'/><text class="g-lbl" x="'+p.x+'" y="'+(p.y-3)+'" text-anchor="middle">'+esc(t)+'</text><text class="g-sub" x="'+p.x+'" y="'+(p.y+12)+'" text-anchor="middle">'+esc(KO[n.status])+' · '+esc(n.type==='judgement'?'산출':n.type==='rule'?'기준':n.type==='record'?'기록':n.type)+'</text></g>'});
     var cut=0;seed.forEach(function(id){var n=nodeById(id);if(n&&n.type==='judgement')cut+=Math.max(0,g.edges.filter(function(e){return e.from===id&&e.rel==='uses_input'}).length-8)});
     $('graph').innerHTML=ids.length?'<svg viewBox="0 0 780 '+hgt+'" role="img" aria-label="근거 노드 관계도">'+s+'</svg>'+(cut?'<p class="hint">입력 기록 '+cut+'건은 생략했습니다. 점선은 미확인 관계입니다.</p>':'<p class="hint">점선은 미확인 관계입니다.</p>'):'<div class="note">표시할 노드가 없습니다.</div>';
   }
@@ -256,7 +251,7 @@ details{margin:8px 0}summary{cursor:pointer;font-weight:700;color:var(--ink2)}
       var decs=g.edges.filter(function(e){return e.rel==='permits_within_scope'&&e.to===a.id}).map(function(e){return nodeById(e.from)}).filter(Boolean);
       var ap=decs.length?decs.map(function(d){return esc(d.approver)+(d.attrs&&d.attrs.revoked?' (철회)':'')+(d.attrs&&d.attrs.validUntil?' ~'+esc(d.attrs.validUntil):'')}).join('<br>'):'없음';
       var pr=o.verdicts.length?o.verdicts.map(function(v){return esc((v.metric?v.metric+': ':'')+v.verdict)}).join('<br>'):(o.notes[0]?esc(o.notes[0]):'-');
-      return '<tr><td>'+esc(a.id+' '+a.name)+'<br><span class="chip st-'+a.status+'">'+KO[a.status]+'</span></td><td>'+esc(a.attrs.state)+'</td><td>'+esc(a.attrs.owner||'-')+'<br><span class="hint">'+esc(a.attrs.due||'')+'</span></td><td>'+ap+(a.attrs.state==='계획'&&!gd.ok?'<br><span class="hint">착수 차단: '+esc(gd.reason)+'</span>':'')+'</td><td>'+pr+(o.notes.length&&o.verdicts.length?'<br><span class="hint">'+esc(o.notes.join(' / '))+'</span>':'')+'</td></tr>'}).join('')+'</tbody></table>';
+      return '<tr><td>'+esc(a.id+' '+a.name)+'<br><span class="st st-'+a.status+'">'+KO[a.status]+'</span></td><td>'+esc(a.attrs.state)+'</td><td>'+esc(a.attrs.owner||'-')+'<br><span class="hint">'+esc(a.attrs.due||'')+'</span></td><td>'+ap+(a.attrs.state==='계획'&&!gd.ok?'<br><span class="hint">착수 차단: '+esc(gd.reason)+'</span>':'')+'</td><td>'+pr+(o.notes.length&&o.verdicts.length?'<br><span class="hint">'+esc(o.notes.join(' / '))+'</span>':'')+'</td></tr>'}).join('')+'</tbody></table>';
   }
   $('a-add').addEventListener('click',function(){var tg=Array.prototype.filter.call($('a-tg').options,function(o){return o.selected}).map(function(o){return o.value});
     doA(function(g){return A.addAction(g,{id:nextId('ACT-'),name:$('a-name').value.trim(),targets:tg,owner:$('a-own').value.trim(),due:$('a-due').value})});$('a-name').value=''});

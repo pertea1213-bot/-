@@ -1,0 +1,86 @@
+/* 온톨로지 진단 플랫폼 공통 테마. 레이아웃 아이디어: 장부(원장)처럼 줄과 도장으로 읽히는 화면.
+   색은 토큰으로만 쓴다. 증거상태 7종은 의미색이라 강조색과 분리한다. */
+:root{
+  --paper:#eceff0;--surface:#fbfcfc;--ink:#0d1e22;--ink-2:#3b4e53;--mute:#667a80;--line:#cfd8da;--line-2:#e2e8e9;
+  --accent:#0a6a78;--accent-2:#07525d;--accent-ink:#ffffff;--accent-soft:#d8ecef;
+  --bad:#b3261e;--bad-soft:#fbe4e1;--good:#1b7a46;--good-soft:#dcf0e3;--warn:#8a5200;--warn-soft:#fdf0d4;
+  --st-obs:#1b7a46;--st-obs-bg:#dcf0e3;--st-unv:#9a5a00;--st-unv-bg:#fdecc8;--st-asm:#2a5fb8;--st-asm-bg:#dde8fa;
+  --st-sim:#6b46b8;--st-sim-bg:#ebe3fa;--st-plan:#54666b;--st-plan-bg:#e0e7e8;--st-app:#0c5a32;--st-app-bg:#c8e8d4;--st-sup:#78868a;--st-sup-bg:#e6eaeb;
+  --code-bg:#0b1a1e;--code-ink:#dcebee;
+  --f-display:"Noto Serif KR","Nanum Myeongjo","Batang",serif;--f-body:"IBM Plex Sans KR","Pretendard","Malgun Gothic","Apple SD Gothic Neo",system-ui,sans-serif;--f-mono:"IBM Plex Mono",ui-monospace,Menlo,Consolas,monospace;
+  --r:10px;color-scheme:light;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --paper:#0b1517;--surface:#122023;--ink:#e4eff1;--ink-2:#b0c3c7;--mute:#86999e;--line:#27403f;--line-2:#1c3032;
+  --accent:#45c3d3;--accent-2:#7ad8e4;--accent-ink:#04191c;--accent-soft:#12383d;
+  --bad:#ff8c80;--bad-soft:#3b1a17;--good:#6fd79a;--good-soft:#123322;--warn:#f0b75a;--warn-soft:#382a0c;
+  --st-obs:#6fd79a;--st-obs-bg:#123322;--st-unv:#f0b75a;--st-unv-bg:#382a0c;--st-asm:#8fb4f5;--st-asm-bg:#172a4a;
+  --st-sim:#bfa3f2;--st-sim-bg:#2b1f4a;--st-plan:#a2b4b8;--st-plan-bg:#223437;--st-app:#8ee6b1;--st-app-bg:#0f3a25;--st-sup:#94a4a8;--st-sup-bg:#1d2e30;
+  --code-bg:#050d0f;--code-ink:#d3e6ea;color-scheme:dark}}
+:root[data-theme="dark"]{
+  --paper:#0b1517;--surface:#122023;--ink:#e4eff1;--ink-2:#b0c3c7;--mute:#86999e;--line:#27403f;--line-2:#1c3032;
+  --accent:#45c3d3;--accent-2:#7ad8e4;--accent-ink:#04191c;--accent-soft:#12383d;
+  --bad:#ff8c80;--bad-soft:#3b1a17;--good:#6fd79a;--good-soft:#123322;--warn:#f0b75a;--warn-soft:#382a0c;
+  --st-obs:#6fd79a;--st-obs-bg:#123322;--st-unv:#f0b75a;--st-unv-bg:#382a0c;--st-asm:#8fb4f5;--st-asm-bg:#172a4a;
+  --st-sim:#bfa3f2;--st-sim-bg:#2b1f4a;--st-plan:#a2b4b8;--st-plan-bg:#223437;--st-app:#8ee6b1;--st-app-bg:#0f3a25;--st-sup:#94a4a8;--st-sup-bg:#1d2e30;
+  --code-bg:#050d0f;--code-ink:#d3e6ea;color-scheme:dark}
+
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;font:16px/1.65 var(--f-body);color:var(--ink);background:var(--paper);-webkit-font-smoothing:antialiased;word-break:keep-all;overflow-wrap:break-word}
+a{color:var(--accent)}
+h1,h2,h3{text-wrap:balance}
+.wrap{max-width:1120px;margin:0 auto;padding:0 22px}
+.mono{font-family:var(--f-mono);font-variant-numeric:tabular-nums}
+.skip{position:absolute;left:-999px}.skip:focus{left:10px;top:10px;background:var(--surface);color:var(--ink);padding:8px;z-index:30}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+
+/* 상단 바 */
+.top{position:sticky;top:0;z-index:20;background:color-mix(in srgb,var(--paper) 90%,transparent);backdrop-filter:blur(10px);border-bottom:1px solid var(--line)}
+.top .wrap{display:flex;align-items:center;gap:18px;min-height:58px}
+.brand{display:flex;align-items:center;gap:10px;font-family:var(--f-display);font-weight:700;font-size:18px;letter-spacing:-.02em;color:var(--ink);text-decoration:none;white-space:nowrap}
+.brand svg{width:28px;height:28px;flex:none}
+.top nav{margin-left:auto;display:flex;gap:2px;align-items:center}
+.top nav a{color:var(--ink-2);text-decoration:none;font-size:14px;font-weight:500;padding:7px 11px;border-radius:7px;white-space:nowrap}
+.top nav a:hover{background:var(--accent-soft);color:var(--ink)}
+.top nav a.cta{background:var(--accent);color:var(--accent-ink);font-weight:700;margin-left:6px}
+.top nav a.cta:hover{background:var(--accent-2);color:var(--accent-ink)}
+@media(max-width:760px){.top{position:static}.top .wrap{flex-wrap:wrap;padding-top:10px;padding-bottom:6px;gap:4px 10px}.top nav{margin-left:0;width:100%;overflow-x:auto;padding-bottom:4px}}
+
+/* 버튼·입력 */
+.btn{display:inline-flex;align-items:center;gap:8px;padding:10px 18px;border-radius:9px;font:700 14.5px var(--f-body);text-decoration:none;border:1px solid var(--accent);background:var(--accent);color:var(--accent-ink);cursor:pointer}
+.btn:hover{background:var(--accent-2);border-color:var(--accent-2)}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.btn.ghost{background:transparent;color:var(--accent)}
+.btn.ghost:hover{background:var(--accent-soft)}
+.btn.lg{padding:13px 22px;font-size:15.5px}
+label{display:block;font-size:12.5px;font-weight:600;color:var(--mute);margin-bottom:3px}
+select,input[type=text],input[type=date],input[type=number]{padding:8px 10px;border:1px solid var(--line);border-radius:7px;font:inherit;background:var(--surface);color:var(--ink);max-width:100%}
+.hint{font-size:12.5px;color:var(--mute)}
+[hidden]{display:none!important}
+
+/* 카드·표·칩 */
+.card{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:22px;margin:16px 0}
+.note{background:var(--warn-soft);border-left:4px solid var(--warn);padding:9px 13px;border-radius:6px;margin:8px 0;font-size:14px}
+.note.err{background:var(--bad-soft);border-color:var(--bad)}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th,td{padding:8px 9px;border-bottom:1px solid var(--line-2);text-align:left;vertical-align:top}
+th{font-size:12px;color:var(--mute);font-weight:600;letter-spacing:.02em;border-bottom:1px solid var(--line)}
+.scroll-x{overflow-x:auto}
+.chip{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:700;padding:2px 10px;border-radius:999px;background:var(--line-2);color:var(--ink-2);white-space:nowrap}
+/* 증거상태 도장: 색만으로 구분하지 않고 글자와 테두리 모양을 함께 쓴다 */
+.st{display:inline-flex;align-items:center;gap:6px;font:700 12px var(--f-body);padding:2px 9px 2px 7px;border-radius:5px;border:1.5px solid currentColor;white-space:nowrap}
+.st::before{content:"";width:7px;height:7px;background:currentColor;flex:none;border-radius:1px}
+.st-OBSERVED{color:var(--st-obs);background:var(--st-obs-bg)}
+.st-UNVERIFIED{color:var(--st-unv);background:var(--st-unv-bg)}.st-UNVERIFIED::before{border-radius:50%}
+.st-ASSUMED{color:var(--st-asm);background:var(--st-asm-bg)}.st-ASSUMED::before{transform:rotate(45deg)}
+.st-SIMULATED{color:var(--st-sim);background:var(--st-sim-bg);border-style:dashed}
+.st-PLANNED{color:var(--st-plan);background:var(--st-plan-bg);border-style:dotted}
+.st-APPROVED{color:var(--st-app);background:var(--st-app-bg);border-width:2.5px}
+.st-SUPERSEDED{color:var(--st-sup);background:var(--st-sup-bg);border-style:dashed;text-decoration:line-through}
+/* 강도 상한 미터 */
+.meter{display:flex;gap:4px}.meter i{flex:1;height:10px;border-radius:3px;background:var(--line-2);border:1px solid var(--line)}
+.meter.lv1 i:nth-child(1){background:var(--mute);border-color:var(--mute)}
+.meter.lv2 i:nth-child(-n+2){background:var(--st-unv);border-color:var(--st-unv)}
+.meter.lv3 i{background:var(--accent);border-color:var(--accent)}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}*{transition:none!important;animation:none!important}}
