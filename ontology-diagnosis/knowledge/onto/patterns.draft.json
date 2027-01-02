@@ -306,6 +306,310 @@
     "자본잠식 기준 접근 시 경보와 대응 절차 마련"
    ],
    "origin": "FR-10(옛 엔진) 이식, 임계값은 기준표 판정 그대로"
+  },
+  {
+   "id": "S-NO-EVIDENCE",
+   "detector": "judgement-attrs",
+   "title": "근거 없이 높은 점수가 여러 문항에 있음",
+   "when": [
+    {
+     "anyOf": [
+      {
+       "name": "설문 영역 점검: 인사",
+       "attr": "noEvidenceCnt",
+       "op": ">=",
+       "value": 3
+      },
+      {
+       "name": "설문 영역 점검: 마케팅",
+       "attr": "noEvidenceCnt",
+       "op": ">=",
+       "value": 3
+      },
+      {
+       "name": "설문 영역 점검: 생산",
+       "attr": "noEvidenceCnt",
+       "op": ">=",
+       "value": 3
+      },
+      {
+       "name": "설문 영역 점검: 품질",
+       "attr": "noEvidenceCnt",
+       "op": ">=",
+       "value": 3
+      },
+      {
+       "name": "설문 영역 점검: 재무",
+       "attr": "noEvidenceCnt",
+       "op": ">=",
+       "value": 3
+      }
+     ]
+    }
+   ],
+   "cause": "2점 이상이라고 답했지만 근거(문서·기록명)를 적지 않은 문항이 많아, 제도가 실제로 운영되는지 확인되지 않았습니다. 관행을 문서로 착각했을 가능성이 있습니다.",
+   "counter": "문서는 있으나 응답 양식에 근거 열을 채우지 않았을 수 있습니다.",
+   "confirm": [
+    "점수가 높은 문항의 근거 문서·기록을 실제로 제시할 수 있는가?",
+    "문서가 현장에서 쓰이는가, 제출용으로만 존재하는가?"
+   ],
+   "directions": [
+    "고득점 문항부터 근거 문서·기록명을 채우고, 제시하지 못하면 점수를 낮춰 재평가"
+   ],
+   "origin": "설문 슬라이스 초안(임계값은 제가 정함, 미검증)"
+  },
+  {
+   "id": "S-SELF-GENEROUS",
+   "detector": "judgement-attrs",
+   "title": "자체평가가 컨설턴트 평가보다 후함",
+   "when": [
+    {
+     "anyOf": [
+      {
+       "name": "설문 영역 점검: 인사",
+       "attr": "selfVsConsultant",
+       "op": ">=",
+       "value": 0.7
+      },
+      {
+       "name": "설문 영역 점검: 마케팅",
+       "attr": "selfVsConsultant",
+       "op": ">=",
+       "value": 0.7
+      },
+      {
+       "name": "설문 영역 점검: 생산",
+       "attr": "selfVsConsultant",
+       "op": ">=",
+       "value": 0.7
+      },
+      {
+       "name": "설문 영역 점검: 품질",
+       "attr": "selfVsConsultant",
+       "op": ">=",
+       "value": 0.7
+      },
+      {
+       "name": "설문 영역 점검: 재무",
+       "attr": "selfVsConsultant",
+       "op": ">=",
+       "value": 0.7
+      }
+     ]
+    }
+   ],
+   "cause": "자체평가가 외부 평가보다 평균 0.7점 이상 높습니다. 제도를 갖췄다는 인식과 실제 운영 수준 사이에 차이가 있을 수 있습니다.",
+   "counter": "평가 기준의 이해 차이이거나, 컨설턴트가 확인한 문서 범위가 좁았을 수 있습니다.",
+   "confirm": [
+    "차이가 큰 문항에서 양쪽이 본 근거는 각각 무엇인가?",
+    "점수 기준(0~3)을 양쪽이 같은 의미로 썼는가?"
+   ],
+   "directions": [
+    "차이 2점 이상 문항을 함께 보며 근거를 맞춰 재평가"
+   ],
+   "origin": "설문 슬라이스 초안(임계값은 제가 정함, 미검증)"
+  },
+  {
+   "id": "S-DOC-CONFLICT",
+   "detector": "judgement-attrs",
+   "title": "응답과 제출 문서 점검 결과가 어긋남",
+   "when": [
+    {
+     "anyOf": [
+      {
+       "name": "설문 영역 점검: 인사",
+       "attr": "docConflictCnt",
+       "op": ">=",
+       "value": 1
+      },
+      {
+       "name": "설문 영역 점검: 마케팅",
+       "attr": "docConflictCnt",
+       "op": ">=",
+       "value": 1
+      },
+      {
+       "name": "설문 영역 점검: 생산",
+       "attr": "docConflictCnt",
+       "op": ">=",
+       "value": 1
+      },
+      {
+       "name": "설문 영역 점검: 품질",
+       "attr": "docConflictCnt",
+       "op": ">=",
+       "value": 1
+      },
+      {
+       "name": "설문 영역 점검: 재무",
+       "attr": "docConflictCnt",
+       "op": ">=",
+       "value": 1
+      }
+     ]
+    }
+   ],
+   "cause": "높은 점수를 준 항목이 제출 문서 점검에서는 불일치이거나 근거를 찾지 못했습니다. 응답이 과대이거나 문서가 현행이 아닐 수 있습니다.",
+   "counter": "문서 점검이 다른 버전의 문서를 읽었을 수 있습니다.",
+   "confirm": [
+    "제출한 문서가 현행 버전인가?",
+    "응답자가 참고한 문서와 점검된 문서가 같은가?"
+   ],
+   "directions": [
+    "불일치 항목의 문서 버전을 확인하고 응답 또는 문서를 정정"
+   ],
+   "origin": "설문 슬라이스 초안(임계값은 제가 정함, 미검증)"
+  },
+  {
+   "id": "S-DATA-CONFLICT",
+   "detector": "judgement-attrs",
+   "title": "응답과 재무 데이터가 어긋남",
+   "when": [
+    {
+     "anyOf": [
+      {
+       "name": "설문 영역 점검: 인사",
+       "attr": "dataConflictCnt",
+       "op": ">=",
+       "value": 1
+      },
+      {
+       "name": "설문 영역 점검: 마케팅",
+       "attr": "dataConflictCnt",
+       "op": ">=",
+       "value": 1
+      },
+      {
+       "name": "설문 영역 점검: 생산",
+       "attr": "dataConflictCnt",
+       "op": ">=",
+       "value": 1
+      },
+      {
+       "name": "설문 영역 점검: 품질",
+       "attr": "dataConflictCnt",
+       "op": ">=",
+       "value": 1
+      },
+      {
+       "name": "설문 영역 점검: 재무",
+       "attr": "dataConflictCnt",
+       "op": ">=",
+       "value": 1
+      }
+     ]
+    }
+   ],
+   "cause": "운영이 잘 된다고 답한 항목의 재무 지표가 기준 대비 주의·미흡입니다. 제도는 있으나 성과가 따라오지 않거나 응답이 후할 수 있습니다.",
+   "counter": "재무 지표가 다른 요인(업황·일회성)으로 나빠졌을 수 있습니다.",
+   "confirm": [
+    "응답 수준과 재무 지표 사이를 설명할 다른 요인이 있는가?"
+   ],
+   "directions": [
+    "해당 제도의 운영 기록으로 실제 작동 여부 확인"
+   ],
+   "origin": "설문 슬라이스 초안(임계값은 제가 정함, 미검증)"
+  },
+  {
+   "id": "S-CHAIN-CONTRADICTION",
+   "detector": "judgement-attrs",
+   "title": "선행 단계 없이 후속 단계가 잘 운영된다고 답함",
+   "when": [
+    {
+     "anyOf": [
+      {
+       "name": "설문 영역 점검: 인사",
+       "attr": "chainCnt",
+       "op": ">=",
+       "value": 1
+      },
+      {
+       "name": "설문 영역 점검: 마케팅",
+       "attr": "chainCnt",
+       "op": ">=",
+       "value": 1
+      },
+      {
+       "name": "설문 영역 점검: 생산",
+       "attr": "chainCnt",
+       "op": ">=",
+       "value": 1
+      },
+      {
+       "name": "설문 영역 점검: 품질",
+       "attr": "chainCnt",
+       "op": ">=",
+       "value": 1
+      },
+      {
+       "name": "설문 영역 점검: 재무",
+       "attr": "chainCnt",
+       "op": ">=",
+       "value": 1
+      }
+     ]
+    }
+   ],
+   "cause": "앞 단계가 거의 없는데 뒤 단계가 2점 이상이라는 응답은 서로 모순되기 쉽습니다.",
+   "counter": "후속 단계가 선행 단계와 무관하게 별도 체계로 운영될 수 있습니다.",
+   "confirm": [
+    "선행 단계 없이 후속 단계가 어떻게 운영되는가?"
+   ],
+   "directions": [
+    "모순 문항의 응답 근거를 대조하고 선행 단계 문서화 여부 확인"
+   ],
+   "origin": "설문 슬라이스 초안(임계값은 제가 정함, 미검증)"
+  },
+  {
+   "id": "S-AREA-LOW",
+   "detector": "judgement-attrs",
+   "title": "영역 수준이 기초 이하",
+   "when": [
+    {
+     "anyOf": [
+      {
+       "name": "설문 영역 점검: 인사",
+       "attr": "areaScore",
+       "op": "<=",
+       "value": 1.5
+      },
+      {
+       "name": "설문 영역 점검: 마케팅",
+       "attr": "areaScore",
+       "op": "<=",
+       "value": 1.5
+      },
+      {
+       "name": "설문 영역 점검: 생산",
+       "attr": "areaScore",
+       "op": "<=",
+       "value": 1.5
+      },
+      {
+       "name": "설문 영역 점검: 품질",
+       "attr": "areaScore",
+       "op": "<=",
+       "value": 1.5
+      },
+      {
+       "name": "설문 영역 점검: 재무",
+       "attr": "areaScore",
+       "op": "<=",
+       "value": 1.5
+      }
+     ]
+    }
+   ],
+   "cause": "영역 평균이 1.5점 이하로 절차가 없거나 사람마다 다르게 하는 수준입니다. 이 영역의 제도 정비가 우선 과제일 수 있습니다.",
+   "counter": "응답 문항 수가 적어 평균이 대표성이 없을 수 있습니다(응답률을 함께 보십시오).",
+   "confirm": [
+    "응답하지 않은 문항은 어떤 것인가?",
+    "낮은 점수가 업무 특성상 불필요한 제도에 준 것은 아닌가?"
+   ],
+   "directions": [
+    "필수 문항 중 낮은 점수부터 문서화·운영 기준 수립"
+   ],
+   "origin": "설문 슬라이스 초안(임계값은 제가 정함, 미검증)"
   }
  ]
 }

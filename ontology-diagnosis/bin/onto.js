@@ -5,7 +5,7 @@ const { load } = require('../src/onto/model');
 const { validate } = require('../src/onto/validate');
 const { loadDomain, coverageMarkdown } = require('../src/onto/seed');
 const [cmd, arg, ...rest] = process.argv.slice(2);
-const usage = () => { console.error('사용법:\n  onto.js model                  상위 모델 요약\n  onto.js coverage <FDE 폴더>    FDE v6 사례 수용 점검\n  onto.js validate <그래프.json> 사례 그래프 검증\n  onto.js ingest <재무제표...> --out <후보.json> [--company 이름]  결산서를 후보 그래프(전부 미확인)로\n  onto.js finance <재무제표...> --benchmark <기준표> --out <그래프.json> [--industry --size --stat --company]  결산서+기준표 → 후보 그래프(산출 노드 포함)\n  onto.js confirm <후보.json> <id,id,...> --by 이름 --at YYYY-MM-DD [--source 위치] [--out 파일]\n  onto.js diagnose <그래프.json> [--standard 파일.json]  진단(위반·격차·패턴→가설)\n  onto.js standard-template [--out 파일.csv]   표준 요건 표 양식(예시 3행 포함)\n  onto.js standard <표.csv|xlsx> --out <표준.json> [--name 이름]  요건 표를 표준으로 변환·검증\n  onto.js input <그래프.json>   판단 입력(확정분)과 제외 사유 요약'); process.exit(2); };
+const usage = () => { console.error('사용법:\n  onto.js model                  상위 모델 요약\n  onto.js coverage <FDE 폴더>    FDE v6 사례 수용 점검\n  onto.js validate <그래프.json> 사례 그래프 검증\n  onto.js ingest <재무제표...> --out <후보.json> [--company 이름]  결산서를 후보 그래프(전부 미확인)로\n  onto.js finance <재무제표...> --benchmark <기준표> --out <그래프.json> [--industry --size --stat --company]  결산서+기준표 → 후보 그래프(산출 노드 포함)\n  onto.js survey --self <응답표> [--consultant <응답표>] --out <그래프.json> [--graph 기존그래프.json --company 이름]  자체·공동 진단 응답 → 주장·영역 점검(전부 미확인)\n  onto.js confirm <후보.json> <id,id,...> --by 이름 --at YYYY-MM-DD [--source 위치] [--out 파일]\n  onto.js diagnose <그래프.json> [--standard 파일.json]  진단(위반·격차·패턴→가설)\n  onto.js standard-template [--out 파일.csv]   표준 요건 표 양식(예시 3행 포함)\n  onto.js standard <표.csv|xlsx> --out <표준.json> [--name 이름]  요건 표를 표준으로 변환·검증\n  onto.js input <그래프.json>   판단 입력(확정분)과 제외 사유 요약'); process.exit(2); };
 try {
   const M = load();
   if (cmd === 'model') {
@@ -56,6 +56,31 @@ try {
       const g = attachFinance(fromStatements(readStatements(docs), { company: opt('--company') || '대상 기업', file: files.map((f) => require('path').basename(f)).join(', ') }), rep);
       fs.writeFileSync(out, JSON.stringify(g, null, 1));
       console.log(`노드 ${g.nodes.length}, 관계 ${g.edges.length}, 산출 ${g.nodes.filter((n) => n.type === 'judgement').length}건 (전부 미확인) → ${out}`);
+    })().catch((e) => { console.error(e.message); process.exit(2); });
+  } else if (cmd === 'survey') {
+    const opt = (k) => { const i = process.argv.indexOf(k); return i > 0 ? process.argv[i + 1] : undefined; };
+    const out = opt('--out'), self = opt('--self'), cons = opt('--consultant');
+    if (!out || (!self && !cons)) usage();
+    (async () => {
+      const path = require('path');
+      const { readCorpus } = require('../src/loader');
+      const A = require('../src/assess');
+      const { attachAssessment } = require('../src/onto/assess');
+      const { fromStatements } = require('../src/onto/ingest');
+      const bank = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'knowledge', 'assessment.draft.json'), 'utf8'));
+      const resp = { self: {}, consultant: {}, evidence: {}, warnings: [], found: 0 };
+      for (const [f, who] of [[self, 'self'], [cons, 'consultant']]) {
+        if (!f) continue;
+        const c = await readCorpus([{ file: f }]);
+        const r = A.readResponses(c.docs.flatMap((d) => d.tables), bank.items, who);
+        if (!r.found) throw new Error(`${path.basename(f)}: 항목ID와 점수 열이 있는 표를 찾지 못했습니다.`);
+        Object.assign(resp.self, r.self); Object.assign(resp.consultant, r.consultant); Object.assign(resp.evidence, r.evidence); resp.warnings.push(...r.warnings);
+      }
+      const base = opt('--graph') ? JSON.parse(fs.readFileSync(opt('--graph'), 'utf8')) : { nodes: [], edges: [] };
+      const g = attachAssessment(base, A.analyze(bank, resp), { company: opt('--company') || '대상 기업', file: [self, cons].filter(Boolean).map((f) => path.basename(f)).join(', ') });
+      fs.writeFileSync(out, JSON.stringify(g, null, 1));
+      for (const w of resp.warnings) console.error('경고: ' + w);
+      console.log(`노드 ${g.nodes.length}, 관계 ${g.edges.length}, 영역 점검 ${g.nodes.filter((n) => n.id.startsWith('JDG-A-')).length}건, 응답 주장 ${g.nodes.filter((n) => n.type === 'claim').length}건 (전부 미확인) → ${out}`);
     })().catch((e) => { console.error(e.message); process.exit(2); });
   } else if (cmd === 'confirm') {
     const { confirm } = require('../src/onto/ingest');

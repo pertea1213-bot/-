@@ -281,7 +281,15 @@ node bin/onto.js diagnose 그래프.json --standard knowledge/onto/standard-qual
 node bin/onto.js finance 결산서.xlsx --benchmark web/data/bok-2025.csv --industry 제조업 --size 중소기업 --out g.json
 node bin/onto.js diagnose g.json
 ```
-한계: 기존 평면 엔진의 재무 원인 12개 중 5개 수준만 이식했습니다. 나머지(매출채권·재고 회전, 유동성 등)는 패턴이 없습니다.
+한계: 기존 평면 엔진의 재무 원인 12개 중 9개 수준을 이식했습니다(단일 비율 패턴 4개 포함). 특수관계자 차입·이자 부담·영업외 손실·성장-이익 불일치는 새 그래프에 입력 자료가 없어 미이식입니다. 임계값은 제가 정한 초안이며 실제 사례로 검증하지 않았습니다.
+
+### 설문 슬라이스 (초안)
+`src/onto/assess.js`: 자체·공동 진단 응답을 **주장(claim) 노드**(전부 미확인)로, 영역별 점검(근거 없는 고득점·평가자 인식 차이·문서/재무 데이터와의 불일치·선행 항목 모순·영역 수준)을 **산출 노드**로 그래프에 붙입니다. 패턴 6개(`S-*`)는 산출의 속성만 봅니다. 응답과 산출을 확정해야 "강"이 될 수 있습니다.
+```
+node bin/onto.js survey --self 자체응답.xlsx --consultant 컨설턴트응답.xlsx --out s.json [--graph g.json]
+node bin/onto.js diagnose s.json
+```
+한계: 웹 워크벤치에는 아직 연결하지 않았습니다(CLI만). 임계값(근거 없는 문항 3개 이상, 평가자 차이 0.7점 이상, 영역 평균 1.5점 이하)은 제가 정한 초안입니다. 패턴은 영역을 가리지 않고 같은 기준으로 적용합니다.
 
 ### 온톨로지 워크벤치 (웹, 초안)
 `web/onto.html`: 결산서를 올려 그래프를 만들고(전부 미확인), **산출 단위로 확정**(확인자·확인일·근거 메모·원자료 대조 체크 필수)하고, 진단 발견과 강도 상한, 근거 사슬, 관계 보기(SVG)를 봅니다. 그래프는 localStorage와 내려받은 `.json`에만 저장되며 서버로 보내지 않습니다. 엔진은 `web/engine.js`의 `Diag.Onto`(`npm run web:build`로 재생성).
