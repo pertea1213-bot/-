@@ -59,3 +59,18 @@ test('설문 주장은 응답표 위치(파일·문항)로 역추적되어 별�
   const c = confirm(g, claims, { by: '검토자', at: '2027-01-02' });
   assert.ok(c.nodes.filter((n) => n.type === 'claim').every((n) => n.status === 'OBSERVED'));
 });
+
+test('설문×재무 교차 패턴: 영역 2점 이상 응답과 수익성 미흡이 함께 있을 때만 서고, 응답 경고 문구가 붙는다', () => {
+  const { attachFinance } = require('../src/onto/finance');
+  const { fromStatements } = require('../src/onto/ingest');
+  const base = attachFinance(fromStatements({ units: '원', values: {}, lines: [] }, { company: 'A사', file: 'f' }), { benchmark: { industry: '제조업', size: '중소기업', stat: 'mean', years: ['2025'], sources: ['기준표'] }, ratios: [{ name: '매출액영업이익률', value: 1, unit: '%', status: '미흡', rel: -70, formula: 'f', benchmark: { value: 3.5 } }], decomposition: { available: false, warnings: [] } });
+  const r2 = { self: {}, consultant: {}, evidence: {}, warnings: [], found: 0 };
+  for (const i of hr) { r2.self[i.id] = 2; r2.consultant[i.id] = 2; r2.evidence[i.id] = '규정집'; }
+  const f = diagnose(attachAssessment(base, A.analyze(bank, r2), {}), M).findings;
+  const x = f.find((h) => h.code === 'X-HR-HIGH-PROFIT-WEAK');
+  assert.ok(x, f.map((h) => h.code).join());
+  assert.ok(/제도가 실제로 운영되는지는 별도로/.test(x.cause) && !x.confirmed);
+  const low = { self: {}, consultant: {}, evidence: {}, warnings: [], found: 0 };
+  for (const i of hr) { low.self[i.id] = 0; low.consultant[i.id] = 0; }
+  assert.ok(!diagnose(attachAssessment(base, A.analyze(bank, low), {}), M).findings.some((h) => h.code === 'X-HR-HIGH-PROFIT-WEAK'));
+});
