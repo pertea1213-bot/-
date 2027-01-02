@@ -271,9 +271,12 @@ function attachFinance(g, rep) {
   const inputs = (stds, withPrior) => [...new Set(stds.flatMap((s) => { const r = recBy.get(s.replace(/\s/g, '')) || recBy.get(s); return r ? [...r.당기, ...(withPrior ? r.전기 : [])] : []; }))];
   const rule = { id: 'RULE-benchmark', type: 'rule', name: `기준표 ${rep.benchmark.industry} / ${rep.benchmark.size} / ${rep.benchmark.stat === 'median' ? '중앙값' : '평균'}`, status: 'UNVERIFIED', attrs: { years: (rep.benchmark.years || []).join(','), sources: (rep.benchmark.sources || []).join('; ') } };
   nodes.push(rule);
-  const add = (j, ins) => {
+  let formulaRule = null; // 기준표가 없는 비율용(산식만 적용)
+  const add = (j, ins, noBench) => {
     nodes.push(j);
-    edges.push({ id: `E-${j.id}-rule`, rel: 'governed_by', from: j.id, to: rule.id, scope: '비교 기준', status: 'UNVERIFIED', evidence: [rule.attrs.sources || '기준표'] });
+    if (noBench && !formulaRule) { formulaRule = { id: 'RULE-formula', type: 'rule', name: '교재 비율 산식(기준표 비교 없음)', status: 'UNVERIFIED', attrs: { sources: '기업진단 교재 재무비율분석의 산식. 한국은행 기준값을 아직 넣지 못해 판정하지 않음' } }; nodes.push(formulaRule); }
+    const rl = noBench ? formulaRule : rule;
+    edges.push({ id: `E-${j.id}-rule`, rel: 'governed_by', from: j.id, to: rl.id, scope: '비교 기준', status: 'UNVERIFIED', evidence: [rl.attrs.sources || '기준표'] });
     for (const r of ins) edges.push({ id: `E-${j.id}-in-${r}`, rel: 'uses_input', from: j.id, to: r, scope: '산출 입력', status: 'UNVERIFIED', evidence: [`${j.name} 계산 입력`] });
   };
   /** 표준 계정 목록에 없는 행(현금성 자산, 판관비)은 분해 계산과 같은 이름 규칙으로 기록을 찾는다. */
@@ -283,8 +286,9 @@ function attachFinance(g, rep) {
   for (const r of rep.ratios) {
     if (r.value === null || r.value === undefined) continue;
     const d = defBy.get(r.name);
-    add({ id: `JDG-${String(++k).padStart(2, '0')}`, type: 'judgement', name: r.name, status: 'UNVERIFIED', attrs: { name: r.name, value: r.value, unit: r.unit, status: r.status, relPct: num(r.rel), benchmark: r.benchmark ? num(r.benchmark.value) : null, formula: r.formula } },
-      inputs(d ? d.need : [], !!(d && (d.avg || d.growth))));
+    const noBench = !r.benchmark; // 기준표에 없는 비율(교재 비율)은 기준표 규칙을 적용받지 않고 산식 규칙을 적용받는다
+    add({ id: `JDG-${String(++k).padStart(2, '0')}`, type: 'judgement', name: r.name, status: 'UNVERIFIED', attrs: { name: r.name, category: d && d.category, value: r.value, unit: r.unit, status: r.status, relPct: num(r.rel), benchmark: r.benchmark ? num(r.benchmark.value) : null, formula: r.formula } },
+      inputs(d ? d.need : [], !!(d && (d.avg || d.growth))), noBench);
   }
   const dc = rep.decomposition;
   if (dc && dc.available && dc.operating) {
@@ -668,6 +672,9 @@ const ACCOUNTS = {
   재고자산: { names: ['재고자산'] },
   무형자산: { names: ['무형자산'] },
   매출채권: { names: ['매출채권', '외상매출금'], approx: ['매출채권및기타채권', '매출채권및기타유동채권'] },
+  비유동자산: { names: ['비유동자산'] },
+  비유동부채: { names: ['비유동부채', '고정부채'] },
+  현금및현금성자산: { names: ['현금및현금성자산'] },
   부채총계: { names: ['부채총계', '부채총액', '총부채', '부채계'] },
   유동부채: { names: ['유동부채'] },
   자본총계: { names: ['자본총계', '자본총액', '자기자본', '순자산', '자본계'] },
@@ -768,19 +775,23 @@ defs["finance/ratios"] = function (module, exports, require) {
 
 /** 비율 정의. better: 'high'|'low'. need: 필요한 표준 계정. avg: 기초·기말 평균 대상 계정. */
 const DEFS = [
-  { name: '매출채권회전율', unit: '회', better: 'high', need: ['매출액', '매출채권'], avg: '매출채권', f: (v) => v.매출액 / v.매출채권, formula: '매출액 ÷ 매출채권' },
-  { name: '재고자산회전율', unit: '회', better: 'high', need: ['매출액', '재고자산'], avg: '재고자산', f: (v) => v.매출액 / v.재고자산, formula: '매출액 ÷ 재고자산' },
-  { name: '총자산회전율', unit: '회', better: 'high', need: ['매출액', '자산총계'], avg: '자산총계', f: (v) => v.매출액 / v.자산총계, formula: '매출액 ÷ 자산총계' },
-  { name: '부채비율', unit: '%', better: 'low', need: ['부채총계', '자본총계'], f: (v) => (v.부채총계 / v.자본총계) * 100, formula: '부채총계 ÷ 자본총계 × 100', positive: ['자본총계'] },
-  { name: '유동비율', unit: '%', better: 'high', need: ['유동자산', '유동부채'], f: (v) => (v.유동자산 / v.유동부채) * 100, formula: '유동자산 ÷ 유동부채 × 100' },
-  { name: '당좌비율', unit: '%', better: 'high', need: ['유동자산', '재고자산', '유동부채'], f: (v) => ((v.유동자산 - v.재고자산) / v.유동부채) * 100, formula: '(유동자산 − 재고자산) ÷ 유동부채 × 100' },
-  { name: '자기자본비율', unit: '%', better: 'high', need: ['자본총계', '자산총계'], f: (v) => (v.자본총계 / v.자산총계) * 100, formula: '자본총계 ÷ 자산총계 × 100' },
-  { name: '매출액영업이익률', unit: '%', better: 'high', need: ['영업이익', '매출액'], f: (v) => (v.영업이익 / v.매출액) * 100, formula: '영업이익 ÷ 매출액 × 100' },
-  { name: '매출액순이익률', unit: '%', better: 'high', need: ['당기순이익', '매출액'], f: (v) => (v.당기순이익 / v.매출액) * 100, formula: '당기순이익 ÷ 매출액 × 100' },
-  { name: '총자산순이익률', unit: '%', better: 'high', need: ['당기순이익', '자산총계'], avg: '자산총계', f: (v) => (v.당기순이익 / v.자산총계) * 100, formula: '당기순이익 ÷ 자산총계 × 100' },
-  { name: '자기자본순이익률', unit: '%', better: 'high', need: ['당기순이익', '자본총계'], avg: '자본총계', f: (v) => (v.당기순이익 / v.자본총계) * 100, formula: '당기순이익 ÷ 자본총계 × 100', positive: ['자본총계'] },
-  { name: '이자보상배율', unit: '배', better: 'high', need: ['영업이익', '이자비용'], f: (v) => v.영업이익 / v.이자비용, formula: '영업이익 ÷ 이자비용' },
-  { name: '매출액증가율', unit: '%', better: 'high', need: ['매출액'], growth: '매출액', formula: '(당기 매출액 ÷ 전기 매출액 − 1) × 100' },
+  { name: '매출채권회전율', category: '활동성', unit: '회', better: 'high', need: ['매출액', '매출채권'], avg: '매출채권', f: (v) => v.매출액 / v.매출채권, formula: '매출액 ÷ 매출채권' },
+  { name: '재고자산회전율', category: '활동성', unit: '회', better: 'high', need: ['매출액', '재고자산'], avg: '재고자산', f: (v) => v.매출액 / v.재고자산, formula: '매출액 ÷ 재고자산' },
+  { name: '총자산회전율', category: '활동성', unit: '회', better: 'high', need: ['매출액', '자산총계'], avg: '자산총계', f: (v) => v.매출액 / v.자산총계, formula: '매출액 ÷ 자산총계' },
+  { name: '부채비율', category: '안정성', unit: '%', better: 'low', need: ['부채총계', '자본총계'], f: (v) => (v.부채총계 / v.자본총계) * 100, formula: '부채총계 ÷ 자본총계 × 100', positive: ['자본총계'] },
+  { name: '유동비율', category: '유동성', unit: '%', better: 'high', need: ['유동자산', '유동부채'], f: (v) => (v.유동자산 / v.유동부채) * 100, formula: '유동자산 ÷ 유동부채 × 100' },
+  { name: '당좌비율', category: '유동성', unit: '%', better: 'high', need: ['유동자산', '재고자산', '유동부채'], f: (v) => ((v.유동자산 - v.재고자산) / v.유동부채) * 100, formula: '(유동자산 − 재고자산) ÷ 유동부채 × 100' },
+  { name: '자기자본비율', category: '안정성', unit: '%', better: 'high', need: ['자본총계', '자산총계'], f: (v) => (v.자본총계 / v.자산총계) * 100, formula: '자본총계 ÷ 자산총계 × 100' },
+  { name: '매출액영업이익률', category: '수익성', unit: '%', better: 'high', need: ['영업이익', '매출액'], f: (v) => (v.영업이익 / v.매출액) * 100, formula: '영업이익 ÷ 매출액 × 100' },
+  { name: '매출액순이익률', category: '수익성', unit: '%', better: 'high', need: ['당기순이익', '매출액'], f: (v) => (v.당기순이익 / v.매출액) * 100, formula: '당기순이익 ÷ 매출액 × 100' },
+  { name: '총자산순이익률', category: '수익성', unit: '%', better: 'high', need: ['당기순이익', '자산총계'], avg: '자산총계', f: (v) => (v.당기순이익 / v.자산총계) * 100, formula: '당기순이익 ÷ 자산총계 × 100' },
+  { name: '자기자본순이익률', category: '수익성', unit: '%', better: 'high', need: ['당기순이익', '자본총계'], avg: '자본총계', f: (v) => (v.당기순이익 / v.자본총계) * 100, formula: '당기순이익 ÷ 자본총계 × 100', positive: ['자본총계'] },
+  { name: '이자보상배율', category: '안정성', unit: '배', better: 'high', need: ['영업이익', '이자비용'], f: (v) => v.영업이익 / v.이자비용, formula: '영업이익 ÷ 이자비용' },
+  { name: '매출액증가율', category: '성장성', unit: '%', better: 'high', need: ['매출액'], growth: '매출액', formula: '(당기 매출액 ÷ 전기 매출액 − 1) × 100' },
+  // 기업진단 교재(재무비율분석)에 있으나 한국은행 기준표에는 아직 넣지 못한 비율. 기준값이 없으면 '기준없음'으로 표시하고 판정하지 않는다.
+  { name: '비유동장기적합률', category: '안정성', unit: '%', better: 'low', twoSided: true, need: ['비유동자산', '비유동부채', '자본총계'], f: (v) => (v.비유동자산 / (v.자본총계 + v.비유동부채)) * 100, formula: '비유동자산 ÷ (자본총계 + 비유동부채) × 100', positive: ['자본총계'], reference: '교재 재무비율분석(100% 수준이 적정, 너무 높거나 낮으면 불량)' },
+  { name: '현금비율', category: '유동성', unit: '%', better: 'high', need: ['현금및현금성자산', '유동부채'], f: (v) => (v.현금및현금성자산 / v.유동부채) * 100, formula: '현금 및 현금성자산 ÷ 유동부채 × 100', reference: '교재 재무비율분석(초단기 채무지급능력)' },
+  { name: '총자산증가율', category: '성장성', unit: '%', better: 'high', need: ['자산총계'], growth: '자산총계', formula: '(당기말 총자산 ÷ 전기말 총자산 − 1) × 100', reference: '교재 재무비율분석' },
 ];
 
 const r2 = (x) => Math.round(x * 100) / 100;
@@ -809,7 +820,7 @@ function compute(values, method = 'avg') {
     if (missing.length) { out.push({ ...d, value: null, skipped: `필요 계정 없음: ${missing.join(', ')}` }); continue; }
     if (d.growth) {
       const x = values[d.growth];
-      if (x.prior === null || x.prior === 0) out.push({ ...d, value: null, skipped: '전기 매출액 없음' });
+      if (x.prior === null || x.prior === 0) out.push({ ...d, value: null, skipped: `전기 ${d.growth} 없음` });
       else out.push({ ...d, value: r2((x.cur / x.prior - 1) * 100), basis: '당기/전기' });
       continue;
     }
@@ -910,11 +921,12 @@ function compare(ratios, bench) {
     if (b) matched.add(normKey(r.name));
     if (r.value === null) return { ...r, benchmark: null, status: '계산불가' }; // 계산 못 한 비율은 기준과 비교하지 않는다(표시도 하지 않음)
     if (!b) return { ...r, benchmark: null, status: '기준없음' };
+    if (r.twoSided) return { ...r, benchmark: b, status: '해석필요', rel: null }; // 너무 높아도 낮아도 불량(100% 부근이 적정)이라 한쪽 방향 판정을 하지 않는다
     return { ...r, benchmark: b, ...status(r.better, r.value, b.value), unstable: r.unit === '%' && Math.abs(b.value) < 1 };
   });
   const unusedMetrics = bench.filter((b) => !matched.has(normKey(b.metric))).map((b) => b.metric);
   const hypotheses = rows.filter((r) => r.status === '주의' || r.status === '미흡').map((r) => ({
-    metric: r.name, status: r.status, hypothesis: HYP[r.name][0], verify: HYP[r.name][1],
+    metric: r.name, status: r.status, hypothesis: (HYP[r.name] || ['기준 대비 벗어난 원인은 별도 확인이 필요합니다', '산식·입력 계정과 업종 특성 확인'])[0], verify: (HYP[r.name] || ['', '산식·입력 계정과 업종 특성 확인'])[1],
     evidence: `${r.name} ${r.value}${r.unit} vs 기준 ${r.benchmark.value}${r.unit} (기준 대비 ${r.rel}%, ${r.basis})`,
   }));
   return { rows, hypotheses, unusedMetrics };

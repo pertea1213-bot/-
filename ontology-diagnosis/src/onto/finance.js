@@ -19,9 +19,12 @@ function attachFinance(g, rep) {
   const inputs = (stds, withPrior) => [...new Set(stds.flatMap((s) => { const r = recBy.get(s.replace(/\s/g, '')) || recBy.get(s); return r ? [...r.당기, ...(withPrior ? r.전기 : [])] : []; }))];
   const rule = { id: 'RULE-benchmark', type: 'rule', name: `기준표 ${rep.benchmark.industry} / ${rep.benchmark.size} / ${rep.benchmark.stat === 'median' ? '중앙값' : '평균'}`, status: 'UNVERIFIED', attrs: { years: (rep.benchmark.years || []).join(','), sources: (rep.benchmark.sources || []).join('; ') } };
   nodes.push(rule);
-  const add = (j, ins) => {
+  let formulaRule = null; // 기준표가 없는 비율용(산식만 적용)
+  const add = (j, ins, noBench) => {
     nodes.push(j);
-    edges.push({ id: `E-${j.id}-rule`, rel: 'governed_by', from: j.id, to: rule.id, scope: '비교 기준', status: 'UNVERIFIED', evidence: [rule.attrs.sources || '기준표'] });
+    if (noBench && !formulaRule) { formulaRule = { id: 'RULE-formula', type: 'rule', name: '교재 비율 산식(기준표 비교 없음)', status: 'UNVERIFIED', attrs: { sources: '기업진단 교재 재무비율분석의 산식. 한국은행 기준값을 아직 넣지 못해 판정하지 않음' } }; nodes.push(formulaRule); }
+    const rl = noBench ? formulaRule : rule;
+    edges.push({ id: `E-${j.id}-rule`, rel: 'governed_by', from: j.id, to: rl.id, scope: '비교 기준', status: 'UNVERIFIED', evidence: [rl.attrs.sources || '기준표'] });
     for (const r of ins) edges.push({ id: `E-${j.id}-in-${r}`, rel: 'uses_input', from: j.id, to: r, scope: '산출 입력', status: 'UNVERIFIED', evidence: [`${j.name} 계산 입력`] });
   };
   /** 표준 계정 목록에 없는 행(현금성 자산, 판관비)은 분해 계산과 같은 이름 규칙으로 기록을 찾는다. */
@@ -31,8 +34,9 @@ function attachFinance(g, rep) {
   for (const r of rep.ratios) {
     if (r.value === null || r.value === undefined) continue;
     const d = defBy.get(r.name);
-    add({ id: `JDG-${String(++k).padStart(2, '0')}`, type: 'judgement', name: r.name, status: 'UNVERIFIED', attrs: { name: r.name, value: r.value, unit: r.unit, status: r.status, relPct: num(r.rel), benchmark: r.benchmark ? num(r.benchmark.value) : null, formula: r.formula } },
-      inputs(d ? d.need : [], !!(d && (d.avg || d.growth))));
+    const noBench = !r.benchmark; // 기준표에 없는 비율(교재 비율)은 기준표 규칙을 적용받지 않고 산식 규칙을 적용받는다
+    add({ id: `JDG-${String(++k).padStart(2, '0')}`, type: 'judgement', name: r.name, status: 'UNVERIFIED', attrs: { name: r.name, category: d && d.category, value: r.value, unit: r.unit, status: r.status, relPct: num(r.rel), benchmark: r.benchmark ? num(r.benchmark.value) : null, formula: r.formula } },
+      inputs(d ? d.need : [], !!(d && (d.avg || d.growth))), noBench);
   }
   const dc = rep.decomposition;
   if (dc && dc.available && dc.operating) {

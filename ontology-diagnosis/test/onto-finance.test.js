@@ -104,3 +104,28 @@ test('옛 엔진에서 이식한 단일 비율 패턴: 기준표 판정이 주�
   const ok = ids([R('매출채권회전율', 9, '유리', 40, 5), R('재고자산회전율', 4, '유사', 0, 4)]);
   assert.ok(!ok.includes('F-RECEIVABLE-SLOW') && !ok.includes('F-INVENTORY-HEAVY'));
 });
+
+test('교재 비율(비유동장기적합률·현금비율·총자산증가율): 계산되고 기준표가 없으면 판정하지 않으며, 산식 규칙을 적용받아 검증을 통과한다', () => {
+  const { compute } = require('../src/finance/ratios');
+  const V = (cur, prior = null) => ({ cur, prior });
+  const vals = { 비유동자산: V(600), 비유동부채: V(100), 자본총계: V(300), 현금및현금성자산: V(50), 유동부채: V(200), 자산총계: V(1000, 800) };
+  const r = Object.fromEntries(compute(vals).map((x) => [x.name, x]));
+  assert.strictEqual(r['비유동장기적합률'].value, 150);   // 600 ÷ (300+100)
+  assert.strictEqual(r['현금비율'].value, 25);             // 50 ÷ 200
+  assert.strictEqual(r['총자산증가율'].value, 25);         // 1000/800 − 1
+  assert.strictEqual(r['비유동장기적합률'].category, '안정성');
+  const rows = [{ name: '현금비율', value: 25, unit: '%', status: '기준없음', rel: null, formula: 'f', benchmark: null }];
+  const g = build(rep({ ratios: rows }));
+  const j = g.nodes.find((n) => n.name === '현금비율');
+  assert.ok(g.edges.some((e) => e.rel === 'governed_by' && e.from === j.id && e.to === 'RULE-formula'));
+  assert.ok(!g.edges.some((e) => e.rel === 'governed_by' && e.from === j.id && e.to === 'RULE-benchmark'));
+  const v = validate(g, M); assert.ok(v.ok, JSON.stringify(v.errors));
+  assert.ok(!diagnose(g, M).findings.some((f) => /현금비율/.test(f.title || '') && f.kind === '정합성 위반'));
+});
+
+test('양방향 비율(비유동장기적합률)은 기준값이 있어도 한쪽 방향으로 주의·미흡 판정하지 않는다', () => {
+  const { compare } = require('../src/finance/benchmark');
+  const r = compare([{ name: '비유동장기적합률', value: 60, unit: '%', better: 'low', twoSided: true, formula: 'f' }], [{ metric: '비유동장기적합률', value: 100 }]);
+  assert.strictEqual(r.rows[0].status, '해석필요');
+  assert.strictEqual(r.hypotheses.length, 0);
+});

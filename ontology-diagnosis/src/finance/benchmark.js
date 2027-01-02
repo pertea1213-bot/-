@@ -79,11 +79,12 @@ function compare(ratios, bench) {
     if (b) matched.add(normKey(r.name));
     if (r.value === null) return { ...r, benchmark: null, status: '계산불가' }; // 계산 못 한 비율은 기준과 비교하지 않는다(표시도 하지 않음)
     if (!b) return { ...r, benchmark: null, status: '기준없음' };
+    if (r.twoSided) return { ...r, benchmark: b, status: '해석필요', rel: null }; // 너무 높아도 낮아도 불량(100% 부근이 적정)이라 한쪽 방향 판정을 하지 않는다
     return { ...r, benchmark: b, ...status(r.better, r.value, b.value), unstable: r.unit === '%' && Math.abs(b.value) < 1 };
   });
   const unusedMetrics = bench.filter((b) => !matched.has(normKey(b.metric))).map((b) => b.metric);
   const hypotheses = rows.filter((r) => r.status === '주의' || r.status === '미흡').map((r) => ({
-    metric: r.name, status: r.status, hypothesis: HYP[r.name][0], verify: HYP[r.name][1],
+    metric: r.name, status: r.status, hypothesis: (HYP[r.name] || ['기준 대비 벗어난 원인은 별도 확인이 필요합니다', '산식·입력 계정과 업종 특성 확인'])[0], verify: (HYP[r.name] || ['', '산식·입력 계정과 업종 특성 확인'])[1],
     evidence: `${r.name} ${r.value}${r.unit} vs 기준 ${r.benchmark.value}${r.unit} (기준 대비 ${r.rel}%, ${r.basis})`,
   }));
   return { rows, hypotheses, unusedMetrics };

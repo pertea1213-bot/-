@@ -5,22 +5,113 @@
   "status": "초안(실행됨, 미검증)",
   "question": "결산서의 어느 지표가 업종·규모 기준에서 벗어났고, 그 원인 가설과 먼저 확인할 것은 무엇인가",
   "inputs": [
-    { "id": "IN-statements", "kind": "파일", "desc": "재무상태표·손익계산서(당기·전기)", "supplier": "사용자", "provided": true },
-    { "id": "IN-benchmark", "kind": "기준표", "desc": "한국은행 기업경영분석 업종·규모별 지표", "supplier": "내장", "provided": true, "source": "한국은행 기업경영분석(benchmarks/bok-2025.csv)" }
+    {
+      "id": "IN-statements",
+      "kind": "파일",
+      "desc": "재무상태표·손익계산서(당기·전기)",
+      "supplier": "사용자",
+      "provided": true
+    },
+    {
+      "id": "IN-benchmark",
+      "kind": "기준표",
+      "desc": "한국은행 기업경영분석 업종·규모별 지표",
+      "supplier": "내장",
+      "provided": true,
+      "source": "한국은행 기업경영분석(benchmarks/bok-2025.csv)"
+    },
+    {
+      "id": "IN-reference",
+      "kind": "기준표",
+      "desc": "기업진단 교재(재무비율분석) 산식 — 기준값 없이 산식만 사용",
+      "supplier": "사용자",
+      "provided": true,
+      "source": "사용자 제공 교육 자료 09(비공개, 저장소에 원문 없음)"
+    }
   ],
   "ontology": {
-    "types": ["actor", "record", "metric", "judgement", "rule"],
-    "relations": ["attributed_to", "refers_to", "governed_by", "uses_input"],
-    "judgements": ["매출채권회전율", "재고자산회전율", "총자산회전율", "부채비율", "유동비율", "당좌비율", "자기자본비율", "매출액영업이익률", "매출액순이익률", "총자산순이익률", "자기자본순이익률", "이자보상배율", "매출액증가율", "영업이익 증감 분해", "현금성 자산 변동"],
+    "types": [
+      "actor",
+      "record",
+      "metric",
+      "judgement",
+      "rule"
+    ],
+    "relations": [
+      "attributed_to",
+      "refers_to",
+      "governed_by",
+      "uses_input"
+    ],
+    "judgements": [
+      "매출채권회전율",
+      "재고자산회전율",
+      "총자산회전율",
+      "부채비율",
+      "유동비율",
+      "당좌비율",
+      "자기자본비율",
+      "매출액영업이익률",
+      "매출액순이익률",
+      "총자산순이익률",
+      "자기자본순이익률",
+      "이자보상배율",
+      "매출액증가율",
+      "영업이익 증감 분해",
+      "현금성 자산 변동",
+      "비유동장기적합률",
+      "현금비율",
+      "총자산증가율"
+    ],
     "rule": "RULE-benchmark"
   },
   "findings": {
-    "violations": ["C-JUDGE-RULE"],
+    "violations": [
+      "C-JUDGE-RULE"
+    ],
     "standards": [],
-    "patterns": ["F-LEVERAGE-COVERAGE", "F-SGA-DRIVEN", "F-MARGIN-DECLINE", "F-CASH-SQUEEZE", "F-PROFIT-WEAK", "F-RECEIVABLE-SLOW", "F-INVENTORY-HEAVY", "F-ASSET-IDLE", "F-EQUITY-WEAK"]
+    "patterns": [
+      "F-LEVERAGE-COVERAGE",
+      "F-SGA-DRIVEN",
+      "F-MARGIN-DECLINE",
+      "F-CASH-SQUEEZE",
+      "F-PROFIT-WEAK",
+      "F-RECEIVABLE-SLOW",
+      "F-INVENTORY-HEAVY",
+      "F-ASSET-IDLE",
+      "F-EQUITY-WEAK"
+    ]
   },
-  "confirm": { "unit": "산출 1건(입력 기록·기준표·연결 관계 포함)", "required": ["확인자", "확인일", "근거 메모", "원자료 대조 선언"] },
-  "outputs": ["진단 결과(마크다운)", "그래프(JSON)", "관계 보기(웹)"],
-  "notImplemented": ["특수관계자 차입 비중(FR-11)", "이자 부담 잠식(FR-07)", "영업외 손실(FR-08)", "성장-이익 불일치(FR-09)"],
-  "limits": ["패턴 임계값은 초안이며 실제 사례로 검증되지 않았다", "기준표는 업종·규모를 사람이 골라야 한다", "확정은 원자료 대조이지 계산식·기준의 적정성 보증이 아니다"]
+  "confirm": {
+    "unit": "산출 1건(입력 기록·기준표·연결 관계 포함)",
+    "required": [
+      "확인자",
+      "확인일",
+      "근거 메모",
+      "원자료 대조 선언"
+    ]
+  },
+  "outputs": [
+    "진단 결과(마크다운)",
+    "그래프(JSON)",
+    "관계 보기(웹)"
+  ],
+  "notImplemented": [
+    "특수관계자 차입 비중(FR-11)",
+    "이자 부담 잠식(FR-07)",
+    "영업외 손실(FR-08)",
+    "성장-이익 불일치(FR-09)",
+    "차입금의존도·총차입금/EBITDA",
+    "매입채무회전율·수정 영업이익증가율(산식 미확인)",
+    "현금흐름 비율 3종(현금흐름표 파서 없음)",
+    "3개년 추세(입력이 당기·전기 2년)",
+    "구성비(공통형 재무제표) 비교",
+    "한국은행 기준값이 없는 비율(비유동장기적합률·현금비율·총자산증가율)의 판정"
+  ],
+  "limits": [
+    "패턴 임계값은 초안이며 실제 사례로 검증되지 않았다",
+    "기준표는 업종·규모를 사람이 골라야 한다",
+    "확정은 원자료 대조이지 계산식·기준의 적정성 보증이 아니다",
+    "교육 자료 20권 중 1권(09)만 내용을 읽었다. 나머지는 표지만 확인"
+  ]
 }
